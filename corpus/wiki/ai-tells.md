@@ -5,7 +5,7 @@ updated: 2026-12-01
 
 # AI tells in imbatranim-apps' text and look
 
-Research for [brief 20](../briefs/todo/20-find-the-ai-tells-in-the-ui-text.md). Nothing outside `corpus/` changed. The
+Research for [brief 20](../briefs/done/20-find-the-ai-tells-in-the-ui-text.md). Nothing outside `corpus/` changed. The
 16 word Changes and 2 look Changes are in [the todo](../todos/unslop-the-ui.md), which waits for the owner's go. Quoted
 strings are copied from the source as of 2026-12-01, so they keep its curly quotes.
 

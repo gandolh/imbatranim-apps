@@ -175,3 +175,12 @@ rule. The owner calls stay on the wiki page.
 - Widened 2026-12-01 (owner, choosing "Add the look first"): the briefs cover the look too. The controller made these
   calls: impeccable's detector on the source, its product slop test as the judged half, and the rule that a change to
   the approved look is an Owner call.
+
+## Outcome (2026-12-01)
+
+Research only; nothing outside `corpus/` changed. The words: 45 findings, 16 Change, 7 Owner, 22 Keep. The look: the
+detector found 0 hits on 285 files (with and without config) and 1 Keep hit on the CAD dev harness; 12 judged findings,
+2 Change, 1 Owner, 9 Keep. The page is [wiki/ai-tells.md](../../wiki/ai-tells.md); the Change rows wait in
+[todos/unslop-the-ui.md](../../todos/unslop-the-ui.md) for the owner's go. Two scope notes: the marketplace descriptions
+in the five `descriptor.template.json` files were read as the manifest's equivalent, and `games/` was read although the
+brief did not name it.

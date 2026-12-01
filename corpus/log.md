@@ -730,8 +730,15 @@ imbatranimOS can now install a group from its built output (its brief 118, `buil
 
 ## [2026-12-01] brief | Task 20: Find the AI tells in imbatranim-apps' UI text
 
-Filed from the owner's ask of 2026-12-01 to unslop the UIs, one research brief per project with an interface. It reads the UI text against the unslop skill's patterns, presents the findings in `wiki/ui-text.md`, and puts the proposed changes in a todo for the owner's go. No code changes. See [briefs/todo/20-find-the-ai-tells-in-the-ui-text.md](briefs/todo/20-find-the-ai-tells-in-the-ui-text.md).
+Filed from the owner's ask of 2026-12-01 to unslop the UIs, one research brief per project with an interface. It reads the UI text against the unslop skill's patterns, presents the findings in `wiki/ui-text.md`, and puts the proposed changes in a todo for the owner's go. No code changes. See [briefs/done/20-find-the-ai-tells-in-the-ui-text.md](briefs/done/20-find-the-ai-tells-in-the-ui-text.md).
 
 ## [2026-12-01] brief | Task 20 widened to the look
 
-The owner asked for the look as well as the words. The brief now also runs impeccable's detector over the UI source and reads the main screens against its product slop test; a change to an approved look is an Owner call. Its output moves to `wiki/ai-tells.md` and `todos/unslop-the-ui.md`. See [briefs/todo/20-find-the-ai-tells-in-the-ui-text.md](briefs/todo/20-find-the-ai-tells-in-the-ui-text.md).
+The owner asked for the look as well as the words. The brief now also runs impeccable's detector over the UI source and reads the main screens against its product slop test; a change to an approved look is an Owner call. Its output moves to `wiki/ai-tells.md` and `todos/unslop-the-ui.md`. See [briefs/done/20-find-the-ai-tells-in-the-ui-text.md](briefs/done/20-find-the-ai-tells-in-the-ui-text.md).
+
+## [2026-12-01] brief | Task 20 done: the AI tells in the apps' text and look
+
+Research only. `wiki/ai-tells.md` lists what an unslop pass would change: 16 Change, 7 Owner and 22 Keep in the words
+(dashes, colon connectors, one "throw away", pdf-lib jargon in PDF's form tooltips, two descriptor dashes); in the look,
+0 detector hits on 285 files, 2 Change (a popover shadow and a backdrop blur in PDF), 1 Owner, 9 Keep. The Change rows
+wait in `todos/unslop-the-ui.md` for the owner's go. Eight owner calls are on the page. Nothing outside `corpus/` changed.
