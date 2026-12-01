@@ -727,3 +727,7 @@ The estate redesign board is a private canvas, so `design/estate-redesign/` now 
 ## [2026-11-24] done | A group's build, published: `npm run prebuilt`
 
 imbatranimOS can now install a group from its built output (its brief 118, `build.prebuilt`): an archive whose SHA-256 its catalog descriptor names beside the commit, which it checks before unpacking, building from source when anything differs. `npm run prebuilt -- <group>` (`tools/prebuilt.ts`, `packages/shared/src/build/prebuilt.ts`) builds the group at HEAD in a temporary worktree with its template's own install and build, and writes a deterministic gzipped ustar of the output: Accessories at 776182b gave the same digest twice. Under the OS's 1 GiB cap Office's own build is killed, and from its archive (8.1 MB) it installs in 4.6 s. Publishing the archive as a release asset is the owner's; [os/README.md](../os/README.md) has the steps.
+
+## [2026-12-01] brief | Task 20: Find the AI tells in imbatranim-apps' UI text
+
+Filed from the owner's ask of 2026-12-01 to unslop the UIs, one research brief per project with an interface. It reads the UI text against the unslop skill's patterns, presents the findings in `wiki/ui-text.md`, and puts the proposed changes in a todo for the owner's go. No code changes. See [briefs/todo/20-find-the-ai-tells-in-the-ui-text.md](briefs/todo/20-find-the-ai-tells-in-the-ui-text.md).
