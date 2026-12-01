@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { hunkStats, parseDiff, patchForHunk, toSideBySide, wordDiff, type FileDiff } from "./diffModel";
 
-/** Two hunks, far enough apart that git emits them separately. */
 const TWO_HUNKS = `diff --git a/f.txt b/f.txt
 index 1111111..2222222 100644
 --- a/f.txt
@@ -32,11 +31,9 @@ describe("parseDiff", () => {
     expect(first.oldStart).toBe(1);
     expect(first.newStart).toBe(1);
     expect(first.lines.map((l) => l.kind)).toEqual(["context", "del", "add", "context", "context", "context"]);
-    // Old and new numbering advance independently around the change.
     expect(first.lines[1]).toMatchObject({ oldNo: 2, newNo: null, text: "line 2" });
     expect(first.lines[2]).toMatchObject({ oldNo: null, newNo: 2, text: "CHANGED TOP" });
     expect(first.lines[3]).toMatchObject({ oldNo: 3, newNo: 3 });
-    // The second hunk restarts at its own offsets.
     expect(file.hunks[1].oldStart).toBe(16);
   });
 
@@ -78,7 +75,6 @@ deleted file mode 100644
 -bye
 `,
     );
-    // Falls back to the old path so the row is not nameless.
     expect(file.path).toBe("gone.txt");
     expect(file.newPath).toBe("");
   });
@@ -95,9 +91,6 @@ Binary files a/img.png and b/img.png differ
   });
 
   it("keeps a binary file whose path contains a space", () => {
-    // A binary diff has no `---`/`+++` body to recover the name from, so if the
-    // `diff --git` line is misparsed the file ends up nameless and is dropped.
-    // Git writes the space unquoted: `diff --git a/my file.bin b/my file.bin`.
     const [file] = parseDiff(
       `diff --git a/my file.bin b/my file.bin
 index 1111111..2222222 100644
@@ -117,7 +110,6 @@ Binary files a/my file.bin and b/my file.bin differ
   });
 
   it("keeps the no-newline marker inside the hunk", () => {
-    // Dropping it would make an applied patch silently add a trailing newline.
     const [file] = parseDiff(
       `--- a/x
 +++ b/x
@@ -153,7 +145,6 @@ describe("patchForHunk — the text git will execute", () => {
     const patch = patchForHunk(file, file.hunks[0]);
     expect(patch).toContain("diff --git a/f.txt b/f.txt");
     expect(patch).toContain("CHANGED TOP");
-    // The other hunk must NOT be in it — that is the whole point.
     expect(patch).not.toContain("CHANGED BOTTOM");
     expect(patch.match(/^@@/gm)).toHaveLength(1);
   });
@@ -161,7 +152,6 @@ describe("patchForHunk — the text git will execute", () => {
   it("recomputes the counts from the lines it actually emits", () => {
     const [file] = parseDiff(TWO_HUNKS);
     const patch = patchForHunk(file, file.hunks[0]);
-    // 5 old lines (4 context + 1 deletion), 5 new (4 context + 1 addition).
     expect(patch).toContain("@@ -1,5 +1,5 @@");
   });
 
@@ -227,8 +217,6 @@ describe("toSideBySide", () => {
   });
 
   it("does NOT pair across a context line", () => {
-    // Two separate edits with unchanged code between them are two edits; pairing
-    // them would invent a relationship the diff does not claim.
     const rows = toSideBySide(hunkOf(`--- a/x\n+++ b/x\n@@ -1,4 +1,4 @@\n-a\n ctx\n-b\n+B\n`));
     expect(rows[0].left?.text).toBe("a");
     expect(rows[0].right).toBeNull();
@@ -249,7 +237,6 @@ describe("wordDiff", () => {
     const { left, right } = wordDiff("const a = oldValue + 1", "const a = newValue + 1");
     expect(left.filter((p) => p.changed).map((p) => p.text)).toEqual(["oldValue"]);
     expect(right.filter((p) => p.changed).map((p) => p.text)).toEqual(["newValue"]);
-    // And reassembling the parts gives the original line back, exactly.
     expect(left.map((p) => p.text).join("")).toBe("const a = oldValue + 1");
     expect(right.map((p) => p.text).join("")).toBe("const a = newValue + 1");
   });

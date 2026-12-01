@@ -20,7 +20,6 @@ describe("createConverter (a child process per file)", () => {
     const started = Date.now();
     expect(await convert(bytes("hang"))).toEqual({ ok: false, error: "timeout" });
     expect(Date.now() - started).toBeLessThan(5000);
-    // The next one runs: the stuck child is gone.
     expect((await convert(bytes("AC1032"))).ok).toBe(true);
   });
 
@@ -52,11 +51,9 @@ describe("close()", () => {
 
   it("kills the running child at once and refuses the queue and later calls", async () => {
     const lines: string[] = [];
-    // The default limit (60 s) stays: only close() can end the child inside this test's time.
     const convert = createConverter({ entry: standIn, log: (line) => lines.push(line) });
     const running = convert(bytes("hang"));
     const queued = convert(bytes("AC1 queued"));
-    // Let the child start and settle its signal handling before the close.
     await new Promise((resolve) => setTimeout(resolve, 500));
     convert.close();
     expect(await running).toEqual({ ok: false, error: "failed" });
@@ -86,8 +83,6 @@ describe("the real converter (LibreDWG as WebAssembly)", () => {
     });
   }, 30_000);
 
-  // Real drawings are not committed (see corpus/wiki/test-files.md): set
-  // DWG_FIXTURES to a folder of .dwg files to convert each one.
   const dir = process.env.DWG_FIXTURES;
   it.skipIf(!dir)(
     "converts every DWG in DWG_FIXTURES to a DXF",
@@ -97,7 +92,6 @@ describe("the real converter (LibreDWG as WebAssembly)", () => {
         const result = await convert(new Uint8Array(readFileSync(join(dir!, name))));
         expect(result.ok, name).toBe(true);
         const dxf = gunzipSync(result.ok ? result.dxf : new Uint8Array()).toString("latin1");
-        // LibreDWG signs it with a 999 comment first.
         expect(dxf, name).toMatch(/^(999\r?\n.*\r?\n)?\s*0\r?\nSECTION/);
         expect(dxf.trimEnd(), name).toMatch(/EOF$/);
       }

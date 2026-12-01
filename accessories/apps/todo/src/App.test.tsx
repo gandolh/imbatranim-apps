@@ -68,7 +68,6 @@ describe("Todo as a kit app", () => {
     renderWithSystem(<Background host={host} />, fencedSystem(fake.system, "todo"));
     await settle();
     await settle();
-    // The due-date watcher reads what the service keeps read.
     expect(todoStore.get()?.todos).toHaveLength(1);
   });
 });

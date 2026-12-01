@@ -2,12 +2,6 @@ import { expect, test } from "@playwright/test";
 import { join } from "node:path";
 import { LOOKS, closeWindows, expectLook, openDesktop, openFile, setLook, settle } from "./desktop.ts";
 
-/**
- * Slides' font size list is taller than a phone at 44 px a row. At 390x640
- * and 360x800 it fits inside the screen and scrolls inside itself, and
- * scrolling it keeps it open. Phone projects only; SHOTS_DIR, when set, gets
- * a shot per look. Run it with --workers=1 (it sets the dev account's look).
- */
 const SIZES = { "phone-390": { width: 390, height: 640 }, "phone-360": { width: 360, height: 800 } } as const;
 
 for (const look of ["light", "classic-dark"] as const) {
@@ -21,7 +15,6 @@ for (const look of ["light", "classic-dark"] as const) {
     await closeWindows(page);
     const win = await openFile(page, "anim.pptx");
     await settle(page, 800);
-    // Select the body text, then open the Text sheet and the size list.
     await win.getByText("Body that fades in on click 1").first().click();
     await win.getByRole("button", { name: "Text", exact: true }).locator("visible=true").first().click();
     await settle(page, 500);

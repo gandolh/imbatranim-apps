@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { bounds, insideMarquee, lineBetween, lineEnds, moveBy, resize, rotateTo, spanRect } from "./manipulate";
 import type { Xfrm } from "../engine/shapes";
 
-// Frames in EMU; K makes the arithmetic readable (100 units = 1,000,000 EMU).
 const K = 10_000;
 const box: Xfrm = { x: 0, y: 0, cx: 100 * K, cy: 50 * K, rot: 0, flipH: false, flipV: false };
 const pt = (x: number, y: number) => ({ x: x * K, y: y * K });
@@ -32,7 +31,6 @@ describe("direct manipulation", () => {
 
   it("resizes a rotated shape along its own axes", () => {
     const rotated = { ...box, rot: 90 };
-    // Rotated 90°, the shape's "east" edge points down the slide.
     const r = resize(rotated, "e", pt(50, 95), false, false);
     expect(r.cx / K).toBeCloseTo(120);
     expect(r.cy / K).toBeCloseTo(50);

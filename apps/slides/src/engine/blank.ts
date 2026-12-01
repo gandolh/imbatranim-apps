@@ -1,10 +1,3 @@
-/**
- * New presentation: a blank 16:9 deck written from scratch (this file is the
- * template, authored here). One master with six layouts (Title Slide, Title
- * and Content, Section Header, Two Content, Title Only, Blank), a theme with
- * Office's standard colour values and Calibri, a notes master so notes can be
- * added, and one Title Slide.
- */
 import { NS } from "./ns.ts";
 import { writeZip } from "./zip.ts";
 
@@ -223,7 +216,6 @@ const SLIDE =
   tree(ph(2, "Title 1", "ctrTitle", null, null) + ph(3, "Subtitle 2", "subTitle", 1, null)) +
   `<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`;
 
-/** A notes master and a theme for it, for a deck that never had notes. */
 export const NOTES_MASTER_XML = NOTES_MASTER;
 export const themeXml = THEME;
 
@@ -234,7 +226,6 @@ const rels = (items: [string, string, string][]) =>
 
 const R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 
-/** The bytes of a new, blank presentation. */
 export function blankPresentation(now = new Date()): Uint8Array {
   const iso = `${now.toISOString().slice(0, 19)}Z`;
   const files: [string, string][] = [

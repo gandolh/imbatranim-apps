@@ -8,14 +8,6 @@ import type {
   StatusResponse,
 } from "../types";
 
-// Wired against the backend GitModule contract (all authed by the global guard):
-//   GET  /api/git/status?root=&path=
-//   GET  /api/git/log?root=&path=&limit=
-//   GET  /api/git/diff?root=&path=&staged=&file=
-//   POST /api/git/stage    { root, path?, paths[] }
-//   POST /api/git/unstage  { root, path?, paths[] }
-//   POST /api/git/commit   { root, path?, message }
-
 export async function fetchStatus(http: SystemHttp, root: string, path: string): Promise<StatusResponse> {
   const res = await http.get<StatusResponse>("/git/status", { params: { root, path } });
   return res.data;
@@ -39,11 +31,6 @@ export async function fetchDiff(
   return res.data;
 }
 
-/**
- * One file's contents at HEAD. `exists: false` means the file has
- * no blob at HEAD — newly added or untracked — which the caller renders as an
- * empty left side labelled "new file", not as a failure.
- */
 export async function fetchHeadContent(
   http: SystemHttp,
   root: string,
@@ -80,15 +67,6 @@ export async function commit(http: SystemHttp, root: string, path: string, messa
   const res = await http.post<CommitResponse>("/git/commit", { root, path, message });
   return res.data;
 }
-
-// ---------------------------------------------------------------------------
-// Every one of these is a named backend route over a fixed subcommand
-// allowlist — there is no "run arbitrary git" endpoint to call.
-//   GET  /api/git/branches      POST /api/git/branch    POST /api/git/switch
-//   POST /api/git/discard       GET/POST /api/git/stash POST /api/git/stash/pop
-//   GET  /api/git/last-message  POST /api/git/amend     POST /api/git/apply
-// The recent repositories are the app's own (recents.ts), not the module's.
-// ---------------------------------------------------------------------------
 
 export async function fetchBranches(http: SystemHttp, root: string, path: string): Promise<BranchesResponse> {
   const res = await http.get<BranchesResponse>("/git/branches", { params: { root, path } });
@@ -137,7 +115,6 @@ export async function amendCommit(http: SystemHttp, root: string, path: string, 
   await http.post("/git/amend", { root, path, message });
 }
 
-/** Stage (or, with `reverse`, unstage) exactly one hunk. */
 export async function applyPatch(
   http: SystemHttp,
   root: string,

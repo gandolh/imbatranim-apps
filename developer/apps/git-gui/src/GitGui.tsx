@@ -52,7 +52,6 @@ import { forgotten, recentsStore, remembered } from "./recents";
 
 type Selection = { path: string; staged: boolean } | null;
 type RightTab = "diff" | "history";
-/** On a phone one pane shows at a time: the changes, or the diff and history. */
 type PhoneView = "list" | "detail";
 
 export function GitGui({ windowId: _windowId }: { windowId: string }) {
@@ -67,12 +66,6 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
 
   const [selection, setSelection] = useState<Selection>(null);
   const [diff, setDiff] = useState<string>("");
-  /**
-   * Kept apart from `diff` on purpose. Putting the message into `diff` meant
-   * `DiffView` parsed it as a diff, found no files, and rendered "0 hunks" with an
-   * empty body — so the backend's clear 413 ("output is too large… use the
-   * Terminal") reached the user as a blank pane. Found by opening a 16 MB diff.
-   */
   const [diffError, setDiffError] = useState<string | null>(null);
   const [tab, setTab] = useState<RightTab>("diff");
   const [view, setView] = useState<PhoneView>("list");
@@ -86,12 +79,9 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
   const { prompt, promptDialog } = usePrompt();
   const { pickDirectory: chooseDirectory } = useFileDialog();
 
-  // The recent repositories live in Git GUI's state folder. A list it can't
-  // read shows as none, as it always has: it is a shortcut, not data.
   const stateFolder = useMemo(() => ({ data: system.data && inFolder(system.data, "state") }), [system]);
   const { data: recents = [] } = useDataStore(recentsStore, stateFolder);
 
-  /** Change the list; a change that can't be saved leaves it as it was. */
   const changeRecents = useCallback(
     (op: (repos: RecentRepo[]) => RecentRepo[]) => {
       if (!stateFolder.data) return;
@@ -102,10 +92,6 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
     [stateFolder],
   );
 
-  /**
-   * Take a repository off the list, and off the OS's recents: one that is
-   * gone, or that the OS no longer gives back (its recents were cleared).
-   */
   const forget = useCallback(
     (repo: RecentRepo) => {
       changeRecents((repos) => forgotten(repos, repo));
@@ -153,22 +139,16 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
       const repo = { root: r, path: p };
       void reload(r, p).then((result) => {
         if (result.ok) {
-          // Only a repo that actually opened is remembered, here and as one of
-          // the app's OS recents, which is what gives a new window it again.
           system.fs.recordRecent(r, p);
           changeRecents((repos) => remembered(repos, repo));
           return;
         }
-        // An entry of the list that is gone (404), or that the OS no longer
-        // gives back (403), comes off it rather than failing every click.
         if (fromList && (result.status === 403 || result.status === 404)) forget(repo);
       });
     },
     [reload, changeRecents, forget, system],
   );
 
-  // A repository the OS opened Git GUI with: one of its recents in Start or
-  // the command palette, given to this window as it opens.
   const opened = useOpenIntent();
   const handled = useRef<typeof opened>(null);
   useEffect(() => {
@@ -177,7 +157,6 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
     openRepo(opened.root, opened.path);
   }, [opened, openRepo]);
 
-  // Load the diff whenever the selected file changes.
   useEffect(() => {
     if (!repo || !selection) return;
     let cancelled = false;
@@ -188,8 +167,6 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
         setDiffError(null);
       })
       .catch((err) => {
-        // A diff past the 10 MB cap arrives as a 413 with a real message (the git GUI work,
-        // item 7) — shown as an error, not fed to the diff parser.
         if (cancelled) return;
         setDiff("");
         setDiffError(errorMessage(err, "Could not load this diff"));
@@ -216,7 +193,6 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
     }
   }, [repo, reload, selection, system]);
 
-  /** One wrapper for every mutating action: busy, error, refresh, notify. */
   const run = useCallback(
     async (label: string, fn: () => Promise<void>) => {
       if (!repo) return;
@@ -251,9 +227,6 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
   const selectedUnstaged = checkedIn(unstaged, "u").map((k) => k.slice(2));
   const selectedStaged = checkedIn(staged, "s").map((k) => k.slice(2));
 
-  // -------------------------------------------------------------------------
-  // actions
-  // -------------------------------------------------------------------------
   const doStage = (paths: string[], stage: boolean) =>
     void run(stage ? "Stage" : "Unstage", async () => {
       if (!repo || paths.length === 0) return;
@@ -264,7 +237,6 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
   const doDiscard = (paths: string[]) => {
     void (async () => {
       if (!repo || paths.length === 0) return;
-      // Destructive and irreversible: name exactly what is about to be lost.
       const ok = await confirm({
         title: "Discard changes",
         message:
@@ -286,16 +258,6 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
     })();
   };
 
-  /**
-   * Open the selected file side by side against HEAD in the Diff tool
-   *.
-   *
-   * The left side is the committed blob — text, not a file, so it rides the
-   * intent rather than a path. The right side is the working-tree file itself,
-   * which is what makes the Diff tool's editable right pane useful here: see
-   * what changed and fix it in place. A file with no blob at HEAD compares
-   * against an empty left side, labelled as new.
-   */
   const doCompareWithHead = () => {
     void (async () => {
       if (!repo || !selection) return;
@@ -306,8 +268,6 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
           leftText: head.content,
           leftLabel: label,
           rightRoot: repo.root,
-          // The Diff tool reads from the ROOT, so the path it needs is the
-          // repo's own path joined with the file's repo-relative one.
           rightPath: repo.path ? `${repo.path}/${selection.path}` : selection.path,
         });
       });
@@ -318,9 +278,6 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
     void (async () => {
       if (!repo) return;
       if (branches?.dirty) {
-        // The dirty-tree warning the brief asks for. Git decides whether the switch
-        // is actually safe; this makes sure the user is not surprised by either
-        // outcome. See switchBranch on the backend for why there is no hard block.
         const ok = await confirm({
           title: `Switch to ${name}?`,
           message:
@@ -434,14 +391,9 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
     })();
   };
 
-  // -------------------------------------------------------------------------
-  // render
-  // -------------------------------------------------------------------------
   if (!repo) {
     return (
       <div className="bg-surface text-on-surface flex h-full flex-col">
-        {/* A repository is chosen in the OS's folder chooser, which gives
-            Git GUI the folder; a typed path would be one it was never given. */}
         <div className="border-outline-variant bg-surface-container-low min-h-appbar flex items-center gap-[8px] border-b px-[8px] py-[6px]">
           <Button
             variant="primary"
@@ -459,11 +411,7 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
           <p className="font-ui text-control text-center">Open a repository to see its status, branches and history.</p>
           <RecentRepos
             repos={recents}
-            onOpen={(r) =>
-              // A recent repo is given to this window again by the OS, as one
-              // of Git GUI's own: the window holds nothing it wasn't given.
-              void system.fs.reopenRecent(r.root, r.path).then(() => openRepo(r.root, r.path, true))
-            }
+            onOpen={(r) => void system.fs.reopenRecent(r.root, r.path).then(() => openRepo(r.root, r.path, true))}
             onForget={forget}
           />
         </div>
@@ -492,7 +440,6 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
 
       {error && <ErrorBanner message={error} />}
 
-      {/* Side by side; on a phone the changes first, and the diff as its own view. */}
       <div className="flex min-h-0 flex-1" data-view={view}>
         <div
           className={cn(
@@ -501,7 +448,6 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
             view === "detail" && "max-[600px]:hidden",
           )}
         >
-          {/* A phone shows the changes first: this row opens the history. */}
           <button
             type="button"
             onClick={() => {

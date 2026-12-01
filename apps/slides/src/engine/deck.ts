@@ -1,15 +1,3 @@
-/**
- * A presentation over its package: the slide list, layouts, masters and
- * notes, and the slide-level operations (add from a layout, duplicate,
- * delete, reorder, notes). Each operation patches only the parts it must:
- * `presentation.xml` and its rels for the slide list, the content types for
- * new and removed parts, the slide parts themselves. Everything else is
- * copied through on save.
- *
- * Operations do not open transactions themselves; the editor wraps each user
- * action in one (see editor/history.ts), so an action that does several
- * operations undoes in one step.
- */
 import { NOTES_MASTER_XML, themeXml } from "./blank.ts";
 import { CONTENT_TYPE, NS, REL } from "./ns.ts";
 import { Package, relativeTarget, relsPartOf, resolveTarget } from "./opc.ts";
@@ -26,7 +14,6 @@ import { createElement, escapeAttr, type XmlElement } from "./xml.ts";
 import type { ZipLimits } from "./zip.ts";
 
 export type SlideRef = {
-  /** `p:sldId/@id`, unique in the deck and stable across reorders. */
   id: number;
   rId: string;
   part: string;
@@ -36,7 +23,6 @@ export type LayoutRef = {
   part: string;
   master: string;
   name: string;
-  /** `p:sldLayout/@type` (title, obj, twoObj, blank, …), or 'cust'. */
   type: string;
 };
 
@@ -47,10 +33,8 @@ export class NotAPresentationError extends Error {
   }
 }
 
-/** Placeholders a new slide does not get from its layout (PowerPoint's own rule). */
 const FOOTER_TYPES = new Set(["dt", "ftr", "sldNum"]);
 
-/** Relationship types whose targets a duplicated slide gets its own copy of. */
 const OWNED = new Set<string>([
   REL.notesSlide,
   REL.chart,
@@ -93,9 +77,6 @@ export class Deck {
     return this.pkg.root(this.presPart) as XmlElement;
   }
 
-  // ── Reading ────────────────────────────────────────────────────────────────
-
-  /** The slides, in show order. Slides whose part is missing are skipped. */
   slides(): SlideRef[] {
     const list = this.pres.child(NS.p, "sldIdLst");
     if (!list) return [];
@@ -109,7 +90,6 @@ export class Deck {
     return out;
   }
 
-  /** Slide size in EMU (PowerPoint's default 4:3 when the deck omits it). */
   size(): { cx: number; cy: number } {
     const sz = this.pres.child(NS.p, "sldSz");
     const cx = Number(sz?.attr("cx"));
@@ -120,7 +100,6 @@ export class Deck {
     };
   }
 
-  /** The masters, in order. */
   masters(): string[] {
     const list = this.pres.child(NS.p, "sldMasterIdLst");
     if (!list) return [];
@@ -130,7 +109,6 @@ export class Deck {
       .filter((p): p is string => p !== null && this.pkg.has(p));
   }
 
-  /** Every layout, master by master, in each master's order. */
   layouts(): LayoutRef[] {
     const out: LayoutRef[] = [];
     for (const master of this.masters()) {
@@ -170,17 +148,12 @@ export class Deck {
 
   notesMaster(): string | null {
     const el = this.pres.path([NS.p, "notesMasterIdLst"], [NS.p, "notesMasterId"]);
-    // Some writers (python-pptx) relate the notes master without listing it.
     const part = el
       ? this.pkg.target(this.presPart, el.attrNS(NS.r, "id") ?? "")
       : this.pkg.targetOfType(this.presPart, REL.notesMaster);
     return part && this.pkg.has(part) ? part : null;
   }
 
-  /**
-   * Where a shape sits, following placeholder inheritance: its own transform,
-   * else its layout placeholder's, else its master placeholder's.
-   */
   resolvedXfrm(part: string, el: XmlElement): Xfrm | null {
     const own = ownXfrm(el);
     if (own) return own;
@@ -207,13 +180,10 @@ export class Deck {
     return null;
   }
 
-  // ── Slide list operations ──────────────────────────────────────────────────
-
   private sldIdLstForEdit(): XmlElement {
     const pres = this.pkg.rootForEdit(this.presPart);
     let list = pres.child(NS.p, "sldIdLst");
     if (!list) {
-      // Schema order: sldMasterIdLst, notesMasterIdLst, handoutMasterIdLst, sldIdLst, sldSz…
       list = createElement(pres, NS.p, "sldIdLst", "p");
       const after =
         pres.child(NS.p, "handoutMasterIdLst") ??
@@ -228,7 +198,6 @@ export class Deck {
   private nextSlideId(): number {
     let max = 255;
     for (const s of this.slides()) if (s.id > max) max = s.id;
-    // Ids of slides whose parts went missing still count.
     for (const el of this.pres.child(NS.p, "sldIdLst")?.childrenOf(NS.p, "sldId") ?? []) {
       const id = Number(el.attr("id"));
       if (Number.isFinite(id) && id > max) max = id;
@@ -236,7 +205,6 @@ export class Deck {
     return max + 1;
   }
 
-  /** Put a slide part into the show at `index` (presentation rels, sldIdLst, sections). */
   private register(part: string, index: number): SlideRef {
     const rId = this.pkg.addRelationship(this.presPart, REL.slide, part);
     const id = this.nextSlideId();
@@ -256,7 +224,6 @@ export class Deck {
     return { id, rId, part };
   }
 
-  /** A new slide from `layoutPart`, with the layout's placeholders, inserted at `index`. */
   addSlide(layoutPart: string, index: number): SlideRef {
     const layout = this.pkg.root(layoutPart);
     if (!layout) throw new Error(`no layout ${layoutPart}`);
@@ -293,7 +260,6 @@ export class Deck {
     return this.register(part, index);
   }
 
-  /** Copy a part (and the parts it owns, recursively) to a new name; returns the copy's name. */
   private copyPart(part: string, renames: Map<string, string>): string {
     const existing = renames.get(part);
     if (existing) return existing;
@@ -304,7 +270,6 @@ export class Deck {
     const type = this.pkg.contentType(part);
     const dot = part.lastIndexOf(".");
     const ext = dot < 0 ? "" : part.slice(dot + 1).toLowerCase();
-    // A part typed by an Override needs its own; one typed by its extension's Default is covered.
     const root = this.pkg.root("[Content_Types].xml");
     const byDefault = root
       ?.childrenOf(NS.ct, "Default")
@@ -322,22 +287,17 @@ export class Deck {
         let to = target;
         if (renames.has(target)) to = renames.get(target) as string;
         else if (OWNED.has(type) && this.pkg.has(target)) to = this.copyPart(target, renames);
-        // Targets are rewritten relative to the copy, which lives in the same directory.
         if (to !== target) el.setAttr("Target", relativeTarget(copy, to));
       }
     }
     return copy;
   }
 
-  /** A copy of slide `index` (notes, charts and diagrams copied too) inserted after it. */
   duplicateSlide(index: number): SlideRef {
     const source = this.slides()[index];
     if (!source) throw new Error(`no slide ${index}`);
     const renames = new Map<string, string>();
-    // The copied notes page's link back to its slide is renamed with the rest,
-    // so it points at the copy.
     const copy = this.copyPart(source.part, renames);
-    // PowerPoint gives each slide its own creation id (co-authoring keys on it).
     const root = this.pkg.rootForEdit(copy);
     for (const el of root.descendants(NS.p14, "creationId")) {
       el.setAttr("val", String(Math.floor(Math.random() * 0xfffffffe) + 1));
@@ -345,7 +305,6 @@ export class Deck {
     return this.register(copy, index + 1);
   }
 
-  /** Remove slide `index`, and every part only it used (its notes, comments, charts, images). */
   deleteSlide(index: number): void {
     const slides = this.slides();
     const target = slides[index];
@@ -361,7 +320,6 @@ export class Deck {
     this.pkg.remove(target.part);
     this.pkg.remove(relsPartOf(target.part));
     this.pkg.removeOverride(target.part);
-    // Parts nothing reaches any more (notes, comments, media only it used) go too.
     const reachableAfter = this.reachable();
     for (const part of reachableBefore) {
       if (reachableAfter.has(part) || !this.pkg.has(part)) continue;
@@ -372,7 +330,6 @@ export class Deck {
     this.dropLinksTo(target.part);
   }
 
-  /** Move slide `from` so it ends at index `to`. */
   moveSlide(from: number, to: number): void {
     const slides = this.slides();
     if (from === to || !slides[from] || to < 0 || to >= slides.length) return;
@@ -391,9 +348,6 @@ export class Deck {
     );
   }
 
-  // ── Notes ──────────────────────────────────────────────────────────────────
-
-  /** The text of a slide's speaker notes ('' when it has none). */
   notesText(slidePart: string): string {
     const notes = this.notesOf(slidePart);
     const body = notes ? notesBody(this.pkg.root(notes) as XmlElement) : null;
@@ -403,7 +357,6 @@ export class Deck {
     return paras.join("\n");
   }
 
-  /** Replace a slide's speaker notes with plain text, creating its notes page if needed. */
   setNotesText(slidePart: string, text: string): void {
     if (this.notesText(slidePart) === text) return;
     let notes = this.notesOf(slidePart);
@@ -414,7 +367,6 @@ export class Deck {
     const root = this.pkg.rootForEdit(notes);
     const body = notesBody(root);
     if (!body) return;
-    // Paragraph and run properties of the first paragraph carry over to every new one.
     const first = body.child(NS.a, "p");
     const pPr = first?.child(NS.a, "pPr");
     const rPr = first?.descendants(NS.a, "rPr")[0] ?? null;
@@ -438,7 +390,6 @@ export class Deck {
     body.replaceChildren([...keep, ...paras]);
   }
 
-  /** A deck that never had notes gets a notes master (and its theme) first. */
   private createNotesMaster(): string {
     const master = this.pkg.freeName("ppt/notesMasters/notesMaster{n}.xml");
     const theme = this.pkg.freeName("ppt/theme/theme{n}.xml");
@@ -451,7 +402,6 @@ export class Deck {
     const pres = this.pkg.rootForEdit(this.presPart);
     let list = pres.child(NS.p, "notesMasterIdLst");
     if (!list) {
-      // Schema order: sldMasterIdLst, notesMasterIdLst, handoutMasterIdLst, sldIdLst…
       list = createElement(pres, NS.p, "notesMasterIdLst", "p");
       const after = pres.child(NS.p, "sldMasterIdLst");
       if (after) pres.insertAfter(list, after);
@@ -485,9 +435,6 @@ export class Deck {
     return part;
   }
 
-  // ── Housekeeping ───────────────────────────────────────────────────────────
-
-  /** Every part reachable from the package's root through internal relationships. */
   reachable(): Set<string> {
     const seen = new Set<string>();
     const queue = [""];
@@ -504,11 +451,6 @@ export class Deck {
     return seen;
   }
 
-  /**
-   * Hyperlinks elsewhere that jumped to a removed slide would leave a
-   * relationship to a missing part, which PowerPoint repairs on open: the link
-   * and its relationship go.
-   */
   private dropLinksTo(removed: string): void {
     for (const part of this.pkg.partNames()) {
       if (part.endsWith(".rels") || !this.pkg.has(relsPartOf(part))) continue;
@@ -553,7 +495,6 @@ export class Deck {
   }
 }
 
-/** The body placeholder of a notes page. */
 export function notesBody(notesRoot: XmlElement): XmlElement | null {
   const tree = spTree(notesRoot);
   if (!tree) return null;
@@ -564,7 +505,6 @@ export function notesBody(notesRoot: XmlElement): XmlElement | null {
   return null;
 }
 
-/** The visible text of a paragraph: runs, fields and line breaks. */
 export function paragraphText(p: XmlElement): string {
   let s = "";
   for (const c of p.elements()) {
@@ -574,11 +514,6 @@ export function paragraphText(p: XmlElement): string {
   return s;
 }
 
-/**
- * PowerPoint 2010 sections (`p14:sectionLst` in the presentation's extLst)
- * list slides by id. They have to keep naming every slide exactly once, in
- * show order, or PowerPoint repairs the file.
- */
 class Sections {
   private deck: Deck;
   constructor(deck: Deck) {
@@ -598,7 +533,6 @@ class Sections {
     return section.child(NS.p14, "sldIdLst");
   }
 
-  /** A new slide joins the section of the slide before it (the first section at the top). */
   placeNew(id: number, prevId: number | null): void {
     if (!this.list(false)) return;
     const lst = this.list(true) as XmlElement;
@@ -633,7 +567,6 @@ class Sections {
     for (const el of lst.descendants(NS.p14, "sldId")) if (Number(el.attr("id")) === id) el.remove();
   }
 
-  /** After a move: the slide joins the section of the slide now before it; lists follow show order. */
   move(id: number, prevId: number | null, order: number[]): void {
     if (!this.list(false)) return;
     this.remove(id);

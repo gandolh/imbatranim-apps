@@ -36,7 +36,6 @@ import type { ExportKind } from "../engine/export/job";
 
 type Icon = ComponentType<{ size?: number; strokeWidth?: number; className?: string }>;
 
-/** Command buttons: each starts the same command its name or alias does on the command line. */
 const DRAW_TOOLS: { command: string; label: string; icon: Icon }[] = [
   { command: "LINE", label: "Line (L)", icon: Slash },
   { command: "PLINE", label: "Polyline (PL)", icon: Waypoints },

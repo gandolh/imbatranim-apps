@@ -3,19 +3,11 @@ import { normalizeNotes } from "./notesText";
 
 type Props = {
   slideNumber: number;
-  /** The slide's notes as saved in the deck. */
   text: string;
-  /** Write the notes (one undo step). Called on blur, slide change and after a pause in typing. */
   onCommit: (text: string) => void;
-  /** Set to a function that writes what is typed now (the editor calls it before a save). */
   flushRef?: RefObject<(() => void) | null>;
 };
 
-/**
- * Speaker notes for the current slide, as plain text. Typing is local until
- * a pause, a blur or a slide change, so the undo history gets one step per
- * stretch of typing rather than one per key.
- */
 export function NotesPane({ slideNumber, text, onCommit, flushRef }: Props) {
   const [draft, setDraft] = useState(text);
   const [syncedFrom, setSyncedFrom] = useState({ text, slideNumber });
@@ -26,10 +18,6 @@ export function NotesPane({ slideNumber, text, onCommit, flushRef }: Props) {
     commitRef.current = onCommit;
   });
 
-  // A new slide, or an undo that changed the notes: show what the deck holds.
-  // The draft's own commits come back normalized; those do not reset it, but
-  // they are remembered, or the next key typed would look like a change from
-  // elsewhere and be thrown away.
   if (syncedFrom.slideNumber !== slideNumber || syncedFrom.text !== text) {
     setSyncedFrom({ text, slideNumber });
     if (syncedFrom.slideNumber !== slideNumber || normalizeNotes(draft) !== text) setDraft(text);
@@ -43,7 +31,6 @@ export function NotesPane({ slideNumber, text, onCommit, flushRef }: Props) {
     if (value !== null) commitRef.current(value);
   };
 
-  // Leaving the slide (or closing the pane) writes what was typed.
   useEffect(() => () => flush(), [slideNumber]);
 
   useEffect(() => {

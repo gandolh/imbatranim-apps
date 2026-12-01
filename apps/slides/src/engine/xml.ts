@@ -1,31 +1,9 @@
-/**
- * A lossless XML tree for the parts of a package the editor touches.
- *
- * Every node remembers the slice of source it was parsed from. Serializing a
- * node nobody changed writes that slice back verbatim, so an edit to one shape
- * leaves the rest of its slide (animations, transitions, `mc:AlternateContent`,
- * extension lists, whitespace, attribute quoting) byte for byte as it was. Only
- * an element whose own attributes or child list changed is written out from
- * its structure, and even then its untouched children are copied from source.
- *
- * The same code runs in the browser, in a worker and in node tests, which a
- * DOMParser/XMLSerializer pair would not give (no DOM in a worker, and jsdom's
- * serializer is not Chrome's).
- *
- * Deliberately small: no DTDs (a DOCTYPE is kept as text and never expanded),
- * no entity definitions beyond the five predefined ones and character
- * references. OOXML parts use neither.
- */
-
 export type XmlAttr = {
-  /** The qualified name as written, `r:id`, `xmlns:a`, `type`. */
   name: string;
-  /** The value as written between the quotes, still escaped. */
   raw: string;
   quote: '"' | "'";
 };
 
-/** Comments, processing instructions, CDATA and DOCTYPE: kept verbatim, never interpreted. */
 export class XmlOther {
   readonly kind = "other";
   parent: XmlElement | null = null;
@@ -45,11 +23,9 @@ export class XmlText {
   constructor(rawText: string) {
     this.rawText = rawText;
   }
-  /** The text as written, still escaped. */
   get raw(): string {
     return this.rawText;
   }
-  /** The decoded text. */
   get text(): string {
     return decodeXml(this.rawText);
   }
@@ -71,19 +47,11 @@ export class XmlElement {
   parent: XmlElement | null = null;
   attrs: XmlAttr[];
   children: XmlNode[] = [];
-  /** Where this element came from, while its own start tag still matches. */
   private source: Source | null;
-  /** True when the start tag must be rebuilt from `attrs`. */
   private attrsChanged = false;
-  /** True when anything in this subtree changed since it was parsed. */
   private dirty = false;
   private nsCache: string | null | undefined = undefined;
   name: string;
-  /**
-   * Where a detached element will go (set by createElement and clone): its
-   * prefixes resolve through there until it is inserted, so building a
-   * subtree before attaching it does not declare namespaces it will inherit.
-   */
   scopeHint: XmlElement | null = null;
 
   constructor(name: string, attrs: XmlAttr[] = [], source: Source | null = null) {
@@ -103,18 +71,15 @@ export class XmlElement {
     return colon < 0 ? this.name : this.name.slice(colon + 1);
   }
 
-  /** The namespace URI of this element's name. */
   get ns(): string | null {
     if (this.nsCache === undefined) this.nsCache = this.lookupNamespace(this.prefix);
     return this.nsCache;
   }
 
-  /** True when this element is `{ns}local`. */
   is(ns: string, local: string): boolean {
     return this.local === local && this.ns === ns;
   }
 
-  /** The URI bound to `prefix` here ('' is the default namespace). */
   lookupNamespace(prefix: string): string | null {
     if (prefix === "xml") return "http://www.w3.org/XML/1998/namespace";
     const decl = prefix === "" ? "xmlns" : `xmlns:${prefix}`;
@@ -125,7 +90,6 @@ export class XmlElement {
     return null;
   }
 
-  /** This element, then each parent up to the root (and on through the root's scope hint). */
   selfAndAncestors(): XmlElement[] {
     const out: XmlElement[] = [this];
     const seen = new Set<XmlElement>([this]);
@@ -136,7 +100,6 @@ export class XmlElement {
     return out;
   }
 
-  /** A prefix bound to `uri` in scope here (and not shadowed), or null. */
   lookupPrefix(uri: string): string | null {
     for (const el of this.selfAndAncestors()) {
       for (const a of el.attrs) {
@@ -149,41 +112,33 @@ export class XmlElement {
     return null;
   }
 
-  /** The parser's hook: where this element's end tag finishes. */
   closeSource(end: number): void {
     if (this.source) this.source.end = end;
   }
 
-  // ── Reading ────────────────────────────────────────────────────────────────
-
-  /** Child elements, in order. */
   elements(): XmlElement[] {
     const out: XmlElement[] = [];
     for (const c of this.children) if (c.kind === "element") out.push(c);
     return out;
   }
 
-  /** The first child element `{ns}local`. */
   child(ns: string, local: string): XmlElement | null {
     for (const c of this.children) if (c.kind === "element" && c.is(ns, local)) return c;
     return null;
   }
 
-  /** Every child element `{ns}local`. */
   childrenOf(ns: string, local: string): XmlElement[] {
     const out: XmlElement[] = [];
     for (const c of this.children) if (c.kind === "element" && c.is(ns, local)) out.push(c);
     return out;
   }
 
-  /** Follow a path of `[ns, local]` steps through first matching children. */
   path(...steps: [string, string][]): XmlElement | null {
     if (steps.length === 0) return this;
     const [[ns, local], ...rest] = steps;
     return this.child(ns, local)?.path(...rest) ?? null;
   }
 
-  /** Every descendant element `{ns}local`, depth first. */
   descendants(ns: string, local: string, out: XmlElement[] = []): XmlElement[] {
     for (const c of this.children) {
       if (c.kind !== "element") continue;
@@ -193,13 +148,11 @@ export class XmlElement {
     return out;
   }
 
-  /** The decoded value of the unprefixed attribute `name`, or null. */
   attr(name: string): string | null {
     const a = this.attrs.find((x) => x.name === name);
     return a ? decodeXml(a.raw) : null;
   }
 
-  /** The decoded value of the attribute `{ns}local`, or null. */
   attrNS(ns: string, local: string): string | null {
     for (const a of this.attrs) {
       const colon = a.name.indexOf(":");
@@ -213,7 +166,6 @@ export class XmlElement {
     return null;
   }
 
-  /** The decoded text of every descendant text node. */
   textContent(): string {
     let s = "";
     for (const c of this.children) {
@@ -224,20 +176,12 @@ export class XmlElement {
     return s;
   }
 
-  // ── Writing ────────────────────────────────────────────────────────────────
-
-  /**
-   * Mark this subtree changed, up to the root. A changed element always has
-   * changed ancestors (insert() touches the new parent), so the walk can stop
-   * at the first one already marked.
-   */
   touch(): void {
     if (this.dirty) return;
     this.dirty = true;
     this.parent?.touch();
   }
 
-  /** True when this subtree changed since it was parsed (or it was never parsed). */
   get changed(): boolean {
     return this.dirty;
   }
@@ -256,7 +200,6 @@ export class XmlElement {
     this.touch();
   }
 
-  /** Change the element's qualified name (its start tag is rebuilt). */
   rename(name: string): void {
     if (name === this.name) return;
     this.name = name;
@@ -273,7 +216,6 @@ export class XmlElement {
     this.touch();
   }
 
-  /** Insert `node` at `index` (default: the end), detaching it from where it was. */
   insert(node: XmlNode, index = this.children.length): void {
     if (node.parent) node.parent.removeChild(node);
     node.parent = this;
@@ -286,9 +228,7 @@ export class XmlElement {
     this.insert(node);
   }
 
-  /** Insert `node` right after `ref`, one of this element's children. */
   insertAfter(node: XmlNode, ref: XmlNode): void {
-    // Detach first: moving a node within this element shifts `ref`'s index.
     if (node.parent) node.parent.removeChild(node);
     const i = this.children.indexOf(ref);
     this.insert(node, i < 0 ? this.children.length : i + 1);
@@ -308,12 +248,10 @@ export class XmlElement {
     this.touch();
   }
 
-  /** Detach this element from its parent. */
   remove(): void {
     this.parent?.removeChild(this);
   }
 
-  /** Replace every child with `nodes`. */
   replaceChildren(nodes: XmlNode[]): void {
     for (const c of this.children) c.parent = null;
     this.children = [];
@@ -326,16 +264,10 @@ export class XmlElement {
     this.touch();
   }
 
-  /** Set the element's whole content to one text node. */
   setText(value: string): void {
     this.replaceChildren(value === "" ? [] : [new XmlText(escapeText(value))]);
   }
 
-  /**
-   * A deep copy. It keeps the source slices, so an untouched copy serializes
-   * exactly like the original (prefixes and all): put it where the same
-   * prefixes are bound, or use {@link importInto}.
-   */
   clone(): XmlElement {
     const copy = new XmlElement(
       this.name,
@@ -365,7 +297,7 @@ export class XmlElement {
     let out: string;
     if (reuseStart) {
       const startTag = src.text.slice(src.start, src.openEnd);
-      if (src.selfClosing) return startTag; // no children, attributes unchanged
+      if (src.selfClosing) return startTag;
       out = startTag;
     } else {
       out = `<${this.name}`;
@@ -378,7 +310,6 @@ export class XmlElement {
   }
 }
 
-/** A parsed part: what comes before the root (the XML declaration), the root, and after. */
 export class XmlDocument {
   readonly prolog: XmlNode[];
   readonly root: XmlElement;
@@ -415,7 +346,6 @@ export class XmlParseError extends Error {
 
 const NAME_END = /[\s/>=]/;
 
-/** Parse a whole part. Throws {@link XmlParseError} on markup that is not well formed. */
 export function parseXml(text: string): XmlDocument {
   const n = text.length;
   const stack: XmlElement[] = [];
@@ -467,7 +397,6 @@ export function parseXml(text: string): XmlDocument {
       place(new XmlOther(text.slice(i, end)));
       i = end;
     } else if (text.startsWith("<!", i)) {
-      // A DOCTYPE, possibly with an internal subset in brackets. Kept, never expanded.
       let j = i + 2;
       let depth = 0;
       while (j < n && (text[j] !== ">" || depth > 0)) {
@@ -488,7 +417,6 @@ export function parseXml(text: string): XmlDocument {
       open.closeSource(close + 1);
       i = close + 1;
     } else {
-      // Start tag.
       let j = i + 1;
       while (j < n && !NAME_END.test(text[j])) j++;
       const name = text.slice(i + 1, j);
@@ -542,8 +470,6 @@ export function parseXml(text: string): XmlDocument {
   return new XmlDocument(prolog, root, epilog, text);
 }
 
-// ── Escaping ─────────────────────────────────────────────────────────────────
-
 const ENTITY = /&(#x[0-9a-fA-F]+|#[0-9]+|lt|gt|amp|quot|apos);/g;
 
 export function decodeXml(raw: string): string {
@@ -566,10 +492,6 @@ export function decodeXml(raw: string): string {
   });
 }
 
-/**
- * Characters XML 1.0 cannot carry at all (most C0 controls, lone surrogates,
- * U+FFFE/U+FFFF). Typed or pasted text may hold them; they are dropped.
- */
 const NOT_XML = new RegExp(
   // eslint-disable-next-line no-control-regex
   "[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\uFFFE\\uFFFF]|[\\uD800-\\uDBFF](?![\\uDC00-\\uDFFF])|(?<![\\uD800-\\uDBFF])[\\uDC00-\\uDFFF]",
@@ -592,13 +514,6 @@ export function escapeAttr(value: string, quote: '"' | "'"): string {
   return s;
 }
 
-// ── Building ─────────────────────────────────────────────────────────────────
-
-/**
- * A new element `{ns}local` for a place under `scope`, using the prefix that
- * is bound to `ns` there. When none is, `fallbackPrefix` is declared on the
- * new element itself.
- */
 export function createElement(
   scope: XmlElement,
   ns: string,
@@ -623,12 +538,6 @@ export function createElement(
   return el;
 }
 
-/**
- * Parse a fragment written with the given prefix bindings, for building new
- * shapes from a template. `bindings` maps prefix → URI; they are declared on a
- * wrapper that is dropped, so the returned element is detached and relies on
- * the place it is inserted to bind the same prefixes (call {@link importInto}).
- */
 export function parseFragment(xml: string, bindings: Record<string, string>): XmlElement {
   const decls = Object.entries(bindings)
     .map(([p, uri]) => ` xmlns:${p}="${escapeAttr(uri, '"')}"`)
@@ -636,18 +545,11 @@ export function parseFragment(xml: string, bindings: Record<string, string>): Xm
   const doc = parseXml(`<wrap${decls}>${xml}</wrap>`);
   const el = doc.root.elements()[0];
   if (!el) throw new XmlParseError("an empty fragment", 0);
-  // Carry the bindings so importInto can declare what the target lacks.
   const copy = el.clone();
   (copy as unknown as { fragmentBindings: Record<string, string> }).fragmentBindings = bindings;
   return copy;
 }
 
-/**
- * Make `el` (a detached element parsed or copied from elsewhere) safe to put
- * under `target`: every prefix it uses that `target` does not bind to the same
- * URI is declared on `el` itself. `sourceScope` is where `el` came from (an
- * element of the other document); fragments carry their own bindings.
- */
 export function importInto(el: XmlElement, target: XmlElement, sourceScope?: XmlElement | null): XmlElement {
   const bindings = (el as unknown as { fragmentBindings?: Record<string, string> }).fragmentBindings;
   const used = new Set<string>();

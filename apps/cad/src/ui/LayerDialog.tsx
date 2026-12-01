@@ -17,21 +17,12 @@ import type { Layer } from "../engine/model/types";
 import type { Editor, EditorState } from "../engine/editor";
 import { aciRgb, hex } from "../engine/render/style";
 
-/**
- * The table's columns: current, name, on, freeze, lock, colour, linetype and
- * delete. On a phone a layer takes two lines, colour and linetype on the
- * second, so no column is cut.
- */
 const COLUMNS =
   "grid grid-cols-[76px_1fr_44px_56px_48px_150px_130px_32px] gap-1 max-[600px]:grid-cols-[64px_minmax(0,1fr)_28px_52px_40px_24px] max-[600px]:gap-y-1";
-/** Colour and linetype: grid cells on a desktop, the second line on a phone. */
 const SECOND_LINE =
   "contents max-[600px]:col-span-5 max-[600px]:col-start-2 max-[600px]:row-start-2 max-[600px]:flex max-[600px]:gap-1";
-/** The delete column: last on the first line, on a phone too. */
 const LAST = "max-[600px]:col-start-6 max-[600px]:row-start-1";
-/** Colour and linetype pickers: a row's height on a desktop, a 44 px target on a phone's second line. */
 const PICKER = "text-label py-0 max-[600px]:min-h-target";
-/** On a phone a picker fills its half of the second line, so a column's pickers line up. */
 const FILL = "contents max-[600px]:block max-[600px]:min-w-0 max-[600px]:flex-1";
 
 const COLOR_NAMES: Record<number, string> = {
@@ -55,10 +46,6 @@ function colorOptions(current: number) {
   return list;
 }
 
-/**
- * LAYER: the layer table. Every change is one undo step, made through the
- * document like any other edit.
- */
 export function LayerDialog({
   editor,
   state,
@@ -191,7 +178,6 @@ export function LayerDialog({
                       />
                       <div className={SECOND_LINE}>
                         <div className="flex items-center gap-1 max-[600px]:min-w-0 max-[600px]:flex-1">
-                          {/* The layer's own drawing colour, as a swatch. */}
                           <span
                             className="border-outline-variant h-3 w-3 shrink-0 border"
                             style={{

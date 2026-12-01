@@ -1,7 +1,3 @@
-/**
- * The ten capability interfaces (DEC-37), in our own vocabulary. Adapters in
- * `../adapters/*` implement these; the `PdfDoc` facade wires them together.
- */
 export type { Document } from "./Document.js";
 export type { Render } from "./Render.js";
 export type { Text } from "./Text.js";

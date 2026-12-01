@@ -7,18 +7,12 @@ import type {
 } from "../../api/types.js";
 import { loadPdfjsTask } from "./document.js";
 
-/** A raw pdf.js outline item (subset of the fields we use). */
 interface RawOutlineItem {
   title: string;
   dest: string | unknown[] | null;
   items: RawOutlineItem[];
 }
 
-/**
- * `pdfjs-dist`-backed Outline adapter. Reads the document outline (bookmarks)
- * and named destinations, resolving destinations to 0-based page indices where
- * possible. Isomorphic (`common`).
- */
 export class PdfjsOutline implements Outline {
   readonly #bytes: PdfBytes;
   #task: PDFDocumentLoadingTask | undefined;
@@ -62,7 +56,6 @@ export class PdfjsOutline implements Outline {
     return nodes;
   }
 
-  /** Resolve an outline `dest` (named string or explicit array) to a page index. */
   async #resolveDest(
     doc: PDFDocumentProxy,
     dest: string | unknown[] | null,
@@ -88,7 +81,6 @@ export class PdfjsOutline implements Outline {
     }
   }
 
-  /** Release the pdf.js document + its worker-side memory. Idempotent. */
   dispose(): void {
     void this.#task?.destroy();
     this.#task = undefined;

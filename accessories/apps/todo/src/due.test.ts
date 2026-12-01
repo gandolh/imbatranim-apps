@@ -12,14 +12,12 @@ import {
   timeInputValue,
 } from "./due";
 
-/** Local-time helper, matching how the app builds instants. */
 const at = (y: number, m: number, d: number, h = 0, min = 0): number => new Date(y, m - 1, d, h, min, 0, 0).getTime();
 
 const MONDAY_NOON = at(2026, 7, 20, 12, 0);
 
 describe("the date-only encoding", () => {
   it("stores a bare date as the END of that day, not midnight", () => {
-    // This is the whole reason the overdue check needs no special case.
     const due = dueAtFromInput("2026-07-20")!;
     expect(new Date(due).getHours()).toBe(23);
     expect(new Date(due).getMinutes()).toBe(59);
@@ -63,8 +61,6 @@ describe("isOverdue across a day boundary", () => {
   const bareToday = { dueAt: dueAtFromInput("2026-07-20"), completed: false };
 
   it("is not overdue at any point during its own day", () => {
-    // The bug a midnight encoding produces: a todo due "today" reads as late from
-    // 00:01 onwards.
     expect(isOverdue(bareToday, at(2026, 7, 20, 0, 1))).toBe(false);
     expect(isOverdue(bareToday, at(2026, 7, 20, 12, 0))).toBe(false);
     expect(isOverdue(bareToday, at(2026, 7, 20, 23, 59))).toBe(false);
@@ -99,8 +95,6 @@ describe("isDueToday", () => {
   });
 
   it('stops being "due today" once the moment has passed', () => {
-    // A 09:00 todo at 10:00 is overdue, not upcoming — the two states are
-    // exclusive so a row cannot be styled both ways.
     const timed = { dueAt: dueAtFromInput("2026-07-20", "09:00"), completed: false };
     expect(isDueToday(timed, at(2026, 7, 20, 8, 0))).toBe(true);
     expect(isDueToday(timed, at(2026, 7, 20, 10, 0))).toBe(false);
@@ -116,7 +110,6 @@ describe("isDueToday", () => {
 
 describe("daysUntil", () => {
   it("counts calendar days, not 24-hour blocks", () => {
-    // 23:00 today to 01:00 tomorrow is two hours and one day.
     expect(daysUntil(at(2026, 7, 21, 1, 0), at(2026, 7, 20, 23, 0))).toBe(1);
     expect(daysUntil(at(2026, 7, 20, 1, 0), at(2026, 7, 20, 23, 0))).toBe(0);
     expect(daysUntil(at(2026, 7, 18), MONDAY_NOON)).toBe(-2);

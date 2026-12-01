@@ -1,23 +1,3 @@
-/**
- * The continuous-scroll reader: a virtualised vertical stack of pages. Only
- * pages within one screen of the viewport are mounted (and therefore
- * rasterised), so opening a 500-page PDF stays cheap. Owns:
- *  • layout — cumulative page offsets from measured/estimated point sizes × scale
- *  • fit-to-width / fit-to-page scale computation (reported to the controller)
- *  • current-page tracking from scroll position
- *  • scroll-to-page (nav, outline, thumbnails, search) via the controller's
- *    one-shot scrollRequest
- *  • keyboard navigation (arrows / PageUp-Down / Space / Home / End / +/-/0,
- *    and ←/→ for the previous/next page while the page in view fits the width)
- *
- * The fit scale is worked out during render, from the measured viewport, so
- * the first page is drawn once at its final scale: no draw at 100% that a
- * fitted redraw then waits behind (PageView serialises its draws). Pages mount
- * only once the viewport has been measured, for the same reason.
- *
- * A native `overflow-auto` element (not the OS ScrollArea) backs the scroll —
- * the virtual window reads `scrollTop`/`clientHeight` off this node directly.
- */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { JSX } from "react";
 import type { Rect, TextHit } from "@pdfcore/engine";
@@ -26,10 +6,10 @@ import { useReader } from "../app/context";
 import { MAX_SCALE, MIN_SCALE } from "../app/useReaderController";
 import { PageView } from "./PageView";
 
-const GAP = 12; // px between pages
+const GAP = 12;
 const PAD_Y = 16;
 const PAD_X = 16;
-const CURRENT_LINE = 0.38; // fraction of viewport height marking "current page"
+const CURRENT_LINE = 0.38;
 
 const clampScale = (s: number): number => Math.min(MAX_SCALE, Math.max(MIN_SCALE, s));
 
@@ -60,7 +40,6 @@ export function Reader(): JSX.Element {
   const [viewport, setViewport] = useState({ w: 0, h: 0 });
   const [scrollTop, setScrollTop] = useState(0);
 
-  /* ── Track the scroll container's size ─────────────────────────────────── */
   useLayoutEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
@@ -71,17 +50,8 @@ export function Reader(): JSX.Element {
     return () => ro.disconnect();
   }, []);
 
-  /* ── Fit scale for width/page modes, during render → reported for the label ─ */
-  // Fit width fits the page in view when the fit is chosen (or the window is
-  // resized, or a document opens), as PDF Viewer fitted the page it showed and
-  // as pdf.js's own viewer does; a wider page further on (a landscape table)
-  // scrolls sideways rather than shrinking every page. norPDF fitted the widest
-  // page of the document, which put NIST SP 800-218 (1224 pt spreads on pages
-  // 14-28 among 612 pt pages) at half size, and would move the first page after
-  // it is drawn now that page sizes are measured after the first paint.
   const [fitAnchor, setFitAnchor] = useState({ mode: fitMode, w: viewport.w, render, page: 1 });
   if (fitAnchor.mode !== fitMode || fitAnchor.w !== viewport.w || fitAnchor.render !== render) {
-    // A new document comes with currentPage already back at 1.
     setFitAnchor({ mode: fitMode, w: viewport.w, render, page: currentPage });
   }
   const anchorW = pageDims[fitAnchor.page - 1]?.w ?? pageDims[0]?.w ?? 612;
@@ -102,7 +72,6 @@ export function Reader(): JSX.Element {
     if (fitScale !== null) reportFitScale(fitScale);
   }, [fitScale, reportFitScale]);
 
-  /* ── Layout: page boxes + cumulative offsets ───────────────────────────── */
   const layout = useMemo(() => {
     const tops: number[] = [];
     const sizes: Array<{ w: number; h: number }> = [];
@@ -121,9 +90,6 @@ export function Reader(): JSX.Element {
 
   const contentWidth = useMemo(() => layout.sizes.reduce((m, s) => Math.max(m, s.w), 0) + PAD_X * 2, [layout]);
 
-  // Pages are centred in a strip as wide as the widest page. When that is
-  // wider than the window (a landscape spread among portrait pages), keep the
-  // strip centred, so the page in view is too, whenever the width changes.
   const stripW = Math.max(contentWidth, viewport.w);
   useLayoutEffect(() => {
     const el = scrollRef.current;
@@ -131,7 +97,6 @@ export function Reader(): JSX.Element {
     el.scrollLeft = Math.max(0, (stripW - viewport.w) / 2);
   }, [stripW, viewport.w]);
 
-  /* ── Scroll handling: current page + repaint on scroll ─────────────────── */
   const raf = useRef(0);
   const onScroll = useCallback(() => {
     const el = scrollRef.current;
@@ -140,7 +105,6 @@ export function Reader(): JSX.Element {
     raf.current = requestAnimationFrame(() => {
       raf.current = 0;
       setScrollTop(el.scrollTop);
-      // current page = the one crossing the "current line"
       const probe = el.scrollTop + el.clientHeight * CURRENT_LINE;
       let page = 1;
       for (let i = 0; i < layout.tops.length; i++) {
@@ -159,7 +123,6 @@ export function Reader(): JSX.Element {
     [],
   );
 
-  /* ── Scroll to a requested page ────────────────────────────────────────── */
   useEffect(() => {
     if (!scrollRequest) return;
     const el = scrollRef.current;
@@ -167,24 +130,14 @@ export function Reader(): JSX.Element {
     const top = layout.tops[scrollRequest.page - 1];
     if (top == null) return;
     el.scrollTo({ top: Math.max(0, top - PAD_Y + 2), behavior: "auto" });
-    // reflect immediately
     setScrollTop(el.scrollTop);
   }, [scrollRequest, layout]);
 
-  /* ── Keyboard navigation ───────────────────────────────────────────────── */
-  // Transport keys (arrows / PageUp-Down / Space / Home / End / +/-/0) via the
-  // SDK seam: they fire ONLY while this is the top-most window and never while
-  // the user is typing (the default `ignoreTextEntry`), so a background reader
-  // no longer scrolls and Space no longer steals from another app's text field.
   useTopWindowKeydown((e) => {
     const el = scrollRef.current;
     if (!el) return;
-    // Shortcuts with Ctrl/Alt/Meta belong to the desktop or the browser.
     if (e.ctrlKey || e.altKey || e.metaKey) return;
     const page = el.clientHeight * 0.92;
-    // While the page in view fits the width there is nothing of it to scroll
-    // sideways, so ←/→ page, as PDF Viewer's buttons did; on a page wider
-    // than the window they scroll it, as the browser would.
     const shown = layout.sizes[currentPage - 1];
     const fitsWidth = !shown || shown.w + PAD_X * 2 <= el.clientWidth + 1;
     switch (e.key) {
@@ -243,7 +196,6 @@ export function Reader(): JSX.Element {
     }
   });
 
-  /* ── Search hit indexing per page ──────────────────────────────────────── */
   const hitsByPage = useMemo(() => {
     const map = new Map<number, TextHit[]>();
     for (const h of search.hits) {
@@ -256,7 +208,6 @@ export function Reader(): JSX.Element {
 
   const activeHit = search.activeIndex >= 0 ? search.hits[search.activeIndex] : undefined;
 
-  /* ── Which pages to mount (virtual window) ─────────────────────────────── */
   const overscan = viewport.h || 800;
   const windowTop = scrollTop - overscan;
   const windowBottom = scrollTop + (viewport.h || 800) + overscan;

@@ -19,7 +19,6 @@ describe("tokenize — where the quoting bugs live", () => {
   });
 
   it("treats everything inside single quotes as literal — no escapes", () => {
-    // POSIX: there is no escape inside '…', so a backslash stays a backslash.
     expect(tokenize(`curl -d 'a\\nb'`)).toEqual(["curl", "-d", "a\\nb"]);
   });
 
@@ -27,7 +26,6 @@ describe("tokenize — where the quoting bugs live", () => {
     expect(tokenize(`curl -d "say \\"hi\\""`)).toEqual(["curl", "-d", 'say "hi"']);
     expect(tokenize(`curl -d "a\\\\b"`)).toEqual(["curl", "-d", "a\\b"]);
     expect(tokenize(`curl -d "cost \\$5"`)).toEqual(["curl", "-d", "cost $5"]);
-    // A backslash before something else stays literal, which is what bash does.
     expect(tokenize(`curl -d "a\\nb"`)).toEqual(["curl", "-d", "a\\nb"]);
   });
 
@@ -45,7 +43,6 @@ describe("tokenize — where the quoting bugs live", () => {
   });
 
   it("keeps an explicitly empty quoted value as a token", () => {
-    // `--data ''` means an empty body, which is different from no body at all.
     expect(tokenize(`curl --data '' http://x`)).toEqual(["curl", "--data", "", "http://x"]);
   });
 
@@ -58,7 +55,6 @@ describe("tokenize — where the quoting bugs live", () => {
   });
 
   it("does NOT interpret shell substitution — it is data, not a command", () => {
-    // A pasted curl command is untrusted input; `$(…)` must stay literal text.
     expect(tokenize(`curl -d '$(rm -rf ~)' http://x`)).toEqual(["curl", "-d", "$(rm -rf ~)", "http://x"]);
     expect(tokenize("curl -d `id` http://x")).toEqual(["curl", "-d", "`id`", "http://x"]);
   });
@@ -139,8 +135,6 @@ describe("parseCurl", () => {
   it("parses -F parts into real form fields, not a boundary-less text body", () => {
     const result = parseCurl(`curl http://x -F 'name=alice' -F 'file=@a.txt'`);
     expect(result.method).toBe("POST");
-    // No fake multipart body / content-type — that produced a request no server
-    // could read (no boundary). The parts go into the form model instead.
     expect(result.body).toBe("");
     expect(result.headers).toEqual([]);
     expect(result.form).toEqual([
@@ -160,7 +154,6 @@ describe("parseCurl", () => {
   });
 
   it("consumes the value of a flag it ignores, so the URL is not stolen", () => {
-    // `-o out.json` must not leave `out.json` looking like the URL.
     const result = parseCurl(`curl -o out.json http://x`);
     expect(result.url).toBe("http://x");
     expect(result.ignored).toContain("-o out.json");
@@ -168,7 +161,6 @@ describe("parseCurl", () => {
 
   it("reports boolean flags it disregards", () => {
     const result = parseCurl("curl -sSkL http://x --compressed");
-    // -sSkL is one token and unknown as a bundle, so it is recorded, not guessed at.
     expect(result.ignored.length).toBeGreaterThan(0);
     expect(result.url).toBe("http://x");
   });

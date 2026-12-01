@@ -1,25 +1,14 @@
-/**
- * Shape outlines as SVG paths, in the shape's own pixel box (0,0)–(w,h).
- *
- * Preset geometry: the common presets drawn from their definitions in
- * ECMA-376 Part 1 §20.1.10.56 (`presetShapeDefinitions.xml`), simplified where
- * a preset's guides only refine a corner; anything not listed draws as its
- * bounding rectangle. Custom geometry (`a:custGeom`) is drawn exactly.
- */
 import { NS } from "./ns.ts";
 import type { XmlElement } from "./xml.ts";
 
 export type ShapePath = {
   d: string;
-  /** False for open paths (lines, arcs) and paths marked `fill="none"`. */
   filled: boolean;
-  /** False for paths marked `stroke="0"`. */
   stroked: boolean;
 };
 
 type Adj = Record<string, number>;
 
-/** `a:avLst` guide values (`val N`) by name. */
 export function readAdjust(geom: XmlElement | null): Adj {
   const out: Adj = {};
   for (const gd of geom?.child(NS.a, "avLst")?.childrenOf(NS.a, "gd") ?? []) {
@@ -77,7 +66,6 @@ function regular(w: number, h: number, sides: number, startDeg = -90): string {
 const filled = (d: string): ShapePath[] => [{ d, filled: true, stroked: true }];
 const open = (d: string): ShapePath[] => [{ d, filled: false, stroked: true }];
 
-/** Draw preset `name` in a w×h box. */
 export function presetPath(name: string, w: number, h: number, adj: Adj = {}): ShapePath[] {
   const ss = Math.min(w, h);
   const a = (key: string, dflt: number) => (adj[key] ?? adj[key.replace(/1$/, "")] ?? dflt) / 100000;
@@ -260,7 +248,6 @@ export function presetPath(name: string, w: number, h: number, adj: Adj = {}): S
       const shaft = thick * a("adj1", 50000);
       const head = Math.min(len, ss * a("adj2", 50000));
       const s0 = (thick - shaft) / 2;
-      // Drawn pointing right in (len × thick), then mapped.
       const pts: [number, number][] = [
         [0, s0],
         [len - head, s0],
@@ -603,7 +590,6 @@ export function presetPath(name: string, w: number, h: number, adj: Adj = {}): S
   }
 }
 
-/** The presets the Insert menu offers, with their names. */
 export const INSERTABLE_SHAPES: { preset: string; label: string }[] = [
   { preset: "rect", label: "Rectangle" },
   { preset: "roundRect", label: "Rounded rectangle" },
@@ -614,10 +600,6 @@ export const INSERTABLE_SHAPES: { preset: string; label: string }[] = [
   { preset: "line", label: "Line" },
 ];
 
-/**
- * `a:custGeom`: each `a:path` in its own coordinate space (w×h, default the
- * shape's), scaled to the box.
- */
 export function customPaths(custGeom: XmlElement, w: number, h: number): ShapePath[] {
   const out: ShapePath[] = [];
   for (const path of custGeom.path([NS.a, "pathLst"])?.childrenOf(NS.a, "path") ?? []) {
@@ -663,7 +645,6 @@ export function customPaths(custGeom: XmlElement, w: number, h: number): ShapePa
           const hR = (Number(cmd.attr("hR")) || 0) * sy;
           const stAng = ((Number(cmd.attr("stAng")) || 0) / 60000) * (Math.PI / 180);
           const swAng = ((Number(cmd.attr("swAng")) || 0) / 60000) * (Math.PI / 180);
-          // The arc starts at the current point, which sits at stAng on the ellipse.
           const cx = cur[0] - wR * Math.cos(stAng);
           const cy = cur[1] - hR * Math.sin(stAng);
           const end: [number, number] = [cx + wR * Math.cos(stAng + swAng), cy + hR * Math.sin(stAng + swAng)];
@@ -683,7 +664,6 @@ export function customPaths(custGeom: XmlElement, w: number, h: number): ShapePa
     const stroke = path.attr("stroke");
     out.push({
       d: d.trim(),
-      // DrawingML fills a path unless it says fill="none", closed or not.
       filled: fill !== "none",
       stroked: stroke !== "0" && stroke !== "false",
     });

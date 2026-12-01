@@ -2,10 +2,6 @@ import type { IWorkbookData } from "@univerjs/presets";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { WorkerReply, WorkerRequest } from "./xlsxWorker";
 
-/**
- * The bridge's worker lifetime, with a stand-in Worker: windows share the one
- * worker, so it lives while any window holds it or any request waits on it.
- */
 class FakeWorker {
   static created: FakeWorker[] = [];
   onmessage: ((ev: { data: WorkerReply }) => void) | null = null;
@@ -23,7 +19,6 @@ class FakeWorker {
   terminate() {
     this.terminated = true;
   }
-  /** Answer the oldest request still waiting. */
   answer(result: unknown) {
     const request = this.posted.shift();
     if (!request) throw new Error("nothing to answer");
@@ -36,7 +31,7 @@ let bridge: typeof import("./xlsxBridge");
 beforeEach(async () => {
   FakeWorker.created = [];
   vi.stubGlobal("Worker", FakeWorker);
-  vi.resetModules(); // the worker and the count are module state
+  vi.resetModules();
   bridge = await import("./xlsxBridge");
 });
 
@@ -58,9 +53,8 @@ describe("the shared xlsx worker", () => {
     expect(worker.terminated).toBe(false);
     closeB();
     expect(worker.terminated).toBe(true);
-    closeB(); // a second call is a no-op, not another window's release
+    closeB();
 
-    // The next window starts a fresh worker.
     const closeC = bridge.retainXlsxWorker();
     const again = bridge.xlsxToUniver(new ArrayBuffer(1));
     expect(FakeWorker.created).toHaveLength(2);
@@ -102,7 +96,6 @@ describe("the shared xlsx worker", () => {
   });
 
   it("survives StrictMode's mount, unmount, mount", async () => {
-    // React runs the effect, its cleanup and the effect again before any await.
     bridge.retainXlsxWorker()();
     const close = bridge.retainXlsxWorker();
     const open = bridge.xlsxToUniver(new ArrayBuffer(1));

@@ -5,10 +5,8 @@ import { statusToken } from "../lib/ui";
 
 interface SidebarProps {
   data: RestClientData;
-  /** The request in the builder, which the phone's first row opens. */
   current: { method: HttpMethod; url: string };
   className?: string;
-  /** On a phone: shows the request view. */
   onOpenRequest: () => void;
   onOpenSaved: (req: SavedRequest) => void;
   onDeleteSaved: (id: string) => void;
@@ -34,7 +32,6 @@ export function Sidebar({
         className,
       )}
     >
-      {/* A phone shows the list first: this row opens the request in the builder. */}
       <button
         type="button"
         onClick={onOpenRequest}

@@ -3,14 +3,6 @@ import { Button, Dialog, Input, Select } from "@imbatranim/ui";
 import type { Environment } from "../types";
 import { basicHeader, bearerHeader, looksSecret, toVariables } from "../lib/environments";
 
-/**
- * The auth helper — writes the `Authorization` header so nobody has to remember
- * whether it is `Bearer ` with a space or how Basic is encoded.
- *
- * Bearer writes a **`{{variable}}` reference**, not the token: that is the point of
- * having it here rather than typing the header by hand. The saved request then holds
- * `Bearer {{apiToken}}`, which is correct in every environment and safe to export.
- */
 export function AuthDialog({
   environment,
   onApply,
@@ -22,9 +14,6 @@ export function AuthDialog({
 }) {
   const varNames = Object.keys(toVariables(environment));
   const [kind, setKind] = useState<"bearer" | "basic">("bearer");
-  // Default to a token-looking variable, not simply the first one. Picking
-  // `varNames[0]` produced `Bearer {{base}}` — a header built from the base URL,
-  // which is wrong in a way that still looks plausible in the field.
   const [varName, setVarName] = useState(varNames.find(looksSecret) ?? varNames[0] ?? "token");
   const [user, setUser] = useState("");
   const [password, setPassword] = useState("");

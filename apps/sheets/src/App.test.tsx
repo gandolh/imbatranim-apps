@@ -11,11 +11,6 @@ import {
 } from "@imbatranim-office/shared/testing";
 import { App } from "./App";
 
-/**
- * Univer and the xlsx worker, at the module boundary: jsdom has no canvas and
- * no Worker, and what is under test is Sheets around them, the way the desktop
- * renders it. The fake engine records what it was given.
- */
 const engine = vi.hoisted(() => ({
   created: [] as {
     container: HTMLElement;
@@ -26,7 +21,6 @@ const engine = vi.hoisted(() => ({
   lossy: [] as string[],
   retained: 0,
   released: 0,
-  /** What `snapshot()` answers, and whether the first calculation is running. */
   snapshot: () => Promise.resolve(null as unknown),
   firstCalculationPending: false,
 }));
@@ -84,7 +78,6 @@ async function openSheet() {
   for (let i = 0; i < 4; i++) await settle();
 }
 
-/** Record every top-level member of the handle the app reaches for: its capabilities. */
 function recordingHandle(system: SystemHandle): { system: SystemHandle; used: Set<string> } {
   const used = new Set<string>();
   const proxy = new Proxy(system, {

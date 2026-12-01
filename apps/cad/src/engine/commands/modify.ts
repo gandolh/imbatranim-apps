@@ -1,4 +1,3 @@
-/** MOVE, COPY, ROTATE, SCALE, MIRROR, ERASE, OFFSET, TRIM, EXTEND and FILLET. */
 import { mirroring, rotation, scaling, translation, type Affine } from "../geom/affine";
 import { extendCurve, fillet, isCurve, offsetCurve, trimCurve, type CurveShape } from "../geom/edit";
 import type { Seg } from "../geom/seg";
@@ -8,10 +7,8 @@ import type { Entity } from "../model/types";
 import { formatDistance } from "../model/units";
 import { kw, type Answer, type CommandContext, type CommandFn, type CommandGen, type Prompt } from "./types";
 
-/** Past this many objects, previews show only the first ones. */
 const PREVIEW_LIMIT = 400;
 
-/** The objects to work on: the current selection, or ask. */
 function* selectObjects(ctx: CommandContext, editable = true): Generator<Prompt, Entity[], Answer> {
   let handles = ctx.takeSelection();
   if (!handles) {
@@ -210,7 +207,6 @@ export const ERASE: CommandFn = function* erase(ctx) {
   ctx.message(`Erased ${plural(list.length, "object")}.`);
 };
 
-/** Replace an entity's geometry, keeping its handle, layer and look. */
 function withShape(e: Entity, shape: CurveShape): Entity {
   return { ...e, ...shape };
 }
@@ -276,7 +272,6 @@ function throughDistance(ctx: CommandContext, e: Entity, p: Vec): number {
   let d = Infinity;
   for (const s of ctx.segsOf(e)) {
     if (s.kind === "line") {
-      // Distance to the infinite line, as OFFSET Through measures it.
       const dx = s.b.x - s.a.x;
       const dy = s.b.y - s.a.y;
       const l = Math.hypot(dx, dy);
@@ -286,7 +281,6 @@ function throughDistance(ctx: CommandContext, e: Entity, p: Vec): number {
   return Number.isFinite(d) ? d : 0;
 }
 
-/** Cutting or boundary edges: the chosen ones, or every visible object near the target. */
 function edgesFor(ctx: CommandContext, target: Entity, chosen: string[] | null, box: Bounds): Seg[] {
   const list = chosen
     ? chosen.map((h) => ctx.doc.entities.get(h)).filter((e): e is Entity => e !== undefined)
@@ -294,11 +288,6 @@ function edgesFor(ctx: CommandContext, target: Entity, chosen: string[] | null, 
   return list.filter((e) => e.handle !== target.handle).flatMap((e) => ctx.segsOf(e));
 }
 
-/**
- * How far `at` is from the nearer end of a curve, for ranking TRIM and EXTEND
- * picks: at a corner the short stub's end is right there, the long wall's
- * far away. Circles and closed polylines have no ends and rank last.
- */
 function nearerEndDistance(e: Entity, at: Vec): number {
   if (!isCurve(e)) return Infinity;
   switch (e.kind) {
@@ -358,7 +347,6 @@ function* trimOrExtend(ctx: CommandContext, mode: "trim" | "extend"): CommandGen
         ctx.message(r);
         continue;
       }
-      // The first piece keeps the handle; others are new objects.
       const [first, ...rest] = r.pieces;
       const after: Entity[] = [];
       if (!first) ctx.doc.remove(e.handle);
@@ -374,7 +362,6 @@ function* trimOrExtend(ctx: CommandContext, mode: "trim" | "extend"): CommandGen
       }
       steps.push({ before: e, after });
     } else {
-      // Boundaries can be far off: look along the whole drawing when none were chosen.
       const box = { minX: -Infinity, minY: -Infinity, maxX: Infinity, maxY: Infinity };
       const r = extendCurve(e, pick.at, edgesFor(ctx, e, chosen, box));
       if (typeof r === "string") {

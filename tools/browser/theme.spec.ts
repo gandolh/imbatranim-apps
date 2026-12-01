@@ -2,13 +2,6 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { LOOKS, closeWindows, openDesktop, openFile, openFromStart, setLook, settle } from "./desktop.ts";
 import { report } from "./report.ts";
 
-/**
- * The desktop's Light / Dark / System switch reaches the apps: Slides' app
- * bar (the kit's tokens) and Univer's own ribbon and grid (its dark mode,
- * driven from the desktop's mode) change with it, in both themes. A first
- * visit, with nothing saved, is light. It sets the dev account's look, so run
- * it with --workers=1; the teardown puts the look back.
- */
 test.beforeEach(() => {
   test.skip(test.info().project.name !== "desktop-1280", "the switch is checked once, at 1280");
 });
@@ -27,7 +20,6 @@ test("a first visit is light", async ({ browser }, info) => {
   await fresh.close();
 });
 
-/** The background a part paints: its own, or the first ancestor's that isn't transparent. */
 function paint(part: Locator): Promise<string> {
   return part.evaluate((el) => {
     for (let n: Element | null = el; n; n = n.parentElement) {

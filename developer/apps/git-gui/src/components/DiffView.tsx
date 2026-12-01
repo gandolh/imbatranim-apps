@@ -12,22 +12,11 @@ import {
   type Hunk,
 } from "../lib/diffModel";
 
-/**
- * The diff pane: unified or side-by-side, word-level highlight, per-hunk staging.
- *
- * Per-hunk is the feature that makes this a Git GUI rather than a diff viewer — it
- * is how a reviewable commit gets built. The button hands `patchForHunk`'s output
- * up to the caller, which POSTs it to `git apply --cached`; nothing here talks to
- * the network.
- */
-
 export type DiffViewProps = {
   diff: string;
-  /** True when the pane is showing the index side, which flips what a hunk does. */
   staged: boolean;
   sideBySide: boolean;
   onToggleLayout: () => void;
-  /** Stage (or unstage, when `staged`) one hunk. */
   onApplyHunk: (patch: string, reverse: boolean) => void;
   busy: boolean;
 };
@@ -128,8 +117,6 @@ function HunkBlock({
           size="sm"
           className="focus-visible:ring-primary gap-1 focus-visible:ring-2 focus-visible:ring-inset"
           disabled={busy}
-          // Staging one hunk and unstaging one hunk are the same patch applied in
-          // opposite directions — see applyPatch on the backend.
           onClick={() => onApplyHunk(patchForHunk(file, hunk), staged)}
           title={staged ? "Unstage just this hunk" : "Stage just this hunk"}
         >
@@ -166,8 +153,6 @@ function SideBySide({ hunk }: { hunk: Hunk }) {
   return (
     <div className="text-label font-mono leading-snug">
       {rows.map((row, i) => {
-        // Word highlight only for a real replacement pair; highlighting a lone
-        // insertion against nothing would mark the whole line for no information.
         const words = row.paired && row.left && row.right ? wordDiff(row.left.text, row.right.text) : null;
         return (
           <div key={i} className="flex">
@@ -197,7 +182,6 @@ function Side({
   className?: string;
 }) {
   if (!line) {
-    // A blank filler, tinted so the eye reads "nothing here" rather than "unchanged".
     return <div className={cn("bg-surface-container-low/60 flex", className)}>&nbsp;</div>;
   }
   return (
@@ -222,14 +206,6 @@ function Side({
   );
 }
 
-/**
- * Additions read as the accent and removals as `error`.
- *
- * §10 says never invent a colour to mean a state — but a diff is the one place the
- * whole convention of the tool is colour, and these are both existing tokens rather
- * than new ones. The **sign in the gutter** carries the same information for anyone
- * who cannot use the colour, which is what the rule is actually protecting.
- */
 function bgFor(kind: DiffLine["kind"]): string {
   if (kind === "add") return "bg-primary/10";
   if (kind === "del") return "bg-error/10";

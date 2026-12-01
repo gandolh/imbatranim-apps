@@ -1,14 +1,3 @@
-/**
- * In-place text editing: the shape's text is drawn into a contentEditable
- * block with the same CSS the view uses (textStyle.ts), the browser edits
- * it, and on commit the DOM is read back into paragraphs of runs.
- *
- * Each paragraph block carries `data-p` (the source paragraph's index) and
- * each run span `data-r` (its run index), so text the user left alone maps
- * back to its original run and keeps every property the editor does not
- * model; formatting the user applied is found by comparing the computed
- * style of each piece of text with the style its run had.
- */
 import { css, rgbaToHex, type Rgba } from "../engine/color";
 import type { Paragraph, Run, RunStyle, TextBody } from "../engine/model";
 import type { EditParagraph, EditRun, RunFormat } from "../engine/textEdit";
@@ -21,7 +10,6 @@ function setStyle(el: HTMLElement, style: Css): void {
   }
 }
 
-/** Build the editable DOM for a text body. Empty bodies get one empty paragraph. */
 export function buildEditableText(
   root: HTMLElement,
   body: TextBody | null,
@@ -36,7 +24,6 @@ export function buildEditableText(
     block.dataset.p = String(pi);
     if (body) setStyle(block, paragraphCss(p, body, scale, pi === 0));
     if (p.bullet && body) {
-      // The bullet is drawn but not editable; reading back skips it.
       const b = document.createElement("span");
       b.contentEditable = "false";
       b.dataset.bullet = "";
@@ -59,13 +46,10 @@ export function buildEditableText(
       span.textContent = r.text;
       block.append(span);
     });
-    // An empty line, or one ending in a break, needs a <br> to hold the caret.
     if (p.runs.length === 0 || p.runs[p.runs.length - 1].kind === "br") block.append(document.createElement("br"));
     root.append(block);
   });
 }
-
-// ── Reading back ─────────────────────────────────────────────────────────────
 
 const ALIGN: Record<string, Paragraph["align"]> = {
   left: "l",
@@ -96,7 +80,6 @@ function parseColor(value: string): Rgba | null {
   return null;
 }
 
-/** Whether an element or one of its ancestors (up to `stop`) draws `deco`. */
 function decorated(el: Element | null, stop: Element, deco: "underline" | "line-through"): boolean {
   for (let e = el; e && e !== stop.parentElement; e = e.parentElement) {
     const line = (e as HTMLElement).style?.textDecorationLine || (e as HTMLElement).style?.textDecoration || "";
@@ -111,8 +94,6 @@ function decorated(el: Element | null, stop: Element, deco: "underline" | "line-
 }
 
 function nearestUnderline(el: Element | null, block: Element): boolean {
-  // The innermost explicit decoration wins: a span saying "none" inside an
-  // underlined one turns it off.
   for (let e = el; e && e !== block.parentElement; e = e.parentElement) {
     const h = e as HTMLElement;
     const line = h.style?.textDecorationLine || "";
@@ -132,7 +113,6 @@ type Measure = (el: Element) => {
 };
 
 const computed: Measure = (el) => {
-  // A detached element has no computed style: report nothing changed.
   if (!el.isConnected) return { weight: NaN, italic: false, sizePx: 0, color: null };
   const cs = getComputedStyle(el);
   return {
@@ -165,15 +145,10 @@ const sameFormat = (a: RunFormat, b: RunFormat) =>
 
 const isEmptyFormat = (f: RunFormat) => Object.keys(f).length === 0;
 
-/** Run properties to start a new run from: the paragraph's end properties, retagged later. */
 function endProps(p: Paragraph | undefined): XmlElement | null {
   return p?.el?.child("http://schemas.openxmlformats.org/drawingml/2006/main", "endParaRPr") ?? null;
 }
 
-/**
- * Read the edited DOM back into paragraphs. `body` is what was drawn;
- * `measure` is injectable for tests (jsdom has no layout).
- */
 export function readEditableText(
   root: HTMLElement,
   body: TextBody | null,
@@ -185,8 +160,6 @@ export function readEditableText(
   const pxPerPt = EMU_PER_PT * scale * fontScale;
   const out: EditParagraph[] = [];
 
-  // Blocks: the root's children. Stray inline content at the root (a browser
-  // that typed outside every block) is gathered into blocks of its own.
   const blocks: HTMLElement[] = [];
   let stray: HTMLElement | null = null;
   for (const node of [...root.childNodes]) {
@@ -208,9 +181,6 @@ export function readEditableText(
     lastIndex = pi;
     const para = source[pi];
     const runs: EditRun[] = [];
-    // The run the last piece of text came from: new text carries on in its
-    // formatting, as typing does in PowerPoint (and over a selection, the
-    // first run's).
     let lastRun: Run | null = para?.runs.find((r) => r.kind === "text") ?? null;
     const refFor = (el: Element): { run: Run | null; style: RunStyle | null } => {
       const span = el.closest("[data-r]");
@@ -244,7 +214,6 @@ export function readEditableText(
         return;
       }
       if (node.tagName === "BR") {
-        // The browser's caret-holder at the end of a block is not a line break.
         const isLast = !nextContent(node, block);
         if (isLast) return;
         const { run } = refFor(node);
@@ -270,7 +239,6 @@ export function readEditableText(
   return out;
 }
 
-/** True when a following sibling chain (to the block's end) still has content. */
 function nextContent(node: Node, block: HTMLElement): boolean {
   for (let n: Node | null = node; n && n !== block; n = n.parentNode) {
     for (let s = n.nextSibling; s; s = s.nextSibling) {
@@ -281,11 +249,9 @@ function nextContent(node: Node, block: HTMLElement): boolean {
   return false;
 }
 
-/** The read-back runs are the paragraph's own, with nothing reformatted. */
 function unchanged(runs: EditRun[], para: Paragraph): boolean {
   const original = para.runs;
   if (runs.length !== original.length) {
-    // Adjacent original runs with the same properties read back merged; compare by text.
     const text = (rs: { text: string }[]) => rs.map((r) => r.text).join("");
     if (text(runs) !== text(original.map((r) => ({ text: r.kind === "br" ? "" : r.text })))) return false;
     return (
@@ -301,7 +267,6 @@ function unchanged(runs: EditRun[], para: Paragraph): boolean {
   });
 }
 
-/** For tests and the toolbar: the CSS colour of a run style. */
 export function runColor(style: RunStyle): string {
   return css(style.color);
 }

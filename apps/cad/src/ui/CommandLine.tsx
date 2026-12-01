@@ -7,18 +7,10 @@ export type CommandLineHandle = { focus(): void };
 type Props = {
   editor: Editor;
   state: EditorState;
-  /** Show more history lines (F2). */
   expanded: boolean;
   onToggleExpanded: () => void;
 };
 
-/**
- * The command line: recent history, the current prompt with its options as
- * buttons, and the input. Enter or Space sends (Space is a space only while
- * a prompt asks for text); Esc cancels; Up and Down recall what was typed.
- * F3 osnap, F8 ortho, F10 polar, Ctrl+Z / Ctrl+Y undo and redo, Delete erases
- * the selection.
- */
 export const CommandLine = forwardRef<CommandLineHandle, Props>(function CommandLine(
   { editor, state, expanded, onToggleExpanded },
   ref,

@@ -1,8 +1,3 @@
-// Types for the two modules CAD takes from dxf-viewer (MPL-2.0): its DXF
-// parser, a maintained fork of dxf-parser, and the AutoCAD Color Index table.
-// The package ships types for its viewer only. Only the fields CAD reads are
-// declared; everything else stays `unknown`.
-
 declare module "dxf-viewer/src/parser/DxfParser.js" {
   export type ParsedPoint = { x: number; y: number; z?: number; bulge?: number };
 
@@ -58,7 +53,6 @@ declare module "dxf-viewer/src/parser/DxfParser.js" {
 }
 
 declare module "dxf-viewer/src/parser/AutoCadColorIndex.js" {
-  /** Index 1–255 → 0xRRGGBB. */
   const table: readonly number[];
   export default table;
 }

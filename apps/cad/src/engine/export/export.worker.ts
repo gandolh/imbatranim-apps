@@ -1,4 +1,3 @@
-/** The export job: one drawing in, SVG or PDF bytes out. */
 import type { ExportRequest } from "./job";
 import { runExport } from "./run";
 

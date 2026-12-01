@@ -17,7 +17,6 @@ describe("buildMultipart", () => {
   });
 
   it("gives the Content-Type and the body the SAME boundary", () => {
-    // If these disagree the server sees an empty form and nothing explains why.
     const { bytes, contentType } = buildMultipart([{ name: "a", value: "1" }]);
     const boundary = /boundary=(.+)$/.exec(contentType)![1];
     expect(decode(bytes).startsWith(`--${boundary}\r\n`)).toBe(true);
@@ -41,7 +40,6 @@ describe("buildMultipart", () => {
   it("keeps binary bytes intact, including NUL and 0xFF", () => {
     const raw = new Uint8Array([0x00, 0xff, 0x0d, 0x0a, 0x41]);
     const { bytes } = buildMultipart([{ name: "f", bytes: raw, fileName: "b.bin" }]);
-    // Find the raw payload between the blank line and the trailing CRLF.
     const marker = decode(bytes).indexOf("\r\n\r\n") + 4;
     expect(Array.from(bytes.subarray(marker, marker + raw.length))).toEqual(Array.from(raw));
   });
@@ -56,8 +54,6 @@ describe("buildMultipart", () => {
   });
 
   it("neutralises a quote or newline in a field name, so a part cannot be split", () => {
-    // A raw CR/LF here would terminate the header and let a caller inject their own
-    // part; a raw quote would end the name parameter.
     const { bytes } = buildMultipart([{ name: 'a"\r\nX-Evil: 1', value: "v" }]);
     const text = decode(bytes);
     expect(text).toContain('name="a%22%0D%0AX-Evil: 1"');
@@ -94,7 +90,6 @@ describe("bytesToBase64", () => {
   });
 
   it("handles a payload larger than the chunk size without blowing the stack", () => {
-    // String.fromCharCode(...bytes) on a big array throws; the chunking exists for this.
     const raw = new Uint8Array(200_000).fill(7);
     const b64 = bytesToBase64(raw);
     expect(atob(b64).length).toBe(200_000);

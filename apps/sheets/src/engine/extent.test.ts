@@ -4,13 +4,6 @@ import { referencedCells, sheetSize } from "./extent";
 import { parse } from "./xlsxMapping";
 import { csvToUniver } from "./csv";
 
-/**
- * Univer gives a sheet 1,000 rows unless told otherwise, and a
- * single-cell reference past the sheet's edge computes #NAME?, which a save
- * then writes as the cached value. These tests pin the sizes the mappings
- * give, and then run the formulas in a headless Univer to show they compute.
- */
-
 const at = (row: number, column: number, sheet?: string) =>
   sheet === undefined ? { row, column } : { sheet, row, column };
 
@@ -49,7 +42,6 @@ describe("sheetSize", () => {
   });
 });
 
-/** Calc: A{r} = r and B{r} = A{r}*2 for 1,500 rows, plus references past the data. */
 async function workbookBytes(): Promise<ArrayBuffer> {
   const ExcelJS = (await import("exceljs")).default;
   const wb = new ExcelJS.Workbook();
@@ -91,7 +83,6 @@ describe("the mappings size each sheet", () => {
 });
 
 describe("in Univer, the formulas compute", () => {
-  /** Run the workbook through a headless Univer (0.25.1's Node preset) and read the results. */
   async function compute(data: Partial<IWorkbookData>) {
     const { createUniver, LocaleType, merge } = await import("@univerjs/presets");
     const { UniverSheetsNodeCorePreset } = await import("@univerjs/presets/preset-sheets-node-core");
@@ -122,7 +113,6 @@ describe("in Univer, the formulas compute", () => {
     expect(v("B1000")).toBe(2000);
     expect(v("B1001")).toBe(2002);
     expect(v("B1500")).toBe(3000);
-    // Empty cells, as Excel computes them.
     expect(v("C1")).toBe(0);
     expect(v("D1")).toBe(1);
     expect(v("E1")).toBe(0);

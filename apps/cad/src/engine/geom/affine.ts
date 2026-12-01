@@ -1,4 +1,3 @@
-/** A 2D affine map: x' = a·x + c·y + e, y' = b·x + d·y + f (the canvas convention). */
 import type { Vec } from "./vec";
 
 export type Affine = { a: number; b: number; c: number; d: number; e: number; f: number };
@@ -10,13 +9,11 @@ export const apply = (m: Affine, p: Vec): Vec => ({
   y: m.b * p.x + m.d * p.y + m.f,
 });
 
-/** The linear part only (for direction vectors). */
 export const applyLinear = (m: Affine, v: Vec): Vec => ({
   x: m.a * v.x + m.c * v.y,
   y: m.b * v.x + m.d * v.y,
 });
 
-/** `outer ∘ inner`: apply `inner` first. */
 export function compose(outer: Affine, inner: Affine): Affine {
   return {
     a: outer.a * inner.a + outer.c * inner.b,
@@ -54,7 +51,6 @@ export function scaling(s: number, about: Vec = { x: 0, y: 0 }): Affine {
   return { a: s, b: 0, c: 0, d: s, e: about.x * (1 - s), f: about.y * (1 - s) };
 }
 
-/** Reflection in the line through p1 and p2. */
 export function mirroring(p1: Vec, p2: Vec): Affine {
   const dx = p2.x - p1.x;
   const dy = p2.y - p1.y;
@@ -69,13 +65,10 @@ export function mirroring(p1: Vec, p2: Vec): Affine {
 
 export const determinant = (m: Affine): number => m.a * m.d - m.b * m.c;
 
-/** The uniform scale of a similarity map (sqrt of |det|). */
 export const scaleOf = (m: Affine): number => Math.sqrt(Math.abs(determinant(m)));
 
-/** The angle a similarity map turns the +X axis by. */
 export const rotationOf = (m: Affine): number => Math.atan2(m.b, m.a);
 
-/** True when the map keeps circles circles (no shear, equal axis scales). */
 export function isSimilarity(m: Affine): boolean {
   const s1 = Math.hypot(m.a, m.b);
   const s2 = Math.hypot(m.c, m.d);

@@ -1,22 +1,13 @@
-/**
- * A raw pass over an ASCII DXF: group-code/value pairs, the entity records of
- * ENTITIES and of each BLOCK, and the LAYER table records. The parser
- * (dxf-viewer's) gives the meaning of the entities we model; this pass keeps
- * every group code of the ones we do not, so they are written back as read,
- * and the few layer fields the parser drops (linetype, locked, lineweight).
- */
 import type { Tag } from "../model/types";
 
 export function decodeDxf(bytes: Uint8Array): string {
   try {
     return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   } catch {
-    // Pre-2007 files are in their $DWGCODEPAGE, nearly always ANSI_1252.
     return new TextDecoder("windows-1252").decode(bytes);
   }
 }
 
-/** Why a file cannot be read as ASCII DXF, or null when it looks like one. */
 export function refuseReason(bytes: Uint8Array): string | null {
   const head = new TextDecoder("latin1").decode(bytes.subarray(0, 32));
   if (head.startsWith("AutoCAD Binary DXF")) return "This is a binary DXF. CAD reads ASCII DXF files only.";
@@ -32,13 +23,11 @@ export function tokenize(text: string): Tag[] {
   for (let i = 0; i + 1 < lines.length; i += 2) {
     const code = parseInt(lines[i].trim(), 10);
     if (Number.isNaN(code)) break;
-    // Values keep leading spaces (text can start with one); trailing CR is gone already.
     out.push([code, lines[i + 1]]);
   }
   return out;
 }
 
-/** One entity's group codes (after its `0 TYPE`), with VERTEX/ATTRIB/SEQEND children folded in. */
 export type RawEntity = { type: string; tags: Tag[]; children: RawEntity[] };
 
 export type RawSections = {
@@ -46,7 +35,6 @@ export type RawSections = {
   layers: Map<string, Map<number, string>>;
   entities: RawEntity[];
   blocks: Map<string, RawEntity[]>;
-  /** APPID names (xdata owners). */
   appIds: string[];
 };
 
@@ -164,7 +152,6 @@ export function tagNumber(tags: readonly Tag[], code: number): number | undefine
   return Number.isFinite(n) ? n : undefined;
 }
 
-/** Repeated point codes (10/20, 11/21 …) as a list. */
 export function tagPoints(tags: readonly Tag[], xCode = 10): { x: number; y: number }[] {
   const pts: { x: number; y: number }[] = [];
   for (let i = 0; i < tags.length; i++) {

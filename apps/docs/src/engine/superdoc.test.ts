@@ -2,13 +2,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createDocEngine, type DocEngine } from "./superdoc";
 
-/**
- * SuperDoc, at the module boundary. What is under test is how Docs marks the
- * hidden editor hosts SuperDoc parks under <body>, so the fake builds those
- * nodes for real — wrapper, host, ProseMirror element — the way
- * PresentationEditor's `createHiddenHost` does, and keeps the listeners its
- * presentation is subscribed with.
- */
 const sd = vi.hoisted(() => ({
   instances: [] as FakeSuperDoc[],
 }));
@@ -19,9 +12,7 @@ type FakeSuperDoc = {
   bodyWrapper: HTMLElement;
   storyWrapper: HTMLElement | null;
   listeners: Map<string, Set<Listener>>;
-  /** Open a header/footer session the way StoryPresentationSessionManager does. */
   openStory: (opts?: { emit?: boolean }) => void;
-  /** Close it: the session's teardown removes its wrapper. */
   closeStory: () => void;
   emit: (event: string) => void;
 };
@@ -63,7 +54,6 @@ vi.mock("@harbour-enterprises/superdoc", () => {
           this.listeners.get(event)?.delete(fn);
         },
       };
-      // The facade's activeEditor is the body editor; the presentation hangs off it.
       this.activeEditor = { ...body.editor, presentationEditor: presentation };
       sd.instances.push(this);
       setTimeout(() => options.onReady(), 0);
@@ -94,7 +84,6 @@ vi.mock("@harbour-enterprises/superdoc", () => {
 
 const MARK = "data-editor-ui-surface";
 const marked = (el: Element | null | undefined) => !!el?.hasAttribute(MARK);
-/** Let jsdom deliver the <body> MutationObserver records and the fake's onReady. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 const engines: DocEngine[] = [];
@@ -138,7 +127,6 @@ describe("keystrokes stay in their own Docs window", () => {
     const c = await openWindow();
     await settle();
     expect([a, b, c].every((w) => marked(w.superdoc.bodyWrapper))).toBe(true);
-    // One marker each, on its own host: the bridge's stale test then skips it.
     expect(document.querySelectorAll(`[${MARK}]`)).toHaveLength(3);
   });
 
@@ -148,8 +136,6 @@ describe("keystrokes stay in their own Docs window", () => {
     await settle();
 
     b.superdoc.openStory();
-    // The session's editor is the one other windows must leave alone; the
-    // body's host is unmarked so b's own bridge can still reroute from it.
     expect(marked(b.superdoc.storyWrapper)).toBe(true);
     expect(marked(b.superdoc.bodyWrapper)).toBe(false);
     expect(marked(a.superdoc.bodyWrapper)).toBe(true);
@@ -189,7 +175,6 @@ describe("keystrokes stay in their own Docs window", () => {
     await settle();
     const before = b.superdoc.bodyWrapper;
 
-    // Docs reloads by tearing the engine down and creating a fresh one.
     b.engine.destroy();
     const reloaded = await openWindow();
     await settle();

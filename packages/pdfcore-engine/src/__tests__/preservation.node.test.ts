@@ -2,28 +2,6 @@ import { describe, it, expect, beforeAll } from "vitest";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { loadPdf } from "../index.node.js";
 
-/**
- * The highest-value check: prove that a write does not damage what it was
- * not asked to touch.
- *
- * The existing `roundtrip.node.test.ts` proves the intended change lands. This
- * file proves the other half, which is the half that costs a user their file:
- * after annotating, signing, filling a form or reordering pages, is the *rest* of
- * the document still there? Metadata, pre-existing form fields, pre-existing
- * annotations, the other pages' text, the page count.
- *
- * That failure mode is not hypothetical in this repo. SuperDoc silently exported
- * the original bytes for a docx missing an optional part, the ExcelJS
- * bridge corrupted shared formulas (2026-07-17 review), and it wrote a merged
- * range back as N copies of its value. norPDF writes over the user's
- * original PDF, so it gets the same scrutiny before anyone trusts it.
- *
- * The fixture is deliberately rich: three pages with distinct text, full Info
- * metadata, and two filled AcroForm text fields. A write that quietly rebuilds
- * the document from scratch — the easy mistake — passes a page-count check and
- * fails almost everything here.
- */
-
 const PAGE_TEXT = ["ALPHA_PAGE_ONE", "BRAVO_PAGE_TWO", "CHARLIE_PAGE_THREE"];
 
 async function makeRichFixture(): Promise<Uint8Array> {
@@ -41,8 +19,6 @@ async function makeRichFixture(): Promise<Uint8Array> {
   doc.setKeywords(["pdfcore", "preservation"]);
   doc.setCreator("ImbatranimOS tests");
 
-  // Two AcroForm fields on page 1, with values, so a write can be shown not to
-  // drop the form dictionary or reset what the user typed.
   const form = doc.getForm();
   const first = form.createTextField("applicant.name");
   first.setText("Ada Lovelace");
@@ -54,14 +30,6 @@ async function makeRichFixture(): Promise<Uint8Array> {
   return doc.save();
 }
 
-/**
- * Text of every page, via the engine's own extractor, one entry per page.
- *
- * `extract` takes `{ pages }` — passing a bare number is silently accepted as an
- * options object with no `pages`, which extracts the WHOLE document. An earlier
- * draft of this file did exactly that, so every per-page assertion was reading
- * all three pages and passing for the wrong reason. Typecheck caught it.
- */
 async function pageTexts(bytes: Uint8Array): Promise<string[]> {
   const doc = await loadPdf(bytes);
   const out: string[] = [];
@@ -79,8 +47,6 @@ describe("@pdfcore/engine — a write preserves what it did not touch", () => {
   });
 
   it("the fixture itself is rich enough for these tests to mean anything", async () => {
-    // A test suite whose fixture quietly lost its form fields would pass every
-    // preservation assertion below while proving nothing.
     const doc = await loadPdf(fixture);
     expect(doc.pageCount()).toBe(3);
     expect(doc.metadata().title).toBe("Preservation Fixture");
@@ -110,7 +76,6 @@ describe("@pdfcore/engine — a write preserves what it did not touch", () => {
       const after = await loadPdf(saved);
       expect(after.annotate.list(2).length).toBeGreaterThan(0);
 
-      // …and everything it was not asked to touch:
       expect(after.pageCount()).toBe(3);
       expect(after.metadata().title).toBe("Preservation Fixture");
       expect(after.metadata().author).toBe("Brief 66");
@@ -136,8 +101,6 @@ describe("@pdfcore/engine — a write preserves what it did not touch", () => {
     });
 
     it("a second save with no further edits does not double the annotations", async () => {
-      // The model documents this as a genuine no-op; a commit that re-applies its
-      // whole change set would duplicate every mark on every save.
       const doc = await loadPdf(fixture);
       doc.annotate.add({
         type: "rect",
@@ -157,7 +120,6 @@ describe("@pdfcore/engine — a write preserves what it did not touch", () => {
       const after = await loadPdf(await doc.save());
 
       expect(after.forms.get("applicant.city")?.value).toBe("Edinburgh");
-      // The field the user did not edit keeps its value.
       expect(after.forms.get("applicant.name")?.value).toBe("Ada Lovelace");
       expect(after.forms.list()).toHaveLength(2);
       expect(after.pageCount()).toBe(3);
@@ -173,7 +135,6 @@ describe("@pdfcore/engine — a write preserves what it did not touch", () => {
 
       const texts = await pageTexts(saved);
       expect(texts).toHaveLength(3);
-      // Page one moved to the end; nothing was dropped or blanked.
       expect(texts[2]).toContain(PAGE_TEXT[0]);
       expect(texts.join(" ")).toContain(PAGE_TEXT[1]);
       expect(texts.join(" ")).toContain(PAGE_TEXT[2]);
@@ -216,9 +177,6 @@ describe("@pdfcore/engine — a write preserves what it did not touch", () => {
 
   describe("sign", () => {
     it("places a vector mark and keeps the form values and other pages", async () => {
-      // Sign is built on Annotate + Forms, so it is the one capability that
-      // touches two stores at once — the most likely place for one to clobber
-      // the other.
       const doc = await loadPdf(fixture);
       doc.sign.place({
         page: 1,
@@ -249,9 +207,6 @@ describe("@pdfcore/engine — a write preserves what it did not touch", () => {
 
   describe("the save → reload contract", () => {
     it("a saved document reloads to a document that saves again cleanly", async () => {
-      // The controller must call reloadDocument() after save because the read
-      // caches (render/text/outline) are stale. This asserts the bytes themselves
-      // survive a second generation, which is what makes that safe.
       const first = await loadPdf(fixture);
       first.annotate.add({
         type: "rect",
@@ -272,7 +227,6 @@ describe("@pdfcore/engine — a write preserves what it did not touch", () => {
     });
 
     it("saving an untouched document does not damage it", async () => {
-      // The cheapest way to lose a file: open it, change nothing, save.
       const doc = await loadPdf(fixture);
       const saved = await doc.save();
       const after = await loadPdf(saved);
@@ -284,10 +238,6 @@ describe("@pdfcore/engine — a write preserves what it did not touch", () => {
     });
 
     it("a no-edit load→save preserves Producer / CreationDate / ModDate (T1-11)", async () => {
-      // pdf-lib's default load(updateMetadata: true) rewrites /Producer and
-      // /ModDate on every open — so merely opening and saving a file silently
-      // rebrands it and moves its modification time. A signed or provenance-
-      // tracked document must survive a no-op round-trip untouched.
       const stamped = await PDFDocument.create();
       stamped.addPage([200, 200]);
       stamped.setProducer("Acme Publishing 4.2");

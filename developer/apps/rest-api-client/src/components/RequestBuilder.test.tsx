@@ -22,7 +22,6 @@ afterEach(() => {
   container.remove();
 });
 
-/** A POST on the Body tab; the callbacks a test doesn't name are left out. */
 function render(props: Partial<Props>) {
   const all = {
     method: "POST",

@@ -1,13 +1,3 @@
-/**
- * One open presentation in one window: the deck, its undo history, and the
- * render models the views draw, cached per slide until a part they read
- * changes.
- *
- * Every user action runs through {@link DeckStore.act}: a package transaction
- * records the parts it touched, and undo puts those parts back exactly. Undoing
- * to the state the file was saved in makes it clean again, and the parts come
- * back byte for byte, so a save after undo copies them through untouched.
- */
 import { blankPresentation } from "../engine/blank";
 import { Deck, type LayoutRef, type SlideRef } from "../engine/deck";
 import { buildSlide, MediaCache, type SlideModel } from "../engine/model";
@@ -18,14 +8,12 @@ type Step = { change: Change; label: string; token: number };
 let stores = 0;
 
 export class DeckStore {
-  /** Distinct per opened document (a React key). */
   readonly id = ++stores;
   readonly deck: Deck;
   readonly media: MediaCache;
   private undoStack: Step[] = [];
   private redoStack: Step[] = [];
   private nextToken = 1;
-  /** Identifies the current state: 0 as opened, else the token of the last step applied. */
   private token = 0;
   private savedToken = 0;
   private version = 0;
@@ -42,14 +30,11 @@ export class DeckStore {
     return new DeckStore(Deck.open(bytes));
   }
 
-  /** A new, blank presentation (dirty until saved somewhere). */
   static blank(): DeckStore {
     const store = new DeckStore(Deck.open(blankPresentation()));
     store.savedToken = -1;
     return store;
   }
-
-  // ── Subscription (useSyncExternalStore) ────────────────────────────────────
 
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
@@ -63,13 +48,10 @@ export class DeckStore {
     for (const l of this.listeners) l();
   }
 
-  // ── Reading ────────────────────────────────────────────────────────────────
-
   get dirty(): boolean {
     return this.token !== this.savedToken;
   }
 
-  /** The state token now: hand it to {@link markSaved} once the bytes are on disk. */
   get stateToken(): number {
     return this.token;
   }
@@ -85,13 +67,11 @@ export class DeckStore {
     return this.deck.layouts();
   }
 
-  /** The render model of slide `index` (cached until a part it reads changes). */
   model(index: number): SlideModel | null {
     const ref = this.slides()[index];
     return ref ? this.modelOf(ref.part, index + 1) : null;
   }
 
-  /** The render model of any slide-like part (a slide, a layout for previews). */
   modelOf(part: string, number: number): SlideModel {
     const pkg = this.deck.pkg;
     const layout = this.deck.layoutOf(part);
@@ -121,12 +101,6 @@ export class DeckStore {
     return ref ? this.deck.notesText(ref.part) : "";
   }
 
-  // ── Changing ───────────────────────────────────────────────────────────────
-
-  /**
-   * Run one user action as one undo step. Returns the action's result; when
-   * it throws, every part it touched is put back and the error rethrown.
-   */
   act<T>(label: string, fn: () => T): T {
     const pkg = this.deck.pkg;
     pkg.begin();
@@ -184,10 +158,6 @@ export class DeckStore {
     this.changed();
   }
 
-  /**
-   * Take back the last step without leaving it to redo, when it is `token`:
-   * a text box inserted and then left empty never happened.
-   */
   discard(token: number): boolean {
     const step = this.undoStack[this.undoStack.length - 1];
     if (!step || step.token !== token) return false;
@@ -198,14 +168,10 @@ export class DeckStore {
     return true;
   }
 
-  // ── Saving ─────────────────────────────────────────────────────────────────
-
-  /** The presentation as bytes, with the state token they hold. */
   snapshot(): { bytes: Uint8Array; token: number } {
     return { bytes: this.deck.pkg.save(), token: this.token };
   }
 
-  /** The bytes for `token` reached the disk. */
   markSaved(token: number): void {
     this.savedToken = token;
     this.changed();

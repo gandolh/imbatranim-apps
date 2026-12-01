@@ -31,11 +31,6 @@ const group = (id: number, name: string, parentId: number | null, links: Bookmar
   links,
 });
 
-/**
- * Work
- *   Specs        — spec.example
- * Personal       — news.example
- */
 function fixture(): BookmarkGroup[] {
   return [
     group(1, "Work", null),
@@ -54,23 +49,16 @@ describe("buildTree", () => {
   });
 
   it("shows a folder whose parent is missing rather than dropping it", () => {
-    // The state the pre-brief-75 orphan bug produced. Losing a folder silently is
-    // worse than showing it at the root.
     const tree = buildTree([group(9, "Stranded", 404)]);
     expect(tree.map((n) => n.group.name)).toEqual(["Stranded"]);
   });
 
   it("terminates on a cycle in the data instead of hanging the render", () => {
-    // The backend guard should make this impossible; the renderer is not the place to
-    // discover that it failed.
     const tree = buildTree([group(1, "A", 2), group(2, "B", 1)]);
     expect(allFolderIds(tree).length).toBeLessThanOrEqual(2);
   });
 
   it("surfaces the folders in a pure cycle rather than dropping them (L5)", () => {
-    // A→B→A with both present: neither is parented at the root, so the null-root walk
-    // reaches neither and both used to vanish entirely. Both must still appear, once
-    // each, in a finite tree.
     const tree = buildTree([group(1, "A", 2), group(2, "B", 1)]);
     const ids = allFolderIds(tree).sort((a, b) => a - b);
     expect(ids).toEqual([1, 2]);
@@ -82,7 +70,6 @@ describe("toRows", () => {
     const tree = buildTree(fixture());
     const collapsedAll = toRows(tree, new Set());
     expect(collapsedAll.map((r) => (r.kind === "folder" ? r.group.name : r.link.title))).toEqual(["Work", "Personal"]);
-    // The count is still reported, so the row can say what is inside unopened.
     const work = collapsedAll[0];
     expect(work.kind === "folder" && work.childCount).toBe(1);
   });
@@ -102,13 +89,10 @@ describe("toRows", () => {
 
 describe("searchTree", () => {
   it("keeps a matching bookmark AND the folders needed to reach it", () => {
-    // The bug this test exists for: filtering folders independently of their contents
-    // hides a matching bookmark because its parent folder did not match the word.
     const result = searchTree(buildTree(fixture()), "spec");
     expect(result.nodes.map((n) => n.group.name)).toEqual(["Work"]);
     expect(result.nodes[0].children[0].group.links.map((l) => l.title)).toEqual(["Spec"]);
     expect(result.matches).toBe(1);
-    // Every folder on the path is force-opened so the match is actually visible.
     expect([...result.expand].sort()).toEqual([1, 2]);
   });
 
@@ -143,11 +127,6 @@ describe("searchTree", () => {
 
 describe("subtreeOf — what a delete is actually about to destroy", () => {
   it("includes the folder AND everything under it", () => {
-    // The bug this exists for: a one-pass "collect if this is the target" recursion
-    // keeps looking for the target among the children instead of collecting them, so
-    // it returns Work alone. The confirm then said "the empty folder Work" about a
-    // folder holding a subfolder and two bookmarks — understating a destructive
-    // action, which is the one direction that must never happen.
     const subtree = subtreeOf(buildTree(fixture()), 1);
     expect(subtree.map((g) => g.name)).toEqual(["Work", "Specs"]);
     expect(subtree.reduce((n, g) => n + g.links.length, 0)).toBe(1);
@@ -183,8 +162,6 @@ describe("folderPath", () => {
 
 describe("findDuplicate", () => {
   it("finds the same address filed anywhere, and says where", () => {
-    // The duplicate a user most wants warning about is the one in a folder they are
-    // not looking at.
     const found = findDuplicate(fixture(), "https://www.spec.example/a");
     expect(found?.link.title).toBe("Spec");
     expect(found?.path).toBe("Work / Specs");
@@ -221,7 +198,6 @@ describe("dedupeImport", () => {
 
   it("drops folders that end up empty, so a re-import adds nothing at all", () => {
     const result = dedupeImport(imported, fixture());
-    // "Empty after dedupe" held only a bookmark we already have.
     expect(result.folders[0].folders).toEqual([]);
 
     const again = dedupeImport(

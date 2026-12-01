@@ -10,17 +10,13 @@ export type TextEditorApi = {
   setSize(size: number | "up" | "down"): void;
   setColor(hex: string): void;
   align(align: "l" | "ctr" | "r" | "just"): void;
-  /** What the caret's text looks like now, for the toolbar's toggles. */
   state(): { bold: boolean; italic: boolean; underline: boolean; sizePt: number | null };
-  /** Read the text back and end editing. */
   commit(): void;
 };
 
 type Props = {
   shape: ShapeModel;
-  /** CSS pixels per EMU inside the drawn slide. */
   scale: number;
-  /** Where to put the caret: 'end', 'all', or a client point (from the click that started editing). */
   caret: "end" | "all" | { x: number; y: number };
   onExit: (paragraphs: EditParagraph[] | null) => void;
   onSelectionChange?: () => void;
@@ -57,18 +53,11 @@ function placeCaret(root: HTMLElement, caret: Props["caret"]) {
   sel.addRange(range);
 }
 
-/** The paragraph blocks a range touches. */
 function blocksIn(root: HTMLElement, range: Range): HTMLElement[] {
   const blocks = [...root.children].filter((c): c is HTMLElement => c instanceof HTMLElement);
   return blocks.filter((b) => range.intersectsNode(b));
 }
 
-/**
- * The text of one shape, editable in place. Its content is built once from
- * the model and then left to the browser: the element React renders has no
- * children of its own, so a re-render never touches what the user typed.
- * Ends with Escape, a click elsewhere (the stage calls commit), or unmounting.
- */
 export function TextEditor({ shape, scale, caret, onExit, onSelectionChange, apiRef }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const savedRange = useRef<Range | null>(null);
@@ -87,7 +76,6 @@ export function TextEditor({ shape, scale, caret, onExit, onSelectionChange, api
   };
   const finish = () => finishWith(rootRef.current);
 
-  /** False between an effect cleanup and the next run: a real unmount, or StrictMode's rehearsal of one. */
   const alive = useRef(false);
 
   useLayoutEffect(() => {
@@ -110,10 +98,6 @@ export function TextEditor({ shape, scale, caret, onExit, onSelectionChange, api
       document.removeEventListener("selectionchange", onSel);
       alive.current = false;
       if (done.current) return;
-      // Unmounted without a commit (another slide, the window closing): the
-      // text is read back now, while the element is in the page and its
-      // computed styles are real, and handed over a microtask later unless
-      // the effect ran again (StrictMode mounts twice in development).
       const paragraphs = root.isConnected ? readEditableText(root, shape.text, scale) : null;
       queueMicrotask(() => {
         if (alive.current || done.current) return;
@@ -121,11 +105,9 @@ export function TextEditor({ shape, scale, caret, onExit, onSelectionChange, api
         exitRef.current(paragraphs);
       });
     };
-    // Built once per editing session, by design.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  /** Put the caret back where it was before a toolbar control took focus. */
   const restore = (): Range | null => {
     const root = rootRef.current;
     const sel = window.getSelection();
@@ -156,7 +138,6 @@ export function TextEditor({ shape, scale, caret, onExit, onSelectionChange, api
       const pt = size === "up" ? stepSize(current, 1) : size === "down" ? stepSize(current, -1) : size;
       const px = `${Math.round(pt * pxPerPt * 100) / 100}px`;
       if (range.collapsed) {
-        // No selection: the paragraph the caret is in.
         const block = blocksIn(root, range)[0];
         if (!block) return;
         block.style.fontSize = px;
@@ -167,7 +148,6 @@ export function TextEditor({ shape, scale, caret, onExit, onSelectionChange, api
       for (const el of frag.querySelectorAll<HTMLElement>("span")) el.style.fontSize = px;
       const wrap = document.createElement("span");
       wrap.style.fontSize = px;
-      // Blocks pulled out whole go back as blocks; inline content gets the wrapper.
       if ([...frag.childNodes].some((n) => n instanceof HTMLElement && n.tagName === "DIV")) {
         for (const div of frag.querySelectorAll<HTMLElement>("div")) div.style.fontSize = px;
         range.insertNode(frag);
@@ -247,7 +227,6 @@ export function TextEditor({ shape, scale, caret, onExit, onSelectionChange, api
           const api = (apiRef as { current: TextEditorApi | null } | null)?.current;
           api?.setSize(e.key === "]" || e.key === ">" ? "up" : "down");
         }
-        // Keys typed here are the text's, not the stage's shortcuts.
         e.stopPropagation();
       }}
       onPaste={(e) => {

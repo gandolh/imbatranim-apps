@@ -1,6 +1,5 @@
 import type { GitStatusEntry } from "../types";
 
-/** Short human label for a porcelain status code (index or worktree column). */
 export function codeLabel(code: string): string {
   switch (code) {
     case "M":
@@ -24,14 +23,12 @@ export function codeLabel(code: string): string {
   }
 }
 
-/** The status char to badge an entry with (prefer the staged/index side). */
 export function badgeCode(entry: GitStatusEntry): string {
   if (entry.staged) return entry.index;
   if (entry.worktree !== " ") return entry.worktree;
   return entry.index !== " " ? entry.index : "?";
 }
 
-/** Tailwind text-colour token for a status code. */
 export function codeColor(code: string): string {
   switch (code) {
     case "A":
@@ -49,7 +46,6 @@ export function codeColor(code: string): string {
   }
 }
 
-/** Split entries into staged vs. unstaged/untracked buckets for the two lists. */
 export function partitionEntries(entries: GitStatusEntry[]): {
   staged: GitStatusEntry[];
   unstaged: GitStatusEntry[];
@@ -57,7 +53,6 @@ export function partitionEntries(entries: GitStatusEntry[]): {
   const staged: GitStatusEntry[] = [];
   const unstaged: GitStatusEntry[] = [];
   for (const e of entries) {
-    // An entry can be in BOTH lists (e.g. 'MM': staged + further edits).
     if (e.staged) staged.push(e);
     const hasWorktreeChange = e.worktree !== " " && e.worktree !== "";
     if (hasWorktreeChange) unstaged.push(e);

@@ -21,7 +21,6 @@ function card(suit: Suit, rank: Rank, faceUp = true): Card {
   return { suit, rank, faceUp, id: `${suit}${rank}` };
 }
 
-/** A hand-built position; anything not given is empty. */
 function position(over: Partial<Game>): Game {
   return {
     stock: [],
@@ -44,7 +43,6 @@ describe("deal", () => {
     }
     expect(g.stock).toHaveLength(24);
     expect(g.stock.every((c) => !c.faceUp)).toBe(true);
-    // All 52 distinct cards are somewhere.
     const ids = new Set([...g.stock, ...g.tableau.flat()].map((c) => c.id));
     expect(ids.size).toBe(52);
   });
@@ -84,7 +82,6 @@ describe("placement rules", () => {
     expect(canPlaceOnTableau(card("H", 11), [card("S", 13)])).toBe(false);
     expect(canPlaceOnTableau(card("S", 13), [])).toBe(true);
     expect(canPlaceOnTableau(card("S", 12), [])).toBe(false);
-    // A face-down top card accepts nothing.
     expect(canPlaceOnTableau(card("H", 12), [card("S", 13, false)])).toBe(false);
   });
 });
@@ -161,7 +158,6 @@ describe("auto-finish", () => {
       tableau: [[card("H", 3), card("S", 2)], [card("H", 2)], [], [], [], [], []],
     });
     const step1 = autoFinishStep(g)!;
-    // Both twos are playable; either is rank 2 — but never H3 first.
     expect(step1.foundations.flat().filter((c) => c.rank === 3)).toHaveLength(0);
     const step2 = autoFinishStep(step1)!;
     const step3 = autoFinishStep(step2)!;

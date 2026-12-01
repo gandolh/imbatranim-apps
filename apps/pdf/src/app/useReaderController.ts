@@ -1,25 +1,3 @@
-/**
- * The reader controller hook — owns all shell state and exposes the actions the
- * shell and Part B drive. One instance lives at the Pdf root and is shared via
- * {@link ReaderContext}.
- *
- * Opening a document is two steps (the fast first page):
- *  1. pdf.js alone parses the bytes and measures page 1 (`openFirstPage`):
- *     that is enough for `render`, the page count and the layout, so the
- *     reader draws the first page with nothing else loaded.
- *  2. Once a page is on screen (`painted`), the engine loads and opens the
- *     same bytes (`PdfDoc.load`, a pdf-lib parse) with the reader's renderer
- *     as its platform, so `doc.render` is the document already drawn. Only
- *     then do the text layer, search, outline and the editing tools work.
- *
- * Design notes for Part B:
- *  • The engine's document is a single `PdfDoc` (`doc`). It is mutated in place
- *    by the editor capabilities (`doc.annotate`, `doc.forms`, `doc.pages`, …).
- *    The engine's read caches (render/text/outline) re-parse after `doc.save()`.
- *  • After an in-place annotation edit, call `bumpRenderEpoch()` to re-render.
- *  • After a structural edit + `await doc.save()`, and after every save, call
- *    `reloadDocument()` (the cache contract).
- */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fileName, useSystem } from "@imbatranim/ui";
 import type { DocumentMetadata, OutlineNode, PdfDoc, Render } from "@pdfcore/engine";
@@ -27,19 +5,13 @@ import { openFirstPage, PageRender, readerPlatform, warmUpPdfjs } from "../reade
 import { loadEngine, type Engine } from "./engine";
 import type { FitMode, PageDim, PanelTab, ReaderController, SaveTarget, SearchState, ViewMode } from "./types";
 
-/** Points → CSS px factor at 100% ("actual size", 72pt/in vs 96px/in). */
 export const ACTUAL = 96 / 72;
-/** Zoom steps of 25 points of percentage, as PDF Viewer's (the merge folded its zoom in). */
 const ZOOM_STEP = 0.25;
 export const MIN_SCALE = 0.25 * ACTUAL;
 export const MAX_SCALE = 8 * ACTUAL;
 
 const clampScale = (s: number): number => Math.min(MAX_SCALE, Math.max(MIN_SCALE, s));
 
-/**
- * The next zoom up or down from `scale` on the 25% ladder: from a fitted 137%,
- * in goes to 150% and out to 125%.
- */
 export function steppedScale(scale: number, direction: 1 | -1): number {
   const pct = scale / ACTUAL;
   const onGrid = Math.round(pct / ZOOM_STEP) * ZOOM_STEP;
@@ -65,7 +37,6 @@ const EMPTY_SEARCH: SearchState = {
 
 const msgOf = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
-/** Every page's size in points, rotation and crop box applied, from pdf.js. Null if it cannot tell. */
 async function measurePages(render: Render): Promise<PageDim[] | null> {
   if (!(render instanceof PageRender)) return null;
   try {
@@ -75,15 +46,8 @@ async function measurePages(render: Render): Promise<PageDim[] | null> {
   }
 }
 
-/** What the engine opens once the first page is on screen. */
 type PendingOpen = { openId: number; bytes: Uint8Array; first: PageRender };
 
-/**
- * pdf.js and its worker start loading while the file's bytes are read, not
- * after (the 2026-10-27 walk in the OS: the library and worker waited for the download, and
- * the first page came 50 ms after PDF Viewer's). A failed start is retried by
- * the parse that needs it.
- */
 function warmUp(): void {
   warmUpPdfjs().catch(() => undefined);
 }
@@ -120,24 +84,13 @@ export function useReaderController(): ReaderController {
   const [search, setSearch] = useState<SearchState>(EMPTY_SEARCH);
   const [renderEpoch, setRenderEpoch] = useState(0);
 
-  // A monotonic open id, so a slow earlier open cannot clobber a newer one. Each
-  // `openBytes` claims the next id and only adopts / reports failure if it is
-  // still the latest when its parse resolves (L2). `openSeq` is the id of the
-  // open on screen, as state, so the engine step re-runs for each one.
   const openIdRef = useRef(0);
   const [openSeq, setOpenSeq] = useState(0);
   const pendingRef = useRef<PendingOpen | null>(null);
 
-  // Release each document's pdf.js parse (worker-side memory) when it is
-  // replaced or the window closes (T2-10). As effects, so the pages still
-  // drawing from the old one have unmounted first. Both are idempotent, and
-  // re-parse if touched again.
   useEffect(() => () => render?.dispose(), [render]);
   useEffect(() => () => doc?.dispose(), [doc]);
 
-  // Latest search state, read outside the `setSearch` updater in
-  // `reloadDocument` — running a search inside an updater double-fires under
-  // StrictMode (L7).
   const searchRef = useRef(search);
   useEffect(() => {
     searchRef.current = search;
@@ -155,19 +108,12 @@ export function useReaderController(): ReaderController {
     setSaveTarget((t) => (t ? { ...t, version } : t));
   }, []);
 
-  // The unsaved-close guard lives in Pdf's <UnsavedCloseGuard/> (inside
-  // EditorProvider), not here: its Save-and-close button needs the editor's
-  // saveToDisk, which this controller cannot reach from outside the provider.
-
-  /* ── Open: step 1, pdf.js and page 1 ───────────────────────────────────── */
   const openBytes = useCallback(async (bytes: Uint8Array, name: string, target: SaveTarget | null = null) => {
     const openId = ++openIdRef.current;
     setLoading(true);
     setError(null);
     try {
       const first = await openFirstPage(bytes);
-      // A newer open started while this one was loading — drop this result so
-      // the slower, older document can't replace the newer one.
       if (openId !== openIdRef.current) {
         first.render.dispose();
         return;
@@ -184,7 +130,6 @@ export function useReaderController(): ReaderController {
       setPageCount(first.pageCount);
       setMetadata(null);
       setOutline([]);
-      // Page 1's size stands in for every page until they are measured.
       setPageDims(
         Array.from({ length: first.pageCount }, (_, i) => ({
           ...first.size,
@@ -209,7 +154,6 @@ export function useReaderController(): ReaderController {
     }
   }, []);
 
-  /* ── Open: step 2, the engine, after the first page is on screen ──────── */
   useEffect(() => {
     const pending = pendingRef.current;
     if (!painted || !pending || pending.openId !== openSeq) return;
@@ -219,8 +163,6 @@ export function useReaderController(): ReaderController {
       pendingRef.current = null;
       void (async () => {
         const current = () => openIdRef.current === pending.openId;
-        // Exact page sizes from pdf.js (rotation and crop box applied), on
-        // the worker while the engine's chunk loads.
         const sizes = measurePages(pending.first);
         try {
           const loaded = await loadEngine();
@@ -251,9 +193,6 @@ export function useReaderController(): ReaderController {
         if (measured && current()) setPageDims(measured);
       })();
     };
-    // rAF runs just before the next paint; a task queued from it runs after
-    // that paint, so the page is on screen before pdf-lib parses the file. A
-    // hidden browser tab runs no frames, so a plain timeout starts it anyway.
     const frame = requestAnimationFrame(() => {
       timer = setTimeout(start, 0);
     });
@@ -280,8 +219,6 @@ export function useReaderController(): ReaderController {
       warmUp();
       try {
         const { bytes, version } = await system.fs.readWithVersion(file.root, file.path);
-        // Retain the source as the write-back target: Save writes back here,
-        // with the version read, rather than only offering a download.
         await openBytes(new Uint8Array(bytes), fileName(file.path, "document.pdf"), {
           root: file.root,
           path: file.path,
@@ -299,7 +236,7 @@ export function useReaderController(): ReaderController {
     setPageDims((prev) => {
       const cur = prev[index0];
       if (cur && cur.measured && Math.abs(cur.w - w) < 0.5 && Math.abs(cur.h - h) < 0.5) {
-        return prev; // no meaningful change — avoid a reflow loop
+        return prev;
       }
       const next = prev.slice();
       next[index0] = { w, h, measured: true };
@@ -307,7 +244,6 @@ export function useReaderController(): ReaderController {
     });
   }, []);
 
-  /* ── Navigation ────────────────────────────────────────────────────────── */
   const goToPage = useCallback(
     (page: number) => {
       const clamped = Math.min(Math.max(1, page), Math.max(1, pageCount));
@@ -316,7 +252,6 @@ export function useReaderController(): ReaderController {
     [pageCount],
   );
 
-  /* ── Zoom / fit ────────────────────────────────────────────────────────── */
   const setScale = useCallback((next: number, nextMode: FitMode = "custom") => {
     setScaleState(clampScale(next));
     setFitModeState(nextMode);
@@ -337,17 +272,12 @@ export function useReaderController(): ReaderController {
     setFitModeState("custom");
   }, []);
 
-  // The Reader computes the actual scale for width/page fits and reports it so
-  // the zoom indicator stays truthful without the controller knowing viewport
-  // dimensions.
   const reportFitScale = useCallback((next: number) => {
     setScaleState((prev) => (Math.abs(prev - next) < 0.001 ? prev : clampScale(next)));
   }, []);
 
-  /* ── Panels ────────────────────────────────────────────────────────────── */
   const togglePanel = useCallback(() => setPanelOpen((o) => !o), []);
 
-  /* ── Search ────────────────────────────────────────────────────────────── */
   const runSearch = useCallback(
     async (query: string) => {
       const q = query.trim();
@@ -406,14 +336,10 @@ export function useReaderController(): ReaderController {
     });
   }, []);
 
-  /* ── Re-sync after edits (Part B) ──────────────────────────────────────── */
   const bumpRenderEpoch = useCallback(() => setRenderEpoch((e) => e + 1), []);
 
   const reloadDocument = useCallback(async () => {
     if (!doc) return;
-    // The cache contract: `save()` dropped the engine's read caches, so this is
-    // a fresh renderer over the saved bytes; the old one is released by the
-    // effect above once the pages drawn from it are gone.
     const nextRender = doc.render;
     const count = doc.pageCount();
     const dims =
@@ -428,9 +354,6 @@ export function useReaderController(): ReaderController {
     } catch {
       setOutline([]);
     }
-    // Re-run any active search against the new bytes. Read the latest search
-    // from a ref and act on it OUTSIDE any `setSearch` updater — kicking off a
-    // search inside an updater double-fires under StrictMode (L7).
     const current = searchRef.current;
     if (current.ran && current.query.trim()) void runSearch(current.query);
     setRenderEpoch((e) => e + 1);

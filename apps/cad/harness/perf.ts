@@ -1,9 +1,3 @@
-/**
- * Renderer benchmark: open a DXF from /fixtures, fit it, then run a scripted
- * pan and a scripted zoom, one step per animation frame, recording the time
- * between frames and the renderer's own CPU time per frame. Results land in
- * `window.__perf` (and on the page) for agent-browser to read.
- */
 import { readDxf } from "../src/engine/dxf/read";
 import { translation } from "../src/engine/geom/affine";
 import { CadDocument } from "../src/engine/model/document";
@@ -41,7 +35,6 @@ function summary(values: number[]): Summary {
 
 const params = new URLSearchParams(location.search);
 const file = params.get("file") ?? "3_us_main.dxf";
-/** The harness page is ours, so a missing piece of it is a bug to stop on. */
 function present<T>(value: T | null, what: string): T {
   if (!value) throw new Error(`The perf page has no ${what}`);
   return value;
@@ -65,7 +58,6 @@ async function main() {
   const report = read.report;
   let doc = read.doc;
   const tRead = performance.now();
-  // ?tile=N: a synthetic stress drawing, the sheet repeated N×N times side by side.
   const tile = Number(params.get("tile") ?? 1);
   if (tile > 1) {
     const src = doc;
@@ -129,10 +121,8 @@ async function main() {
 
   w.__perfRun = async () => {
     view.restore(home);
-    // Pan across the whole drawing and back.
     const pan = await phase((i) => view.panBy(i < frames / 2 ? -8 : 8, i % 20 < 10 ? 2 : -2));
     view.restore(home);
-    // Zoom in 1.03× per frame for half the run, then back out, about an off-centre point.
     const zoom = await phase((i) => view.zoomAt({ x: 640, y: 300 }, i < frames / 2 ? 1.03 : 1 / 1.03));
     view.restore(home);
     renderer.render(ctx, view, { background: "#141416", dpr });

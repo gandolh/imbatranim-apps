@@ -26,13 +26,6 @@ const EMPTY_MESSAGES: Record<Filter, string> = {
   completed: "Nothing completed",
 };
 
-/**
- * How often the relative due labels are refreshed.
- *
- * A minute is enough: the labels are "Today", "Tomorrow", "3 days late" and the
- * occasional `HH:mm`, none of which change faster. Without a tick at all, a window
- * left open overnight would keep calling yesterday's tasks "Today".
- */
 const CLOCK_TICK_MS = 60_000;
 
 function useMinuteClock(): number {
@@ -72,11 +65,6 @@ export function Todo({ windowId: _windowId }: { windowId: string }) {
   const createList = useCreateListMutation();
   const deleteList = useDeleteListMutation();
 
-  /**
-   * Local order, so a drag moves the row under the cursor instead of waiting for a
-   * round trip. Resynced when the server data changes — state adjustment during
-   * render rather than an effect, which is the house idiom here.
-   */
   const [items, setItems] = useState<TodoItem[]>([]);
   const [prevServerItems, setPrevServerItems] = useState(serverItems);
   if (serverItems !== prevServerItems) {
@@ -86,18 +74,12 @@ export function Todo({ windowId: _windowId }: { windowId: string }) {
 
   const visible = useMemo(() => sortTodos(items, sort), [items, sort]);
 
-  // Confine the bulk selection to visible rows. A filter/list switch (or a reload)
-  // changes what is on screen, so without this a bulk Delete/Complete could act on
-  // a task the user can no longer see (M2). Adjusted during render — the house
-  // idiom here — and converges: after pruning, nothing hidden remains selected.
   const visibleIds = useMemo(() => new Set(visible.map((t) => t.id)), [visible]);
   if (hasHiddenSelection(selected, visibleIds)) {
     setSelected(pruneSelection(selected, visibleIds));
   }
 
   const reorderable = canReorder(sort);
-  // Only meaningful when the loaded scope can contain completed todos — the Active
-  // tab has never seen them, so counting its rows would always give 0.
   const knowsCompletedCount = filter !== "active";
   const completedCount = items.filter((t) => t.completed).length;
   const overdueCount = items.filter((t) => isOverdue(t, now)).length;
@@ -107,10 +89,6 @@ export function Todo({ windowId: _windowId }: { windowId: string }) {
     const [moved] = next.splice(fromIndex, 1);
     next.splice(toIndex, 0, moved);
     setItems(next);
-    // The ids of the VISIBLE rows only. The store treats them as a relative
-    // reordering and leaves rows this view filters out exactly where they are — it
-    // used to stamp 1..N across the whole table, which collided with the hidden
-    // rows' positions.
     reorder.mutate(next.map((t) => t.id));
   }
 
@@ -120,25 +98,12 @@ export function Todo({ windowId: _windowId }: { windowId: string }) {
     createTodo.mutate({
       text,
       dueAt: addDue ? dueAtFromInput(addDue) : null,
-      // A task added while looking at one list belongs to it — anything else means
-      // typing into a list and watching the task land somewhere else.
       listId,
     });
     setAddText("");
-    // Keeps the date (several tasks often share a day) and keeps focus, so adding
-    // the next one is just typing.
     addInputRef.current?.focus();
   }
 
-  /**
-   * Clear completed.
-   *
-   * The count is only *known* when the loaded list can contain completed todos —
-   * on the Active tab the client has never seen them. Rather than disabling the
-   * button there (which made it look broken: the action is perfectly well defined,
-   * the client just cannot count), it asks without a number and reports what the
-   * server actually deleted.
-   */
   async function handleClearCompleted() {
     if (knowsCompletedCount && completedCount === 0) return;
     const ok = await confirm({
@@ -181,15 +146,6 @@ export function Todo({ windowId: _windowId }: { windowId: string }) {
     setSelectMode(false);
   }
 
-  /**
-   * Refile every selected task at once.
-   *
-   * The same update mutation the row's own picker uses, one call per task —
-   * there is no batch endpoint and inventing one for this would be a schema
-   * change for a loop. Selection is cleared afterwards, as Complete and Delete
-   * already do, because the rows may no longer be visible under the current
-   * list filter.
-   */
   async function handleBulkMove() {
     if (selected.size === 0) return;
     const options = [
@@ -269,7 +225,6 @@ export function Todo({ windowId: _windowId }: { windowId: string }) {
 
   return (
     <div className="bg-surface-container-lowest flex h-full flex-col">
-      {/* Lists */}
       <div className="border-outline-variant bg-surface-container-low min-h-appbar flex shrink-0 flex-wrap items-center gap-[4px] border-b px-[6px] py-[6px]">
         <button
           type="button"
@@ -320,7 +275,6 @@ export function Todo({ windowId: _windowId }: { windowId: string }) {
         )}
       </div>
 
-      {/* Filter + sort */}
       <div className="border-outline-variant flex h-8 shrink-0 items-center border-b">
         {FILTERS.map((f) => (
           <button
@@ -355,7 +309,6 @@ export function Todo({ windowId: _windowId }: { windowId: string }) {
         </div>
       </div>
 
-      {/* Bulk actions */}
       <div className="border-outline-variant bg-surface-container-low flex min-h-7 shrink-0 flex-wrap items-center gap-1.5 border-b px-1.5 py-1">
         <Toggle
           pressed={selectMode}
@@ -425,7 +378,6 @@ export function Todo({ windowId: _windowId }: { windowId: string }) {
         )}
       </div>
 
-      {/* The list. min-h-0 so this is the element that shrinks, never the add row. */}
       <ScrollArea className="min-h-0 flex-1">
         {isPending ? (
           <div className="font-ui text-on-surface-variant text-control flex h-20 items-center justify-center">
@@ -453,13 +405,10 @@ export function Todo({ windowId: _windowId }: { windowId: string }) {
         )}
       </ScrollArea>
 
-      {/* Add. shrink-0 so a long list can never push it under the taskbar. */}
       <div className="border-outline-variant bg-surface-container-low shrink-0 border-t">
         <div className="flex h-9 items-center gap-1 px-2">
           <input
             ref={addInputRef}
-            // Focused on open: the brief asks for keyboard-first adding, and this is
-            // the field you always want.
             autoFocus
             className="font-content text-on-surface placeholder:text-on-surface-variant focus-visible:ring-primary text-body min-w-0 flex-1 bg-transparent outline-none focus-visible:ring-2 focus-visible:ring-inset"
             placeholder={
@@ -469,8 +418,6 @@ export function Todo({ windowId: _windowId }: { windowId: string }) {
             onChange={(e) => setAddText(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") handleAdd();
-              // Escape clears the field rather than blurring, so a half-typed task
-              // can be abandoned without reaching for the mouse.
               if (e.key === "Escape") {
                 setAddText("");
                 setAddDue("");
@@ -524,7 +471,6 @@ export function Todo({ windowId: _windowId }: { windowId: string }) {
         )}
       </div>
 
-      {/* The same note Clock and Calendar carry since the reminder scheduler. */}
       <div className="border-outline-variant bg-surface-container-low text-on-surface-variant text-tiny flex h-5 shrink-0 items-center gap-1 border-t px-2">
         Due reminders appear while the desktop is open. This window can be closed.
       </div>

@@ -8,10 +8,8 @@ import { readDxf } from "./read";
 import { writeDxfBytes } from "./write";
 
 const FIXTURES = join(import.meta.dirname, "../../../fixtures");
-/** Larger real drawings that are not committed: set CAD_FIXTURES to a folder holding them. */
 const EXTRA = process.env.CAD_FIXTURES;
 
-/** Numbers to 12 significant digits: angles go through degrees in the file. */
 function rounded(v: unknown): unknown {
   if (typeof v === "number") return Number(v.toPrecision(12));
   if (Array.isArray(v)) return v.map(rounded);
@@ -19,7 +17,6 @@ function rounded(v: unknown): unknown {
   return v;
 }
 
-/** An entity without what a save renumbers. */
 function comparable(e: Entity): unknown {
   return rounded(comparableRaw(e));
 }
@@ -30,7 +27,6 @@ function comparableRaw(e: Entity): unknown {
     return { ...rest, attribs: e.attribs.map(({ handle: _a, ...a }) => a) };
   }
   if (e.kind === "foreign") {
-    // Handles, owners and reactors are rewritten; the rest of the record must survive.
     return {
       ...rest,
       tags: e.tags.filter(([c]) => c !== 5 && !(c >= 330 && c <= 369) && c !== 102 && c !== 97 && c !== 71),
@@ -85,7 +81,6 @@ describe("DXF round trip", () => {
     expect(saved.report.dropped).toEqual({});
     expect(saved.report.converted).toEqual({ ACAD_TABLE: 1 });
     expect(saved.report.kept).toEqual({ HATCH: 5, LEADER: 1, DIMENSION: 7 });
-    // The table comes back as a reference to its block, which draws the same.
     const firstNoTable = first.doc.all().filter((e) => !(e.kind === "foreign" && e.type === "ACAD_TABLE"));
     const secondNoTable = second.doc.all().filter((e) => !(e.kind === "insert" && e.block.startsWith("*T")));
     expect(secondNoTable.map(comparable)).toEqual(firstNoTable.map(comparable));

@@ -28,7 +28,6 @@ import type { ToolbarActions, ToolbarState } from "./Toolbar.tsx";
 
 const Row = ({ children }: { children: ReactNode }) => <div className="flex flex-wrap gap-[6px]">{children}</div>;
 
-/** Two or more tools joined into one edged group (bold, italic, underline; the alignments). */
 const Segment = ({ label, children }: { label: string; children: ReactNode }) => (
   <div
     role="group"
@@ -39,7 +38,6 @@ const Segment = ({ label, children }: { label: string; children: ReactNode }) =>
   </div>
 );
 
-/** One group's tools, as the docked panel, a popover and a phone sheet show them. */
 function GroupTools({ group, state: s, actions: a }: { group: Group; state: ToolbarState; actions: ToolbarActions }) {
   const none = s.slideCount === 0;
   switch (group) {
@@ -233,7 +231,6 @@ const Head = ({ children }: { children: ReactNode }) => (
   <h3 className="font-ui text-on-surface-variant text-control m-0 mb-[8px] font-semibold">{children}</h3>
 );
 
-/** The docked panel: every group, with the hint while nothing is selected. */
 export function InspectorPanel({ state, actions }: { state: ToolbarState; actions: ToolbarActions }) {
   return (
     <aside
@@ -261,12 +258,6 @@ const STRIP_BUTTON = cn(
   FOCUS_RING,
 );
 
-/**
- * The idle inspector: a 48 px strip of the four groups, icon over label. In
- * a narrow window each opens its group as a popover beside the strip; in a
- * wide one a press docks the panel. Text and Shape wait for a selection,
- * with the hint as their tooltip.
- */
 export function InspectorStrip({
   state,
   actions,
@@ -278,11 +269,8 @@ export function InspectorStrip({
 }: {
   state: ToolbarState;
   actions: ToolbarActions;
-  /** The window is wide enough to dock the panel. */
   docks: boolean;
-  /** The group whose popover is open. */
   open: Group | null;
-  /** The popover opened on a selection, so it leaves focus on the slide. */
   autoOpened: boolean;
   onOpen: (g: Group | null) => void;
   onDock: () => void;
@@ -348,7 +336,6 @@ const BOTTOM_BUTTON = cn(
   FOCUS_RING,
 );
 
-/** The phone's bottom bar: the four groups, labelled, each opening the kit's bottom sheet. */
 export function InspectorBottomBar({
   state,
   actions,

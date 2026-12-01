@@ -1,18 +1,5 @@
-/**
- * What Sheets opens, and how it says no.
- *
- * ExcelJS reads the zip-based workbook and nothing else. Handed an Excel
- * 97-2003 `.xls` (an OLE2 file), it does not fail: it loads a workbook with no
- * sheets, the window showed an empty grid, and a save wrote an `.xlsx` over
- * the old file. Found in the 2026-10-27 walk in the OS, in the built-in as well. So the
- * refusal comes first, from the name before a byte is read, then from the
- * first bytes for a file that is not a zip under an `.xlsx` name.
- */
-
-/** Read by ExcelJS (zip packages) or by the CSV parser. */
 const OPENS = new Set(["xlsx", "xlsm", "csv"]);
 
-/** Spreadsheet formats a user might expect to open here. */
 const KNOWN: Record<string, string> = {
   xls: "Excel 97-2003 (.xls)",
   xlt: "Excel 97-2003 template (.xlt)",
@@ -22,7 +9,6 @@ const KNOWN: Record<string, string> = {
   numbers: "Apple Numbers (.numbers)",
 };
 
-/** Formats another app in the OS owns: point at it rather than just refusing. */
 const OTHER_APPS: Record<string, string> = {
   docx: "Docs",
   doc: "Docs",
@@ -42,7 +28,6 @@ export function extensionOf(path: string): string {
   return dot <= 0 ? "" : base.slice(dot + 1).toLowerCase();
 }
 
-/** Why Sheets will not open `path`, or null when it will. */
 export function unsupportedReason(path: string): string | null {
   const ext = extensionOf(path);
   if (OPENS.has(ext)) return null;
@@ -56,7 +41,6 @@ export function unsupportedReason(path: string): string | null {
 
 const OLE2 = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
 
-/** For a workbook (not a CSV): a reason from the first bytes, or null when they look like a zip. */
 export function sniffReason(bytes: Uint8Array): string | null {
   if (OLE2.every((b, i) => bytes[i] === b)) {
     return "This file is a password-protected workbook or an Excel 97-2003 file named .xlsx. Sheets reads unprotected .xlsx files.";

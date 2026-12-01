@@ -12,21 +12,6 @@ import { PdfEngineError } from "../../api/errors.js";
 import { normalizeBox, rectToBox } from "../../coords/index.js";
 import type { PdfLibDocument } from "../pdf-lib/document.js";
 
-/**
- * Native annotation writer — the first strong own-implementation target
- * (DEC-2/DEC-39). `pdf-lib@1.17` exposes **no** high-level API for creating
- * markup / ink / shape / text / stamp annotations (only form-field widgets),
- * so every v1 subtype's annotation dictionary — and, where a standards viewer
- * needs one to display it, its `/AP` appearance stream — is authored here
- * directly on the shared pdf-lib {@link PDFContext}. pdf-lib is used only as the
- * low-level object store (`context.obj`/`register`, `page.node.addAnnot`) and
- * for image embedding (stamps).
- *
- * Coordinate convention: annotation `/Rect` and appearance geometry are both in
- * **page space** (PDF user space, origin bottom-left). Each appearance form
- * uses `BBox == Rect`, so the PDF appearance matrix is the identity and content
- * operators can be written in the same page coordinates as the spec.
- */
 export class NativeAnnotationWriter {
   private readonly doc: PdfLibDocument;
 
@@ -34,12 +19,6 @@ export class NativeAnnotationWriter {
     this.doc = doc;
   }
 
-  /**
-   * Emit `ann` as a real PDF annotation object on its page and return the new
-   * object's ref plus the 0-based page index it was attached to. The caller
-   * (the Annotate committer) tracks the ref so the annotation can later be
-   * rewritten or removed.
-   */
   async emit(ann: Annotation): Promise<{ ref: PDFRef; pageIndex: number }> {
     const pdf = this.doc.pdfLibDocument;
     const ctx = pdf.context;
@@ -58,20 +37,13 @@ export class NativeAnnotationWriter {
     return { ref, pageIndex };
   }
 
-  /** Build the annotation dictionary literal (incl. `/AP`) for `ann`. */
   async #build(
     ctx: PDFContext,
     pdf: PDFDocument,
     ann: Annotation,
   ): Promise<Record<string, unknown>> {
-    // Fields common to every subtype. `/C`, `/CA`, `/Contents`, `/T` are set by
-    // helpers below only when present so we never emit empty entries.
     const common = (rect: Rect): Record<string, unknown> => {
       const d: Record<string, unknown> = { Type: "Annot", Rect: rect };
-      // Text strings (`/Contents`, `/T`) go out as UTF-16BE hex strings:
-      // PDFString.of does NO escaping, so a literal `)` or `\` corrupts the
-      // object and chars >255 become mojibake. PDFHexString.fromText is
-      // escaping-proof and round-trips through decodeText() on reload.
       if (ann.contents) d.Contents = PDFHexString.fromText(ann.contents);
       if (ann.author) d.T = PDFHexString.fromText(ann.author);
       if (ann.opacity !== undefined) d.CA = ann.opacity;
@@ -99,8 +71,6 @@ export class NativeAnnotationWriter {
     }
   }
 
-  /* ── text markup: highlight / underline / strikeout ───────────────────── */
-
   #markup(
     ctx: PDFContext,
     ann: Extract<Annotation, { type: "highlight" | "underline" | "strikeout" }>,
@@ -114,12 +84,9 @@ export class NativeAnnotationWriter {
       (ann.type === "highlight" ? { r: 1, g: 1, b: 0 } : { r: 0, g: 0, b: 0 });
     const opacity = ann.opacity ?? 1;
 
-    // QuadPoints: PDF viewer synthesises markup appearance from these; we ALSO
-    // bundle an /AP so strict viewers (Chrome) render without re-deriving it.
     const quad: number[] = [];
     for (const b of norm) {
       const n = normalizeBox(b);
-      // order: UL, UR, LL, LR
       quad.push(n.x, n.y + n.h, n.x + n.w, n.y + n.h, n.x, n.y, n.x + n.w, n.y);
     }
 
@@ -135,11 +102,9 @@ export class NativeAnnotationWriter {
     dict.QuadPoints = quad;
     dict.C = [color.r, color.g, color.b];
 
-    // Appearance.
     let content: string;
     const resources: Record<string, unknown> = {};
     if (ann.type === "highlight") {
-      // Multiply blend so the marked text remains legible under the fill.
       resources.ExtGState = {
         GS0: { Type: "ExtGState", BM: "Multiply", ca: opacity, CA: opacity },
       };
@@ -162,8 +127,6 @@ export class NativeAnnotationWriter {
     dict.AP = { N: makeForm(ctx, bounds, content, resources) };
     return dict;
   }
-
-  /* ── freehand ink ─────────────────────────────────────────────────────── */
 
   #ink(
     ctx: PDFContext,
@@ -198,8 +161,6 @@ export class NativeAnnotationWriter {
     return dict;
   }
 
-  /* ── rectangle (Square) ───────────────────────────────────────────────── */
-
   #square(
     ctx: PDFContext,
     ann: Extract<Annotation, { type: "rect" }>,
@@ -216,7 +177,6 @@ export class NativeAnnotationWriter {
     dict.BS = { W: width };
     if (ann.fill) dict.IC = [ann.fill.r, ann.fill.g, ann.fill.b];
 
-    // Inset by half the stroke so the border stays inside the rect.
     const h = width / 2;
     const ops: string[] = [`${fmt(width)} w`, `${rgb(border)} RG`];
     let paint = "S";
@@ -230,8 +190,6 @@ export class NativeAnnotationWriter {
     dict.AP = { N: makeForm(ctx, bounds, `q\n${ops.join("\n")}\nQ`) };
     return dict;
   }
-
-  /* ── line / arrow ─────────────────────────────────────────────────────── */
 
   #line(
     ctx: PDFContext,
@@ -282,8 +240,6 @@ export class NativeAnnotationWriter {
     return dict;
   }
 
-  /* ── free text ────────────────────────────────────────────────────────── */
-
   #freeText(
     ctx: PDFContext,
     ann: Extract<Annotation, { type: "freeText" }>,
@@ -297,15 +253,13 @@ export class NativeAnnotationWriter {
     const dict = common(bounds);
     dict.Subtype = "FreeText";
     dict.Contents = PDFHexString.fromText(ann.text);
-    // `/DA` is ASCII by construction (a Tf/rg default-appearance string), so it
-    // stays a literal PDFString — it must NOT be hex-encoded.
     dict.DA = PDFString.of(`/Helv ${fmt(size)} Tf ${rgb(color)} rg`);
     dict.C = [color.r, color.g, color.b];
 
     const lines = ann.text.split(/\r\n|\r|\n/);
     const leading = size * 1.2;
     const x = box.x + 2;
-    const y = box.y + box.h - size; // first baseline near the top edge
+    const y = box.y + box.h - size;
     const body: string[] = [
       "BT",
       `/Helv ${fmt(size)} Tf`,
@@ -328,13 +282,10 @@ export class NativeAnnotationWriter {
     return dict;
   }
 
-  /* ── sticky note (Text) ───────────────────────────────────────────────── */
-
   #note(
     ann: Extract<Annotation, { type: "note" }>,
     common: (rect: Rect) => Record<string, unknown>,
   ): Record<string, unknown> {
-    // Text annotations render as a viewer-drawn icon; no /AP is authored.
     const size = 20;
     const bounds: Rect = [ann.at.x, ann.at.y, ann.at.x + size, ann.at.y + size];
     const dict = common(bounds);
@@ -345,8 +296,6 @@ export class NativeAnnotationWriter {
     if (ann.color) dict.C = [ann.color.r, ann.color.g, ann.color.b];
     return dict;
   }
-
-  /* ── stamp ────────────────────────────────────────────────────────────── */
 
   async #stamp(
     ctx: PDFContext,
@@ -368,20 +317,12 @@ export class NativeAnnotationWriter {
       dict.AP = { N: makeForm(ctx, bounds, content, resources) };
       dict.Name = PDFName.of(ann.name ?? "Image");
     } else {
-      // No image: fall back to a named standard stamp (viewer-drawn).
       dict.Name = PDFName.of(ann.name ?? "Draft");
     }
     return dict;
   }
 }
 
-/* ── shared appearance / geometry helpers ───────────────────────────────── */
-
-/**
- * Register a `/Type /XObject /Subtype /Form` appearance stream whose BBox
- * equals the annotation rect (identity appearance matrix) so `content` can be
- * written in page coordinates.
- */
 function makeForm(
   ctx: PDFContext,
   bbox: Rect,
@@ -402,28 +343,23 @@ function makeForm(
   return ctx.register(stream);
 }
 
-/** Format a number for a content stream (trim needless precision). */
 function fmt(n: number): string {
   if (!Number.isFinite(n)) return "0";
   return Number.isInteger(n) ? String(n) : n.toFixed(3).replace(/\.?0+$/, "");
 }
 
-/** `r g b` operands (0–1) for a colour. */
 function rgb(c: Color): string {
   return `${fmt(c.r)} ${fmt(c.g)} ${fmt(c.b)}`;
 }
 
-/** Effective stroke width (default 1, min 0.1). */
 function lineWidth(w: number | undefined): number {
   return Math.max(0.1, w ?? 1);
 }
 
-/** Escape text for a literal PDF string in a content stream. */
 function escapeText(s: string): string {
   return s.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
 }
 
-/** Axis-aligned bounds of a set of points as a Rect. */
 function pointsBounds(pts: Point[]): Rect {
   if (!pts.length) return [0, 0, 0, 0];
   let minX = Infinity;
@@ -439,7 +375,6 @@ function pointsBounds(pts: Point[]): Rect {
   return [minX, minY, maxX, maxY];
 }
 
-/** Union of several rects. */
 function unionRect(rects: Rect[]): Rect {
   const pts: Point[] = [];
   for (const r of rects) {
@@ -448,12 +383,10 @@ function unionRect(rects: Rect[]): Rect {
   return pointsBounds(pts);
 }
 
-/** Grow a rect outward by `pad` on all sides. */
 function padRect(r: Rect, pad: number): Rect {
   return [r[0] - pad, r[1] - pad, r[2] + pad, r[3] + pad];
 }
 
-/** PNG magic number check (else treat as JPEG). */
 function isPng(bytes: Uint8Array): boolean {
   return bytes.length >= 2 && bytes[0] === 0x89 && bytes[1] === 0x50;
 }

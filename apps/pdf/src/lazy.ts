@@ -1,15 +1,3 @@
-/**
- * Everything the first page does not need, as separate chunks. Each
- * is a dynamic import, so the build splits it out of app.mjs, and each mounts
- * only once a page is on screen or its control is first used:
- *
- *  • the rail's Thumbnails and Outline panels, and the Forms panel;
- *  • the annotate toolbar, the per-page annotation overlay and the signature
- *    pad;
- *  • the organise view.
- *
- * They import the engine (`@pdfcore/engine`) freely: it is loaded by then.
- */
 import { lazy } from "react";
 
 export const ThumbnailsPanel = lazy(() =>

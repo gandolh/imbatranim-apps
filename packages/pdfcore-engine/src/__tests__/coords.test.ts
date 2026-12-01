@@ -22,7 +22,6 @@ describe("coords — the one shared transform", () => {
   it("point screen ↔ pdf round-trips (y-flip + scale)", () => {
     const pdf = { x: 100, y: 700 };
     const screen = pdfToScreenPoint(pdf, t);
-    // scale 2, page height 792: y = (792-700)*2 = 184
     expect(screen).toEqual({ x: 200, y: 184 });
     expect(screenToPdfPoint(screen, t)).toEqual(pdf);
   });
@@ -43,8 +42,6 @@ describe("coords — the one shared transform", () => {
     const pdf = { x: 100, y: 700 };
 
     it("maps points for each rotation the way pdf.js draws the canvas", () => {
-      // The screen axes follow the page AS DRAWN (rotated clockwise), so a 90/270
-      // rotation swaps which PDF axis maps to which screen axis.
       expect(pdfToScreenPoint(pdf, { page, scale: 1, rotation: 0 })).toEqual({
         x: 100,
         y: 92,
@@ -75,7 +72,6 @@ describe("coords — the one shared transform", () => {
       const pdfBox = { x: 72, y: 680, w: 300, h: 18 };
       const t90 = { page, scale: 1, rotation: 90 as const };
       const screen = pdfBoxToScreen(pdfBox, t90);
-      // Under a 90° rotation the on-screen box is 18 wide × 300 tall.
       expect(screen.w).toBeCloseTo(18);
       expect(screen.h).toBeCloseTo(300);
       expect(screenBoxToPdf(screen, t90)).toEqual(pdfBox);

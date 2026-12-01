@@ -1,9 +1,3 @@
-/**
- * The file side of a Slides window, in one place: what it opened, reading it
- * (with its version token), refusing what it cannot read, saving over it
- * (asking when it changed on disk), Save as, a new blank presentation, the
- * dirty mark in the title, the close guard, Ctrl+S and Download original.
- */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import {
   fileName,
@@ -34,22 +28,14 @@ export type DeckFileState =
 
 export type DeckFile = {
   state: DeckFileState;
-  /** The open file's name (`Untitled.pptx` for a new presentation). */
   name: string;
   saving: boolean;
   save: () => Promise<void>;
   saveAs: () => Promise<void>;
-  /** Pick a presentation; it opens here, or in a new window when this one has unsaved work. */
   open: () => Promise<void>;
   newDeck: () => Promise<void>;
-  /** Download the file as it is on disk; null for one never saved. */
   download: (() => void) | null;
-  /**
-   * Run before every save (Ctrl+S, the toolbar, the close dialog): the editor
-   * hands over text still being typed. Pass null to clear.
-   */
   setBeforeSave: (fn: (() => void) | null) => void;
-  /** Dialogs to render: the close guard, the save conflict, the discard confirm. */
   dialogs: ReactNode;
 };
 
@@ -59,7 +45,6 @@ const NOUN = "presentation";
 
 type Loaded = { store: DeckStore; key: string };
 
-/** Ends with .pptx (or another extension Slides saves); else gets one. */
 function withExtension(path: string): string {
   return unsupportedReason(path) === null ? path : `${path}.pptx`;
 }
@@ -72,7 +57,6 @@ export function useDeckFile(): DeckFile {
   const { confirm, confirmDialog } = useConfirm();
 
   const sourceKey = source ? `${source.root}:${source.path}` : null;
-  /** Where the document lives now: the opened file, or where Save as put it. */
   const [target, setTarget] = useState<{ forKey: string | null; file: FileChoice | null } | null>(null);
   const file: FileChoice | null = useMemo(
     () =>
@@ -103,7 +87,6 @@ export function useDeckFile(): DeckFile {
     reportFileRefusal(system, refusal, { name: fileName(source.path) });
   }, [system, source, refusal]);
 
-  // Read the file this window was opened with (again on "Reload from disk").
   useEffect(() => {
     if (!source || refusal) return;
     const key = `${source.root}:${source.path}#${reloadKey}`;
@@ -158,7 +141,6 @@ export function useDeckFile(): DeckFile {
   const store: DeckStore | null =
     blank && blank.forKey === sourceKey ? blank.store : loaded && loaded.key === currentKey ? loaded.store : null;
 
-  // Re-render on every edit: the dirty mark and the guard read the store.
   useSyncExternalStore(
     useCallback((l: () => void) => (store ? store.subscribe(l) : () => undefined), [store]),
     () => (store ? store.getVersion() : -1),
@@ -180,7 +162,6 @@ export function useDeckFile(): DeckFile {
       title: "Save presentation as",
       suggestedName: name,
       extensions: EXTENSIONS,
-      // Beside the open file; a never-saved deck opens where the dialog always has.
       startIn: file ? folderOf(file) : undefined,
     });
     if (!choice) return;
@@ -217,7 +198,6 @@ export function useDeckFile(): DeckFile {
       );
       if (result.outcome === "cancel") return;
       if (result.outcome === "reload") {
-        // Edits are dropped for the copy on disk.
         setTarget(null);
         setBlank(null);
         setReloadKey((k) => k + 1);
@@ -226,7 +206,6 @@ export function useDeckFile(): DeckFile {
       versionRef.current = result.version;
       store.markSaved(token);
     } catch (err) {
-      // The bytes did not land: the document stays dirty and the guard armed.
       reportFileFailure(system, "save", err, { noun: NOUN, name });
     } finally {
       setSaving(false);
@@ -238,7 +217,6 @@ export function useDeckFile(): DeckFile {
 
   const open = useCallback(async () => {
     if (dirty) {
-      // Unsaved work stays where it is: the other file gets a window of its own.
       const choice = await system.fs.pickOpen({
         title: "Open presentation",
         extensions: EXTENSIONS,

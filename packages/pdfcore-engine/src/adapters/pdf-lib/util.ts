@@ -1,17 +1,6 @@
 import { PDFDocument } from "pdf-lib";
 import type { PdfBytes } from "../../api/types.js";
 
-/**
- * Shared pdf-lib helpers used by more than one write adapter. Pages.extract
- * and Assemble.merge/split share the copy-pages helper here rather than
- * duplicating it.
- */
-
-/**
- * Copy the given 0-based page indices from `src` into `dest`, appending them in
- * the order requested. Preserves page size and rotation (pdf-lib `copyPages`
- * copies the page's content + resources). Returns `dest`.
- */
 export async function copyPagesInto(
   dest: PDFDocument,
   src: PDFDocument,
@@ -22,11 +11,6 @@ export async function copyPagesInto(
   return dest;
 }
 
-/**
- * Build a new document containing `indices` (0-based, in order) copied from
- * `src`, and return its serialised bytes. Shared by Pages.extract and
- * Assemble.split.
- */
 export async function subsetToBytes(
   src: PDFDocument,
   indices: number[],

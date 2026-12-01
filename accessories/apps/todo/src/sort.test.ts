@@ -34,8 +34,6 @@ describe("manual order", () => {
   });
 
   it("does NOT float priority to the top", () => {
-    // Manual means manual. A list that silently reorders itself after you drag it
-    // is not a list you can arrange; priority is a marker here, not a sort key.
     const list = [
       todo({ id: 1, text: "plain", position: 1 }),
       todo({ id: 2, text: "important", position: 2, priority: true }),
@@ -110,7 +108,6 @@ describe("sortTodos", () => {
 
 describe("canReorder", () => {
   it("allows dragging only when the visible order is the stored one", () => {
-    // Dragging in a derived order would write positions the view is not showing.
     expect(canReorder("manual")).toBe(true);
     expect(canReorder("due")).toBe(false);
     expect(canReorder("created")).toBe(false);

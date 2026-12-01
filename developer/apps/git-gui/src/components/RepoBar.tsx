@@ -2,13 +2,6 @@ import { Archive, ArchiveRestore, GitBranch, Plus, RefreshCw, X } from "lucide-r
 import { Button, Select, cn } from "@imbatranim/ui";
 import type { BranchesResponse, RecentRepo, StashEntry } from "../types";
 
-/**
- * The toolbar: which repo, which branch, and the stash.
- *
- * Branch selection is a `Select` rather than a text field on purpose — a branch
- * name typed by hand is the input the backend's `assertRefName` exists to refuse,
- * and offering a list means the ordinary path never produces one.
- */
 export function RepoBar({
   branches,
   stashes,
@@ -52,7 +45,6 @@ export function RepoBar({
       {branches === null ? (
         <span className="font-ui text-on-surface-variant text-label">…</span>
       ) : branches.detached ? (
-        // A detached HEAD is a real state and must not be shown as a branch.
         <span className="font-ui text-on-surface-variant text-label" title="HEAD is detached">
           detached HEAD
         </span>
@@ -127,7 +119,6 @@ export function RepoBar({
   );
 }
 
-/** The recents list on the open screen — the brief's repo picker. */
 export function RecentRepos({
   repos,
   onOpen,

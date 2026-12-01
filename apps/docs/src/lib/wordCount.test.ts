@@ -11,7 +11,6 @@ describe("countText", () => {
   });
 
   it("counts a hyphenated or apostrophised word as one", () => {
-    // Splitting on punctuation inflates the count on ordinary English.
     expect(countText("well-known don't state-of-the-art").words).toBe(3);
   });
 
@@ -31,7 +30,6 @@ describe("countText", () => {
   });
 
   it("counts characters by code point, not UTF-16 unit", () => {
-    // '👍' is two UTF-16 units and one character to a reader.
     expect(countText("👍").characters).toBe(1);
     expect("👍".length).toBe(2);
   });
@@ -50,7 +48,6 @@ describe("countText", () => {
 
 describe("htmlToText", () => {
   it("separates block elements so paragraphs do not merge into one word", () => {
-    // Without the newline, "end" + "Begin" counts as a single word.
     const text = htmlToText("<p>paragraph end</p><p>Begin next</p>");
     expect(countText(text).words).toBe(4);
     expect(text).toMatch(/end\s+Begin/);

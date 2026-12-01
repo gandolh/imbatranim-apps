@@ -1,12 +1,3 @@
-/**
- * The annotate panel's content (shell/Tools.tsx places it: docked, a popover
- * or the phone's bottom sheet). Picks the active drawing tool, the mark
- * colour + stroke width, opens the signature pad, and toggles the Organize
- * view. Drives the shared {@link EditorController}.
- *
- * Built from the kit's controls: `ToolRadio` rows for the tools, radio groups
- * for the swatches and width chips. No AtelierPDF chrome.
- */
 import type { ComponentType, JSX } from "react";
 import {
   MousePointer2,
@@ -62,18 +53,11 @@ const Head = ({ children }: { children: string }) => (
   <h3 className="font-ui text-on-surface-variant text-control m-0 mb-[6px] font-semibold">{children}</h3>
 );
 
-/** A labelled panel button (Sign, Organize): the lowest surface with its edge, full width. */
 const PANEL_BUTTON =
   "h-[32px] max-[600px]:h-target w-full justify-center gap-[8px] rounded-control border-outline bg-surface-container-lowest text-control font-semibold text-on-surface hover:border-outline hover:bg-surface-container-high focus-visible:ring-primary focus-visible:ring-2 focus-visible:ring-inset";
 const PANEL_BUTTON_ON =
   "border-primary bg-primary-container text-on-primary-container hover:bg-primary-container focus-visible:ring-on-primary-container!";
 
-/**
- * The annotate panel: the ten tools as labelled rows (the current one soft),
- * the mark colours, the stroke widths, then Sign and Organize. It docks
- * beside the page in a wide window, opens as a popover in a narrow one and in
- * the bottom sheet on a phone.
- */
 export function AnnotateToolbar(): JSX.Element {
   const { mode, setMode } = useReader();
   const editor = useEditor();

@@ -9,8 +9,6 @@ describe("resolveScale", () => {
   });
 
   it("fits the page by the smaller ratio, so the whole slide is visible", () => {
-    // Width would allow 1.0 but the height only allows 0.5; picking width would
-    // crop the bottom of the slide, which is not "fit page".
     expect(resolveScale({ mode: "fit-page", scale: 1 }, slide, { width: 960, height: 270 })).toBe(0.5);
   });
 
@@ -19,8 +17,6 @@ describe("resolveScale", () => {
   });
 
   it("returns 1 rather than NaN for a zero-sized viewport or slide", () => {
-    // Happens before first layout and when a window is dragged to nothing. NaN
-    // reaches CSS, which drops it silently, leaving the old scale in place.
     expect(resolveScale(DEFAULT_ZOOM, slide, { width: 0, height: 0 })).toBe(1);
     expect(resolveScale(DEFAULT_ZOOM, { width: 0, height: 0 }, { width: 800, height: 600 })).toBe(1);
   });
@@ -45,8 +41,6 @@ describe("stepZoom", () => {
   });
 
   it("steps from an arbitrary fitted scale to the next real step", () => {
-    // Coming out of fit-width at 0.62, zooming in should land on 0.75 rather
-    // than jumping to 1.
     expect(stepZoom(0.62, 1)).toEqual({ mode: "fixed", scale: 0.75 });
     expect(stepZoom(0.62, -1)).toEqual({ mode: "fixed", scale: 0.5 });
   });

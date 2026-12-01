@@ -1,12 +1,3 @@
-/**
- * DWG → DXF, one file at a time, each in a child process (converter.ts).
- *
- * A child per file rather than one long-lived wasm instance: LibreDWG's wasm
- * build can trap on a file it misreads (its own object conversion does on an
- * R2000 sample), and a trapped instance is not safe to reuse. It also takes
- * 260–320 MB per file (the build reserves 1 GB of wasm memory), which a
- * process gives back when it exits. The time limit kills the child.
- */
 import { fork } from "node:child_process";
 import { CONVERT_TIMEOUT_MS, type DwgFailureKind } from "@imbatranim-office/shared/dwg";
 import type { ConverterReply, ConverterRequest } from "./converter.ts";
@@ -15,30 +6,22 @@ type ConvertResult = { ok: true; dxf: Uint8Array } | { ok: false; error: DwgFail
 
 export type Converter = (dwg: Uint8Array) => Promise<ConvertResult>;
 
-/** The converter `createConverter` builds: `close()` ends the running child and refuses the rest. */
 export type ClosableConverter = Converter & { close: () => void };
 
-/** How long a child gets to leave on SIGTERM before it is killed outright. */
 const KILL_GRACE_MS = 1000;
 
 export type ConverterOptions = {
-  /** Kill a conversion after this long. */
   timeoutMs?: number;
-  /** Conversions that may wait behind the running one before more are refused as busy. */
   maxWaiting?: number;
-  /** The child's entry; tests point it at a stand-in. */
   entry?: URL;
-  /** Where a failure's detail goes (the server's log). */
   log: (line: string) => void;
 };
 
-/** Run one conversion in a fresh child process. */
 function runChild(
   dwg: Uint8Array,
   entry: URL,
   timeoutMs: number,
   log: (line: string) => void,
-  /** Hands back the way to stop this child early; the converter's `close()` uses it. */
   onStart: (stop: () => void) => void,
 ): Promise<ConvertResult> {
   return new Promise((resolve) => {
@@ -84,10 +67,6 @@ function runChild(
   });
 }
 
-/**
- * A converter that runs one child at a time and queues a few behind it.
- * `close()` stops the running child and answers it, the queue and every later call `failed`.
- */
 export function createConverter(options: ConverterOptions): ClosableConverter {
   const timeoutMs = options.timeoutMs ?? CONVERT_TIMEOUT_MS;
   const maxWaiting = options.maxWaiting ?? 3;

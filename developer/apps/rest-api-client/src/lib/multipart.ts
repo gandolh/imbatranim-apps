@@ -1,20 +1,5 @@
 import type { FormField } from "../types";
 
-/**
- * Building a multipart body by hand.
- *
- * The proxy takes bytes (`bodyBase64`) and does not compose bodies, so the
- * multipart envelope is assembled here. That is the right split: the proxy stays a
- * dumb relay whose guardrails are about *where* a request goes, not what is in it.
- *
- * `FormData` is deliberately not used even though the browser has it. It would give
- * a `FormData` object, and the only way to get its bytes is to hand it to `fetch` —
- * which is exactly what this app cannot do, since every request goes through the
- * proxy as JSON. So the envelope is written out explicitly, which also means the
- * boundary and the `Content-Type` header are chosen here and cannot disagree.
- */
-
-/** A boundary no realistic body will contain, from the platform CSPRNG. */
 export function newBoundary(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   let hex = "";
@@ -24,8 +9,6 @@ export function newBoundary(): string {
 
 /** Escape a name for a `Content-Disposition` parameter, per RFC 6266's practice. */
 function quoteName(name: string): string {
-  // Browsers percent-encode CR/LF/quote here rather than escaping them; matching that
-  // matters because a raw newline would end the header and split the part.
   return name.replace(/["\r\n]/g, (ch) => (ch === '"' ? "%22" : ch === "\r" ? "%0D" : "%0A"));
 }
 
@@ -44,20 +27,12 @@ function concat(chunks: Uint8Array[]): Uint8Array {
 
 export type MultipartPart = {
   name: string;
-  /** A text value… */
   value?: string;
-  /** …or a file: its bytes plus the name to report. */
   bytes?: Uint8Array;
   fileName?: string;
   contentType?: string;
 };
 
-/**
- * Assemble the multipart/form-data body.
- *
- * Returns the bytes and the exact `Content-Type` that describes them — the two must
- * travel together, so they are produced together.
- */
 export function buildMultipart(parts: MultipartPart[]): {
   bytes: Uint8Array;
   contentType: string;
@@ -81,7 +56,6 @@ export function buildMultipart(parts: MultipartPart[]): {
   };
 }
 
-/** Base64 for the proxy's `bodyBase64`, chunked so a large file cannot blow the stack. */
 export function bytesToBase64(bytes: Uint8Array): string {
   const CHUNK = 0x8000;
   let binary = "";
@@ -91,12 +65,10 @@ export function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-/** The enabled, named rows of a form — what actually gets sent. */
 export function activeFields(fields: FormField[]): FormField[] {
   return fields.filter((f) => f.enabled && f.name.trim() !== "");
 }
 
-/** A guess at a file's content type from its extension; octet-stream otherwise. */
 export function contentTypeFor(path: string): string {
   const ext = path.toLowerCase().split(".").pop() ?? "";
   const map: Record<string, string> = {

@@ -5,13 +5,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { FileConflictError, SystemProvider, type SystemHandle } from "@imbatranim/ui";
 import { RestApiClient } from "./RestApiClient";
 
-/**
- * A whole-file save must never replace collections the client failed to
- * read. `react-dom/client` plus `act`, as in apps/core; no testing library.
- */
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-/** What the data folder answers a read with: a doc, a failure, or null for no doc. */
 type Answer = { content: string } | { error: unknown } | null;
 
 const httpError = (status: number) =>
@@ -27,7 +22,6 @@ let answers: Array<Answer | Promise<Answer>>;
 let write: ReturnType<typeof vi.fn>;
 let openApp: ReturnType<typeof vi.fn>;
 let notify: ReturnType<typeof vi.fn>;
-/** What the old doc's place answers. */
 let legacy: { content: string } | { error: unknown };
 
 function makeSystem(): SystemHandle {
@@ -76,7 +70,6 @@ async function mount() {
   });
 }
 
-/** Let the scripted promises settle and React commit. */
 const settle = () => act(async () => new Promise((r) => setTimeout(r, 0)));
 
 function typeUrl(value: string) {
@@ -212,7 +205,6 @@ describe("saved requests are never written over unread data", () => {
   it("the old doc moves in on the first load, and saves build on the moved one", async () => {
     answers.push(null);
     legacy = { content: JSON.stringify({ collections: [saved("kept")] }) };
-    // The move reads its copy back before the original goes.
     answers.push({ content: legacy.content });
     await mount();
     await settle();
@@ -274,7 +266,6 @@ describe("two windows saving one doc", () => {
 });
 
 describe("on a phone, one pane at a time", () => {
-  /** Which pane a phone shows, and the classes that hide the other one below 600 px. */
   const view = () => container.querySelector("[data-view]")?.getAttribute("data-view");
   const hiddenOnPhone = (el: Element | null | undefined) => el?.className.includes("max-[600px]:hidden") ?? false;
   const list = () => container.querySelector("aside");
@@ -296,7 +287,6 @@ describe("on a phone, one pane at a time", () => {
 
     await click(button((b) => b.getAttribute("aria-label") === "Back"));
     expect(view()).toBe("list");
-    // The list's first row names the request in the builder and opens it as it is.
     const row = button((b) => b.textContent?.startsWith("Request") ?? false);
     expect(row.textContent).toContain("GET https://kept.test");
     await click(row);

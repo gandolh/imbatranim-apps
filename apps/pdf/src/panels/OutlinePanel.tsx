@@ -1,7 +1,3 @@
-/**
- * Outline panel — the document's bookmark tree (Outline.tree). Click a node to
- * navigate to its resolved page; nodes with children collapse/expand.
- */
 import { useState } from "react";
 import type { JSX } from "react";
 import { ChevronRight } from "lucide-react";
@@ -18,7 +14,6 @@ interface NodeProps {
 function OutlineItem({ node, depth, currentPage, onGo }: NodeProps) {
   const [open, setOpen] = useState(depth < 1);
   const hasChildren = node.children.length > 0;
-  // pageIndex is 0-based; a bookmark without a resolved dest is non-navigable.
   const page1 = node.pageIndex != null ? node.pageIndex + 1 : null;
   const active = page1 != null && page1 === currentPage;
 

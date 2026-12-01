@@ -5,11 +5,6 @@ import { request, type FullConfig } from "@playwright/test";
 import { E2E_DIR, STATE_FILE } from "./playwright.config.ts";
 import { APPEARANCE_KEY } from "./desktop.ts";
 
-/**
- * Signs the dev account in once for every spec, and keeps its appearance so
- * the teardown can put it back. EXPECT_REF (a commit) makes it check that
- * the three groups are installed from that commit.
- */
 export default async function globalSetup(config: FullConfig) {
   const password = env.OS_E2E_PASSWORD;
   if (!password) throw new Error("Set OS_E2E_PASSWORD to the dev container's password.");
@@ -19,7 +14,6 @@ export default async function globalSetup(config: FullConfig) {
   const signIn = await api.post("/api/identity/local/sign-in", { data: { password } });
   if (!signIn.ok()) throw new Error(`The dev sign-in failed: ${signIn.status()}`);
   await api.storageState({ path: STATE_FILE });
-  // A stale install is the main trap: with EXPECT_REF set, every group must be installed from it.
   const ref = env.EXPECT_REF;
   if (ref) {
     const market = (await (await api.get("/api/marketplace")).json()) as {

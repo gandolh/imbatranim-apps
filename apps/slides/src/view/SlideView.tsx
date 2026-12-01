@@ -1,14 +1,3 @@
-/**
- * Draws a slide from its render model: the one renderer the stage, the
- * thumbnail rail, the presenter and the PNG export all use, so a thumbnail
- * cannot disagree with the slide it stands for.
- *
- * A slide is drawn at a logical width (BASE_WIDTH by default) and scaled with
- * a CSS transform by whoever shows it, so text wraps the same way at every
- * zoom. Shapes are absolutely positioned boxes: SVG for geometry, HTML for
- * text and pictures. Colours here are the deck's own (user content), never
- * the desktop's tokens.
- */
 import { memo, useId, type CSSProperties, type ReactNode } from "react";
 import { css } from "../engine/color";
 import { customPaths, presetPath, type ShapePath } from "../engine/geometry";
@@ -19,16 +8,11 @@ import { bodyCss, bulletCss, bulletText, paragraphCss, runCss } from "./textStyl
 
 export type SlideViewProps = {
   model: SlideModel;
-  /** Logical width in CSS pixels. */
   width?: number;
-  /** Draw empty placeholders with their prompt (the editing stage only). */
   showPrompts?: boolean;
-  /** Preview frames while a drag is in progress, by shape key. */
   overrides?: ReadonlyMap<string, Xfrm>;
-  /** The shape whose text is being edited: its text comes from `renderEditor`. */
   editingKey?: string | null;
   renderEditor?: (shape: ShapeModel, scale: number) => ReactNode;
-  /** Mark the slide's own shapes for hit-testing (the editing stage only). */
   interactive?: boolean;
   className?: string;
   style?: CSSProperties;
@@ -113,7 +97,6 @@ type ShapeViewProps = {
   showPrompts: boolean;
   editingKey: string | null;
   renderEditor?: (shape: ShapeModel, scale: number) => ReactNode;
-  /** Top-level slide shapes carry the attribute the stage hit-tests on. */
   interactive: boolean;
 };
 
@@ -128,8 +111,6 @@ function ShapeView({ shape, scale, frame, showPrompts, editingKey, renderEditor,
     transformOrigin: "center center",
   };
   const hit = interactive && shape.origin === "slide" ? { "data-shape-key": shape.key } : {};
-  // Text is not mirrored with its shape: a horizontal flip leaves it readable,
-  // a vertical one turns it upside down (PowerPoint's rule).
   const textFlip = frame.flipH !== frame.flipV ? "scaleX(-1)" : undefined;
 
   if (shape.kind === "group") {
@@ -191,8 +172,6 @@ function ShapeView({ shape, scale, frame, showPrompts, editingKey, renderEditor,
 function hasText(body: TextBody): boolean {
   return body.paragraphs.some((p) => p.runs.length > 0);
 }
-
-// ── Geometry ─────────────────────────────────────────────────────────────────
 
 const DASHES: Record<string, number[]> = {
   dash: [4, 3],
@@ -339,8 +318,6 @@ function Geometry({
   );
 }
 
-// ── Pictures and objects ─────────────────────────────────────────────────────
-
 function Picture({ shape, width, height, scale }: { shape: ShapeModel; width: number; height: number; scale: number }) {
   const img = shape.image;
   const stroke = strokeProps(shape.line, scale);
@@ -398,8 +375,6 @@ function Picture({ shape, width, height, scale }: { shape: ShapeModel; width: nu
   );
 }
 
-// ── Text ─────────────────────────────────────────────────────────────────────
-
 export function Text({ body, scale }: { body: TextBody; scale: number }) {
   return (
     <div style={bodyCss(body, scale)}>
@@ -454,8 +429,6 @@ function Prompt({ shape, scale }: { shape: ShapeModel; scale: number }) {
     </div>
   );
 }
-
-// ── Tables ───────────────────────────────────────────────────────────────────
 
 function borderCss(line: Line | null, scale: number): string | undefined {
   if (!line) return undefined;
@@ -514,7 +487,6 @@ function Table({ table, scale }: { table: TableModel; scale: number }) {
   );
 }
 
-/** Table cell text flows (it sizes the row) instead of filling an absolute box. */
 function CellText({ body, scale }: { body: TextBody; scale: number }) {
   const outer = bodyCss(body, scale);
   delete outer.position;

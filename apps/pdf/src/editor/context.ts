@@ -1,11 +1,6 @@
-/**
- * The editor context — carries the PART B {@link EditorController}. Kept in its
- * own module (like the reader's context.ts) so fast-refresh stays happy.
- */
 import { createContext, useContext } from "react";
 import type { EditorController } from "./types";
 
-/** A no-op default so a stray consumer outside the provider never throws. */
 const NOOP: EditorController = {
   tool: "select",
   setTool: () => {},
@@ -35,7 +30,6 @@ const NOOP: EditorController = {
 
 export const EditorContext = createContext<EditorController>(NOOP);
 
-/** Access the PART B editor controller. */
 export function useEditor(): EditorController {
   return useContext(EditorContext);
 }

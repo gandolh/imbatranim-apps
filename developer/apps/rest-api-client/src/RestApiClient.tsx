@@ -26,18 +26,11 @@ import { activeFields, buildMultipart, bytesToBase64, contentTypeFor } from "./l
 
 type BuilderTab = "headers" | "body";
 type OpenDialog = "env" | "curl-import" | "curl-export" | "auth" | null;
-/** On a phone one pane shows at a time: the saved requests and history, or the request. */
 type PhoneView = "list" | "request";
-/**
- * `conflict`: another window saved the doc since this one read it, so nothing
- * more is saved until a reload.
- */
 type LoadState = { status: "loading" } | { status: "conflict" } | LoadResult;
 
-/** Whether a whole-file save may replace what is on disk: only what was read, or nothing. */
 const canWrite = (load: LoadState) => load.status === "ok" || load.status === "missing";
 
-/** Pull a readable message out of an axios-style error without importing axios. */
 function extractError(err: unknown): string {
   const e = err as { response?: { data?: { message?: unknown } }; message?: string };
   const apiMsg = e?.response?.data?.message;
@@ -64,30 +57,20 @@ export function RestApiClient(_props: { windowId: string }) {
   const [view, setView] = useState<PhoneView>("list");
 
   const [data, setData] = useState<RestClientData>(EMPTY_DATA);
-  // Latest data ref so callbacks read the current snapshot without re-binding.
   const dataRef = useRef(data);
   useEffect(() => {
     dataRef.current = data;
   }, [data]);
 
-  /*
-   * Every write saves the whole doc, so nothing may be written until the doc has
-   * been read. A failed load used to look like a first run, and the
-   * next Send replaced every saved request with one history entry. Send itself
-   * still works while this is anything but writable: it is a proxy call.
-   */
   const [load, setLoad] = useState<LoadState>({ status: "loading" });
   const loadRef = useRef(load);
   useEffect(() => {
     loadRef.current = load;
   }, [load]);
   const loadSeq = useRef(0);
-  /** The doc's version as last read or saved, null for none yet: each save sends it. */
   const versionRef = useRef<string | null>(null);
-  /** Saves go one after another, each over the version the one before left. */
   const savingRef = useRef<Promise<void>>(Promise.resolve());
 
-  /** Read the doc; only its answer touches state, and only if it is still the latest. */
   const fetchLoad = useCallback(() => {
     const seq = ++loadSeq.current;
     void loadData(system).then((result) => {
@@ -107,7 +90,6 @@ export function RestApiClient(_props: { windowId: string }) {
     fetchLoad();
     const seqRef = loadSeq;
     return () => {
-      // Drop an answer that lands after unmount.
       seqRef.current++;
     };
   }, [fetchLoad]);
@@ -118,10 +100,6 @@ export function RestApiClient(_props: { windowId: string }) {
   }, [fetchLoad]);
 
   const [earlierDismissed, setEarlierDismissed] = useState(false);
-  /**
-   * Pick the doc kept before the data folder: the pick gives this window the
-   * file, and loading again moves it into the folder as a first run does.
-   */
   const bringInEarlier = useCallback(async () => {
     const choice = await system.fs.pickOpen({
       title: "Bring in saved requests",
@@ -140,14 +118,6 @@ export function RestApiClient(_props: { windowId: string }) {
     retryLoad();
   }, [system, retryLoad]);
 
-  /**
-   * Save `next`, or refuse and return false while the doc has not been read.
-   *
-   * Each save names the version it builds on. When another window saved the
-   * doc in between, the save is refused: this window says so and saves
-   * nothing more until it reloads, rather than replacing what the other one
-   * saved.
-   */
   const persist = useCallback(
     (next: RestClientData): boolean => {
       if (!canWrite(loadRef.current)) return false;
@@ -173,12 +143,6 @@ export function RestApiClient(_props: { windowId: string }) {
   const env = activeEnvironment(data);
   const vars = useMemo(() => toVariables(env), [env]);
 
-  /**
-   * What will actually be sent, recomputed as the user types.
-   *
-   * Interpolation is **never stored** — a saved request keeps its `{{var}}` form and
-   * stays portable, which is the whole point of environments.
-   */
   const preview = useMemo(
     () => interpolateRequest({ url, headers, body: bodyMode === "text" ? body : "" }, vars),
     [url, headers, body, bodyMode, vars],
@@ -186,7 +150,6 @@ export function RestApiClient(_props: { windowId: string }) {
   const issueText = describeIssues(preview.issues);
   const sendBlocked = blocksSend(preview.issues);
 
-  /** Variables the request mentions that this environment has no value for. */
   const missingVars = useMemo(() => {
     const referenced = new Set([
       ...referencedVars(url),
@@ -196,7 +159,6 @@ export function RestApiClient(_props: { windowId: string }) {
     return [...referenced].filter((name) => !(name in vars));
   }, [url, headers, body, vars]);
 
-  // Prepend a bounded history entry (persistence flows through `persist`).
   const recordHistory = useCallback(
     (status: number, elapsedMs?: number) => {
       const entry: HistoryEntry = {
@@ -205,8 +167,6 @@ export function RestApiClient(_props: { windowId: string }) {
         url: url.trim(),
         status,
         ts: Date.now(),
-        // Carry the headers and body, or "replay" only restores the method
-        // and URL and silently leaves the PREVIOUS request's headers and body loaded.
         headers,
         body,
         elapsedMs,
@@ -219,10 +179,6 @@ export function RestApiClient(_props: { windowId: string }) {
     [method, url, headers, body, persist],
   );
 
-  /** Compose the request body according to the chosen mode. */
-
-  // Files to send come through the OS's Open dialog, which gives this window
-  // each one it picks: an app reaches only the files it was given.
   const chooseFile = useCallback(
     async (current?: string): Promise<string | null> => {
       const choice = await system.fs.pickOpen({
@@ -238,11 +194,6 @@ export function RestApiClient(_props: { windowId: string }) {
     },
     [system],
   );
-  /**
-   * The bytes of a file to send. A saved request names a file a later window
-   * wasn't given (grants last for the window that picked it): the backend
-   * refuses it with a 403, and the file is chosen again, which gives it.
-   */
   const readToSend = useCallback(
     async (path: string): Promise<{ bytes: Uint8Array; path: string }> => {
       try {
@@ -267,18 +218,15 @@ export function RestApiClient(_props: { windowId: string }) {
     }
     if (bodyMode === "file") {
       if (!filePath.trim()) throw new Error("Choose a file to send as the body");
-      // fs.read yields an ArrayBuffer; the multipart helpers work in views.
       const sent = await readToSend(filePath.trim());
       if (sent.path !== filePath.trim()) setFilePath(sent.path);
       return { bodyBase64: bytesToBase64(sent.bytes), contentType: contentTypeFor(sent.path) };
     }
-    // multipart
     const fields = activeFields(form);
     if (fields.length === 0) throw new Error("Add at least one form field");
     const parts = await Promise.all(
       fields.map(async (field) => {
         if (!field.filePath) {
-          // Variables work inside a form value too.
           return { name: field.name.trim(), value: interpolateOne(field.value, vars) };
         }
         const sent = await readToSend(field.filePath);
@@ -307,7 +255,6 @@ export function RestApiClient(_props: { windowId: string }) {
       const composed = await composeBody();
       const outHeaders: Record<string, string> = {};
       for (const header of preview.headers) outHeaders[header.name] = header.value;
-      // A composed body knows its own content type; a hand-written header wins.
       if (composed.contentType && !Object.keys(outHeaders).some((k) => k.toLowerCase() === "content-type")) {
         outHeaders["Content-Type"] = composed.contentType;
       }
@@ -358,7 +305,6 @@ export function RestApiClient(_props: { windowId: string }) {
     }
   }, [method, url, headers, body, bodyMode, form, filePath, persist, system]);
 
-  /** Load a request into the builder — every field, so nothing is left over. */
   const loadRequest = useCallback(
     (req: {
       method: HttpMethod;
@@ -400,15 +346,6 @@ export function RestApiClient(_props: { windowId: string }) {
     [persist],
   );
 
-  /**
-   * Replay a past request.
-   *
-   * Before the REST client work this set only the method and URL, leaving whatever headers and
-   * body happened to be in the builder — so clicking a GET while a POST body and an
-   * Authorization header were loaded and pressing Send sent something else entirely.
-   * Entries recorded before the fix carry no headers, so they reset to empty rather
-   * than inheriting: a wrong-but-visible blank beats a wrong-and-invisible leftover.
-   */
   const openHistory = useCallback(
     (entry: HistoryEntry) => {
       loadRequest({
@@ -434,15 +371,12 @@ export function RestApiClient(_props: { windowId: string }) {
         next[existing] = { ...next[existing], value: header.value, enabled: true };
         return next;
       }
-      // Drop a trailing blank row so the new header does not land under an empty one.
       const trimmed = prev.filter((h) => h.name.trim() !== "" || h.value.trim() !== "");
       return [...trimmed, { id: newId(), name: header.name, value: header.value, enabled: true }];
     });
   }, []);
 
-  /** The doc that would not parse, old or moved, for Notepad to repair. */
   const repairFile = load.status === "failed" && load.malformed ? load.file : undefined;
-  /** Where saved requests from before may be, unread: this app holds only what it is given. */
   const earlier = load.status === "missing" && !earlierDismissed ? load.earlier : undefined;
 
   return (
@@ -502,7 +436,6 @@ export function RestApiClient(_props: { windowId: string }) {
           </Button>
         </div>
       )}
-      {/* Side by side; on a phone the list first, and the request as its own view. */}
       <div className="flex min-h-0 w-full flex-1" data-view={view}>
         <Sidebar
           data={data}
@@ -599,7 +532,6 @@ export function RestApiClient(_props: { windowId: string }) {
   );
 }
 
-/** Substitute into one string. Kept local — the whole-request path lives in the hook. */
 function interpolateOne(text: string, vars: Record<string, string>): string {
   return text.replace(/\{\{\s*([\w.-]+)\s*\}\}/g, (match, name: string) => (name in vars ? vars[name] : match));
 }

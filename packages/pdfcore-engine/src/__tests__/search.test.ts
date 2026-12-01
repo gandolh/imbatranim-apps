@@ -2,18 +2,6 @@ import { describe, it, expect } from "vitest";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { loadPdf } from "../index.node.js";
 
-/**
- * Fixture: a 2-page document.
- *  - page 1: "Hello World" and, lower on the page, a decoy "HelloThere" (to
- *    exercise wholeWord), plus an accented "café" (to exercise
- *    ignoreDiacritics). Also a second, standalone "Hello" occurrence.
- *  - page 2: a word split across two drawText calls with NO gap between them
- *    ("Data" in Helvetica immediately followed by "Base" in Helvetica-Bold) —
- *    the font change forces pdf.js to keep them as two adjacent text items
- *    (touching runs of the SAME font get coalesced into one item, which
- *    defeats the point of this fixture); this is the "match spans multiple
- *    items" case search has to handle.
- */
 async function makeFixture(): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica);
@@ -85,12 +73,10 @@ describe("Text.search (pdf.js adapter)", () => {
     const fullLen = "Hello World".length;
     const startChar = "Hello World".indexOf("World");
     const expectedLeft = helloWorld.x + (startChar / fullLen) * helloWorld.w;
-    const expectedRight = helloWorld.x + helloWorld.w; // "World" runs to the end
+    const expectedRight = helloWorld.x + helloWorld.w;
 
     expect(x1).toBeCloseTo(expectedLeft, 1);
     expect(x2).toBeCloseTo(expectedRight, 1);
-    // Left edge of the "World" match must be strictly right of the full
-    // item's left edge — proof this isn't just returning the whole item box.
     expect(x1).toBeGreaterThan(helloWorld.x + 1);
   });
 
@@ -113,15 +99,12 @@ describe("Text.search (pdf.js adapter)", () => {
   it("wholeWord excludes a substring match inside a longer word", async () => {
     const doc = await loadPdf(await makeFixture());
     const anySubstring = await doc.text.search("Hello");
-    // "Hello World", "HelloThere", and standalone "Hello" all contain "Hello".
     expect(
       anySubstring.filter((h) => h.page === 1).length,
     ).toBeGreaterThanOrEqual(3);
 
     const wholeWordOnly = await doc.text.search("Hello", { wholeWord: true });
     const page1Hits = wholeWordOnly.filter((h) => h.page === 1);
-    // Only "Hello World" (standalone word) and the standalone "Hello" qualify;
-    // "HelloThere" must NOT match as a whole word.
     expect(page1Hits.length).toBe(2);
   });
 
@@ -139,8 +122,6 @@ describe("Text.search (pdf.js adapter)", () => {
   it("finds a match spanning two adjacent text items with one unioned rect", async () => {
     const doc = await loadPdf(await makeFixture());
     const items = await doc.text.extract({ pages: [2] });
-    // Confirm the fixture actually produced two separate items (the case this
-    // test exists to cover) rather than pdf.js merging them into one.
     expect(items.length).toBe(2);
     const [first, second] = items;
 

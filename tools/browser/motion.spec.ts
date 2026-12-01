@@ -5,14 +5,6 @@ import { closeWindows, motionReset, motionSeen, openDesktop, recordMotion, settl
 import { report } from "./report.ts";
 import { screens } from "./screens.ts";
 
-/**
- * With `prefers-reduced-motion: reduce`, nothing of the app's own runs while
- * each screen opens, loads and opens its panel or dialog: a sampler records
- * every running animation and transition frame by frame. What moves in
- * SuperDoc's or Univer's own parts, in the kit's controls (the desktop's) or
- * in another window is listed in the report and not asserted, as the focus
- * walk does with their rings.
- */
 const APP_IDS = new Set([
   "office-docs",
   "office-sheets",
@@ -25,7 +17,6 @@ const APP_IDS = new Set([
   "rest-api-client",
 ]);
 const VENDOR = /(^|\s)(sd-|univer-|superdoc)/;
-/** The kit's own class strings, from the snapshot: a part that carries one is the kit's. */
 const kitDir = join(import.meta.dirname, "..", "..", "vendor", "imbatranim-ui", "src", "components");
 const KIT = readdirSync(kitDir)
   .filter((f) => f.endsWith(".tsx"))
@@ -65,7 +56,6 @@ test.describe("with reduced motion", () => {
       await screen.open(page, false);
       await settle(page, 800);
       const seen = (await motionSeen(page)).map((entry) => ({ part: part(entry), entry: entry.slice(0, 160) }));
-      // At rest: what document.getAnimations() still lists as running, sorted the same way.
       const atRest = (
         await page.evaluate(() =>
           document

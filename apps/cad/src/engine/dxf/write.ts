@@ -1,13 +1,3 @@
-/**
- * The drawing model → DXF (AutoCAD 2007, AC1021) through @tarikjabiri/dxf.
- * The library writes the skeleton (header, tables, block records, objects)
- * and the entities CAD models. Foreign entities go out with the group codes
- * they were read with, through {@link RawEntity}: only their handle, their
- * owner and their pointers to objects that are not written are replaced.
- *
- * Handles are renumbered on every save (the library numbers everything);
- * the drawing keeps its own handles until it is reopened.
- */
 import {
   Arc,
   Attrib,
@@ -32,15 +22,11 @@ import { toDegrees } from "../geom/vec";
 
 export type WriteReport = {
   entities: number;
-  /** Foreign entities written back as read, by type. */
   kept: Record<string, number>;
-  /** Foreign entities written in another form (a table as a block reference), by type. */
   converted: Record<string, number>;
-  /** Foreign entities CAD cannot write, by type. */
   dropped: Record<string, number>;
 };
 
-/** Types written back from their raw group codes. Anything else needs a CLASS record or object data CAD does not keep. */
 const RAW_TYPES = new Set([
   "LINE",
   "CIRCLE",
@@ -66,7 +52,6 @@ const RAW_TYPES = new Set([
   "TOLERANCE",
 ]);
 
-/** Subclass markers for R12 records, which have none: AcDbEntity, then these before the geometry. */
 const R12_MARKERS: Record<string, string[]> = {
   LINE: ["AcDbLine"],
   CIRCLE: ["AcDbCircle"],
@@ -78,7 +63,6 @@ const R12_MARKERS: Record<string, string[]> = {
   TEXT: ["AcDbText"],
 };
 
-/** Codes of the AcDbEntity part of a record (they go before the first subclass of the entity). */
 const ENTITY_PART = new Set([8, 6, 62, 420, 430, 440, 370, 48, 60, 67, 284, 347, 348, 380, 390]);
 
 type WriterEntity = {
@@ -97,7 +81,6 @@ type WriterEntity = {
   dxfyChild(dx: Dxfier): void;
 };
 
-/** Split flattened tags back into a parent record and its `0 TYPE`-headed children. */
 function splitRecords(type: string, tags: readonly Tag[]): { type: string; tags: Tag[] }[] {
   const out: { type: string; tags: Tag[] }[] = [{ type, tags: [] }];
   for (const t of tags) {
@@ -107,10 +90,6 @@ function splitRecords(type: string, tags: readonly Tag[]): { type: string; tags:
   return out;
 }
 
-/**
- * The body of a raw record for output: no handle, owner, reactors, extension
- * dictionary or pointers to objects that are not written; layer replaced.
- */
 function cleanBody(type: string, tags: readonly Tag[], layer: string | null): Tag[] {
   const out: Tag[] = [];
   let inGroup = false;
@@ -129,7 +108,6 @@ function cleanBody(type: string, tags: readonly Tag[], layer: string | null): Ta
       continue;
     }
     if (code === 97 && type === "HATCH" && tags[i + 1]?.[0] === 330) {
-      // Source boundary objects of an associative hatch: their handles go with them.
       out.push([97, "0"]);
       hatchSources = true;
       continue;
@@ -157,7 +135,6 @@ function cleanBody(type: string, tags: readonly Tag[], layer: string | null): Ta
   return out;
 }
 
-/** A writer entity that prints prepared group codes. */
 class RawEntity extends Point {
   readonly rawType: string;
   readonly body: Tag[];
@@ -174,16 +151,10 @@ class RawEntity extends Point {
   }
 }
 
-/**
- * Extended data goes out exactly as it was read. (The library's ExtendedData
- * drops the last character of every string and wraps each application's data
- * in an extra 1002 list, so it is not used.)
- */
 function registerXData(xdata: readonly Tag[] | undefined, appIds: Set<string>): void {
   for (const [code, value] of xdata ?? []) if (code === 1001) appIds.add(value.trim());
 }
 
-/** The library has no lineweight on entities: print the common part ourselves, with group 370. */
 function withEntityProps(ent: WriterEntity, e: Entity, appIds: Set<string>): void {
   ent.layerName = e.layer;
   ent.colorNumber = e.color === 256 ? undefined : e.color;
@@ -223,7 +194,6 @@ function textOptions(t: TextEntity) {
   };
 }
 
-/** MTEXT longer than 250 characters goes out in 250-character group 3 chunks, the rest in group 1. */
 function mtextChunks(value: string): { chunks: string[]; last: string } {
   const chunks: string[] = [];
   let rest = value.replace(/\r?\n/g, "\\P");
@@ -239,7 +209,6 @@ type Ctx = {
   textStyles: Set<string>;
   dimStyles: Set<string>;
   report: WriteReport;
-  /** Model or paper space, or the block being written. */
   target: DxfBlock;
   paper: DxfBlock;
 };
@@ -326,7 +295,6 @@ function writeEntity(e: Entity, ctx: Ctx, count: boolean): void {
           withEntityProps(w, a, ctx.appIds);
           ctx.target.addEntity(at);
           w.ownerBlockRecord = ins.handle;
-          // The library writes every attribute visible (flags 0).
           w.dxfyChild = function dxfyChild(dx: Dxfier) {
             dx.point3d(at.position);
             dx.push(40, at.height);
@@ -378,7 +346,6 @@ function writeForeign(e: ForeignEntity, ctx: Ctx, count: boolean): void {
   const records = splitRecords(e.type, e.tags);
   const head = cleanBody(e.type, records[0].tags, e.layer);
   if (!head.some((t) => t[0] === 100)) {
-    // An R12 record of a kind with no known subclass layout.
     tally(ctx.report.dropped);
     return;
   }
@@ -403,7 +370,6 @@ function writeForeign(e: ForeignEntity, ctx: Ctx, count: boolean): void {
   tally(ctx.report.kept);
 }
 
-/** The drawing as DXF text, and what happened to the entities CAD does not model. */
 export function writeDxf(doc: CadDocument): { text: string; report: WriteReport } {
   const dxf = new DxfWriter();
   const report: WriteReport = { entities: 0, kept: {}, converted: {}, dropped: {} };
@@ -497,7 +463,6 @@ export function writeDxf(doc: CadDocument): { text: string; report: WriteReport 
   return { text: dxf.stringify(), report };
 }
 
-/** The drawing as DXF bytes (UTF-8, as AC1021 files are). */
 export function writeDxfBytes(doc: CadDocument): { bytes: Uint8Array; report: WriteReport } {
   const { text, report } = writeDxf(doc);
   return { bytes: new TextEncoder().encode(`${text}\n`), report };

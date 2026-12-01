@@ -1,28 +1,3 @@
-/**
- * Netscape bookmark-file HTML: reader and writer.
- *
- * This is the format **every** browser exports and imports — Chrome, Firefox, Edge,
- * Safari — so it is the interop argument CSV is for Sheets and ICS is for Calendar:
- * without it, adopting this app means retyping a bookmark tree by hand, and the data
- * is trapped once it is in.
- *
- * Hand-rolled, no dependency, per the brief. Two reasons beyond the repo's
- * dependency rule:
- *
- * 1. `DOMParser` would be more robust in the browser but untestable in the `node`
- *    environment every add-on's vitest uses, and this is exactly the code that needs
- *    tests — the input is a file written by someone else's software.
- * 2. The format is *not* real HTML. Browsers emit unclosed `<DT>` and stray `<p>`,
- *    and nesting is expressed by `<DL>` depth rather than by containment. A tolerant
- *    tag scanner models that better than a spec-compliant parser, which would have
- *    to be talked out of "fixing" the markup.
- *
- * Times, icons and tags are deliberately dropped. `ADD_DATE` has nowhere to live in
- * this model, and `ICON` is a base64 favicon — the brief's no-favicons decision
- * (until the proxied browser's proxy exists) applies to imported ones too, and inlining a few
- * hundred KB of base64 into SQLite for decoration is not a trade worth making.
- */
-
 export type ParsedLink = { title: string; url: string };
 
 export type ParsedFolder = {
@@ -33,11 +8,8 @@ export type ParsedFolder = {
 
 export type ParseResult = {
   folders: ParsedFolder[];
-  /** Links at the very top level, outside any folder. */
   looseLinks: ParsedLink[];
-  /** Bookmarks skipped because the URL was not http(s) — javascript:, place:, etc. */
   skipped: number;
-  /** Folders past MAX_DEPTH, flattened into their deepest allowed ancestor. */
   flattened: number;
 };
 
@@ -50,7 +22,6 @@ export type ParseResult = {
  */
 export const MAX_DEPTH = 20;
 
-/** Only what the app can actually open, and what the backend DTO will accept. */
 function usableUrl(raw: string): string | null {
   const trimmed = raw.trim();
   if (trimmed === "") return null;
@@ -74,12 +45,6 @@ const ENTITIES: Record<string, string> = {
   nbsp: " ",
 };
 
-/**
- * Decode the entities a browser actually writes.
- *
- * `&amp;` last would double-decode (`&amp;lt;` → `<`), so numeric and named forms are
- * handled in one pass over the source instead of a chain of replaces.
- */
 export function decodeEntities(text: string): string {
   return text.replace(/&(#x?[0-9a-fA-F]+|[a-zA-Z]+);/g, (match, body: string) => {
     if (body.startsWith("#")) {
@@ -94,12 +59,10 @@ function encodeEntities(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-/** Strip any nested markup out of a title, e.g. `<A ...><B>bold</B></A>`. */
 function textOf(html: string): string {
   return decodeEntities(html.replace(/<[^>]*>/g, "")).trim();
 }
 
-/** Pull an attribute out of a tag, single or double quoted, case-insensitive. */
 function attr(tag: string, name: string): string | null {
   const match = new RegExp(`${name}\\s*=\\s*("([^"]*)"|'([^']*)')`, "i").exec(tag);
   if (match) return match[2] ?? match[3] ?? null;
@@ -108,39 +71,14 @@ function attr(tag: string, name: string): string | null {
   return bare ? bare[1] : null;
 }
 
-/**
- * The tokens worth noticing, in one alternation.
- *
- * `<H3>` and `<A>` capture their **whole body up to the closing tag**, so nested
- * markup (`<A ...><B>Bold</B> title</A>`, which browsers do emit) yields the full
- * title rather than the empty string before the first inner tag. The close is
- * optional — terminating on the next `<DT>`/`<DL>`/`</DL>` too, because this format
- * is not required to be well formed and Safari has shipped unclosed anchors.
- *
- * `<DT>` is deliberately not a token: it is never closed and carries no information
- * the `<H3>`/`<A>` inside it does not.
- */
 const TOKENS =
   /<dl\b[^>]*>|<\/dl\s*>|<h3\b([^>]*)>([\s\S]*?)(?:<\/h3\s*>|(?=<dt\b)|(?=<\/?dl\b))|<a\b([^>]*)>([\s\S]*?)(?:<\/a\s*>|(?=<dt\b)|(?=<\/?dl\b))/gi;
 
-/** One open `<DL>`. `folder` is where children go; `counts` is false for the root list. */
 type Frame = { folder: ParsedFolder; counts: boolean };
 
-/**
- * Parse a bookmark file into a folder tree.
- *
- * Driven by `<DL>` / `</DL>` depth rather than by matching `<DT>` pairs, because
- * `<DT>` is never closed in this format. A folder is `<H3>name</H3>` followed by the
- * `<DL>` that opens next; a bookmark is `<A HREF=...>title</A>`.
- *
- * Depth is counted in **folders**, not in open `<DL>`s. The outermost `<DL>` and any
- * `<DL>` with no `<H3>` before it add a stack frame without adding a level, so
- * measuring the stack would charge the file for structure the user never sees.
- */
 export function parseNetscape(html: string): ParseResult {
   const root: ParsedFolder = { name: "", links: [], folders: [] };
   const stack: Frame[] = [{ folder: root, counts: false }];
-  // The folder the next `<DL>` should open, set by the `<H3>` just before it.
   let pending: ParsedFolder | null = null;
   let depth = 0;
   let skipped = 0;
@@ -165,16 +103,12 @@ export function parseNetscape(html: string): ParseResult {
 
     if (/^<dl/i.test(text)) {
       if (pending === null) {
-        // The outermost list, or one with no heading — stay where we are so its
-        // children land here rather than in an invented folder.
         stack.push({ folder: current(), counts: false });
       } else if (depth < MAX_DEPTH) {
         current().folders.push(pending);
         stack.push({ folder: pending, counts: true });
         depth += 1;
       } else {
-        // Too deep: keep the bookmarks by folding this folder's contents into the
-        // deepest allowed ancestor rather than dropping them.
         flattened += 1;
         stack.push({ folder: current(), counts: false });
       }
@@ -187,7 +121,6 @@ export function parseNetscape(html: string): ParseResult {
       continue;
     }
 
-    // <A>
     const href = attr(match[3] ?? "", "href");
     const url = href === null ? null : usableUrl(decodeEntities(href));
     if (url === null) {
@@ -200,7 +133,6 @@ export function parseNetscape(html: string): ParseResult {
   return { folders: root.folders, looseLinks: root.links, skipped, flattened };
 }
 
-/** A human sentence about an import, so the result is never a silent partial. */
 export function describeImport(result: { folders: number; links: number; skipped: number; flattened: number }): string {
   const parts = [
     `${result.links} bookmark${result.links === 1 ? "" : "s"}`,
@@ -216,14 +148,6 @@ export function describeImport(result: { folders: number; links: number; skipped
   return text;
 }
 
-/**
- * Write a bookmark file any browser will import.
- *
- * The `<!DOCTYPE NETSCAPE-Bookmark-file-1>` line is what browsers sniff for, and the
- * `<DL><p>` / `</DL><p>` shape is what they expect to see — this writes the format
- * back the way Chrome writes it rather than the tidiest HTML, because the consumer
- * is another importer, not a renderer.
- */
 export function toNetscape(folders: ParsedFolder[], looseLinks: ParsedLink[] = []): string {
   const out: string[] = [
     "<!DOCTYPE NETSCAPE-Bookmark-file-1>",

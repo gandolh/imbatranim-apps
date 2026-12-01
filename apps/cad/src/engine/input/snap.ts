@@ -1,18 +1,3 @@
-/**
- * Object snaps. Given the segments near the cursor, find the point the
- * cursor should lock to. The rules, after AutoCAD's running snaps:
- *
- * 1. Endpoint, midpoint and intersection snap when their point is inside the
- *    aperture (a box of `aperture` drawing units round the cursor), and so
- *    does center when the centre itself is.
- * 2. Center also snaps while the cursor rests on the circle or arc (the
- *    marker shows at the centre); perpendicular snaps while the cursor rests
- *    on an object and there is a base point to drop the perpendicular from.
- * 3. Nearest, the point on the object closest to the cursor, comes last.
- *
- * Within a rule the candidate closest to the cursor wins; an earlier rule
- * always beats a later one, so a corner is never lost to "nearest".
- */
 import { arcEnd, arcMid, arcStart, closestOnSeg, intersect, perpendicularFoot, type Seg } from "../geom/seg";
 import { dist, mid, type Vec } from "../geom/vec";
 
@@ -40,17 +25,13 @@ export type SnapHit = { mode: SnapMode; point: Vec };
 
 export type SnapQuery = {
   segs: readonly Seg[];
-  /** Extra endpoint candidates (POINT entities, insertion points). */
   points?: readonly Vec[];
   cursor: Vec;
-  /** Half-size of the aperture box, drawing units. */
   aperture: number;
   modes: ReadonlySet<SnapMode>;
-  /** The point the current prompt measures from (for perpendicular). */
   base?: Vec | null;
 };
 
-/** Pairwise intersections are capped: past this many nearby segments only the closest are crossed. */
 const MAX_INTERSECT_SEGS = 60;
 
 const inBox = (p: Vec, c: Vec, h: number) => Math.abs(p.x - c.x) <= h && Math.abs(p.y - c.y) <= h;
@@ -81,7 +62,6 @@ export function findSnap(q: SnapQuery): SnapHit | null {
       if (inBox(pm, cursor, h)) offer("midpoint", pm, 1);
     }
     if (s.kind !== "line") {
-      // Resting on the curve shows its centre.
       if (c.dist <= h) offer("center", s.c, 2, c.dist);
     }
     if (c.dist <= h) {
@@ -108,20 +88,12 @@ export function findSnap(q: SnapQuery): SnapHit | null {
   return (best as { hit: SnapHit } | null)?.hit ?? null;
 }
 
-// ── Ortho and polar tracking ─────────────────────────────────────────────────
-
-/** Ortho (F8): the point straight across or straight up from the base, whichever the cursor is nearer. */
 export function orthoPoint(base: Vec, p: Vec): Vec {
   return Math.abs(p.x - base.x) >= Math.abs(p.y - base.y) ? { x: p.x, y: base.y } : { x: base.x, y: p.y };
 }
 
 export type PolarHit = { point: Vec; angle: number; distance: number };
 
-/**
- * Polar tracking: when the cursor is within `tolerance` (drawing units,
- * measured across the path) of a ray from the base at a multiple of
- * `increment`, the point on that ray.
- */
 export function polarPoint(base: Vec, p: Vec, increment: number, tolerance: number): PolarHit | null {
   const dx = p.x - base.x;
   const dy = p.y - base.y;

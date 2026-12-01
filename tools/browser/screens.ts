@@ -1,25 +1,12 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { openFile, openFromStart, settle } from "./desktop.ts";
 
-/**
- * Every screen the redesign touched, as the specs reach it: the file or app
- * that opens it and the steps from there. The files are the container's own
- * (corpus/wiki/test-files.md); nothing is made up for a screen. `drawn`
- * screens are on the board and are shot in all four looks; the rest once
- * per width. Games stay out: their UI is the game. Bookmarks' move dialog
- * isn't here: the container's bookmarks have one folder, so the app offers
- * nowhere to move to, and a second folder would be a made-up name.
- */
 export type Screen = {
   name: string;
   drawn: boolean;
-  /** Opens the screen and returns the app's window. */
   open: (page: Page, phone: boolean) => Promise<Locator>;
-  /** Where focus lands in a part the app doesn't draw (SuperDoc, Univer), listed and not asserted. */
   vendor?: string;
-  /** A desktop-only or phone-only screen. */
   only?: "desktop" | "phone";
-  /** Why the app has no focus stop of its own on this screen, when it has none. */
   noAppStops?: string;
 };
 
@@ -37,14 +24,12 @@ const cad = async (page: Page) => {
   return win;
 };
 
-/** Clicks a control of the window by its accessible name or its title, the first visible one. */
 async function press(win: Locator, name: string | RegExp): Promise<void> {
   const byName = win.getByRole("button", { name, exact: typeof name === "string" });
   const control = typeof name === "string" ? byName.or(win.locator(`button[title="${name}"]`)) : byName;
   await control.locator("visible=true").first().click();
 }
 
-/** PDF's side panel tab: on a desktop the side panel, on a phone the Pages sheet. */
 async function pdfTab(page: Page, phone: boolean, tab: string): Promise<Locator> {
   const win = await pdf(page);
   if (phone) await press(win, "Pages");
@@ -53,14 +38,12 @@ async function pdfTab(page: Page, phone: boolean, tab: string): Promise<Locator>
   return win;
 }
 
-/** The REST client. On a phone it opens on its list; `request` goes on to the request view, through the list's first row. */
 async function rest(page: Page, request: boolean): Promise<Locator> {
   const win = await openFromStart(page, "REST Client", /REST/);
   if (request) await press(win, /^Request/);
   return win;
 }
 
-/** The SuperDoc and Univer parts: focus inside them is theirs. */
 const DOCS_VENDOR = ".superdoc, [id^='docs-toolbar-'], .ProseMirror";
 const SHEETS_VENDOR = "[class*='univer']";
 
@@ -86,7 +69,6 @@ export const SCREENS: Screen[] = [
   },
   { name: "pdf", drawn: true, open: pdf },
   {
-    // The docked inspector: a maximized window passes 1100 px.
     name: "slides-maximized",
     drawn: true,
     only: "desktop",
@@ -171,7 +153,6 @@ export const SCREENS: Screen[] = [
   },
   { name: "cad", drawn: false, open: cad },
   {
-    // A phone's status bar keeps the coordinates and puts the rest in More.
     name: "cad-more",
     drawn: false,
     only: "phone",
@@ -205,7 +186,6 @@ export const SCREENS: Screen[] = [
     },
   },
   {
-    // The diff of the one changed file the container's walk repository holds.
     name: "git-diff",
     drawn: false,
     open: async (page) => {
@@ -217,7 +197,6 @@ export const SCREENS: Screen[] = [
       return win;
     },
   },
-  // On a phone the REST client opens on its list, and the request is a view of its own.
   { name: "rest", drawn: false, open: (page) => rest(page, false) },
   { name: "rest-request", drawn: false, only: "phone", open: (page) => rest(page, true) },
   ...(
@@ -238,7 +217,6 @@ export const SCREENS: Screen[] = [
   })),
 ];
 
-/** The screens a spec should run, narrowed by SCREENS=name,name when set. */
 export function screens(filter: (s: Screen) => boolean = () => true): Screen[] {
   const only = process.env.SCREENS?.split(",");
   return SCREENS.filter((s) => (!only || only.includes(s.name)) && filter(s));

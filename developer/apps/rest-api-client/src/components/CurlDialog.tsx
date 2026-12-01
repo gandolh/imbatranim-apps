@@ -5,14 +5,6 @@ import { CurlParseError, describeIgnored, parseCurl, toCurl } from "../lib/curl"
 import type { BodyMode, FormField, HeaderRow, HttpMethod } from "../types";
 import { newId } from "../lib/ui";
 
-/**
- * curl in and out, in one dialog.
- *
- * Import shows a live preview of what it parsed **before** anything is applied — a
- * curl command is somebody else's text, and silently loading a misread version of it
- * is worse than refusing. Anything the parser had to drop is named, so a `-o out.json`
- * or a `--cacert` cannot vanish without a word.
- */
 export function CurlDialog({
   mode,
   request,

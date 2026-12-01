@@ -2,12 +2,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CALCULATION_WAIT_MS, type PROGRESS_STRINGS, createSheetEngine } from "./univer";
 
-/**
- * Univer, at the module boundary: what is under test is how Sheets wires the
- * formula worker into the preset, waits for a calculation before a save and
- * tells edits from recalculation. jsdom has no Worker, so a fake records how it
- * was started.
- */
 const u = vi.hoisted(() => ({
   presetConfig: null as null | Record<string, unknown>,
   commandListener: null as null | ((c: { type: number; id: string }) => void),
@@ -16,7 +10,6 @@ const u = vi.hoisted(() => ({
   saved: 0,
   univerDisposed: false,
   order: [] as string[],
-  /** What the model holds; a save writes it. */
   values: undefined as string | undefined,
   starts: [] as ((force: boolean) => void)[],
   ends: [] as ((state: number) => void)[],
@@ -131,7 +124,6 @@ describe("the Sheets engine", () => {
     const [worker] = FakeWorker.started;
     expect(new URL(String(worker.url)).pathname).toMatch(/\/formulaWorker\.ts$/);
     expect(worker.options).toEqual({ type: "module" });
-    // A Worker, not a URL: Univer would start a URL as a classic worker.
     expect(u.presetConfig).toMatchObject({ container, workerURL: worker });
     engine.destroy();
   });
@@ -176,8 +168,6 @@ describe("the Sheets engine", () => {
     start();
     expect(engine.firstCalculationPending()).toBe(true);
     const pending = engine.snapshot();
-    // An edit lands: Univer stops the first run, Univer's own "latest
-    // calculation" wait resolves, and the run starts again with the edit.
     end(STOPPED);
     start();
     for (let i = 0; i < 5; i++) await Promise.resolve();
@@ -218,7 +208,6 @@ describe("the Sheets engine", () => {
       const edits: number[] = [];
       engine.onEdit(() => edits.push(engine.editCount()));
       engine.loadWorkbook({ id: "wb" });
-      // Mutations while the workbook loads and after: formula results from the worker.
       u.commandListener!({ type: 2, id: "sheet.command.set-range-values" });
       vi.runAllTimers();
       u.commandListener!({ type: 2, id: "sheet.mutation.set-formula-calculation-result" });

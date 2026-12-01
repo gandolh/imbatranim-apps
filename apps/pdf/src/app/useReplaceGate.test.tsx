@@ -4,15 +4,10 @@ import { act, useEffect, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { useReplaceGate, type ReplaceLoad } from "./useReplaceGate";
 
-/**
- * The gate every replace path (Open PDF, an intent from Files, a
- * drop) goes through. `react-dom/client` plus `act`, as in apps/core.
- */
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 let container: HTMLDivElement;
 let root: Root;
-/** What the harness exposes to the test, written after each commit. */
 const probe: {
   requestReplace: (load: ReplaceLoad) => void;
   setDirty: (dirty: boolean) => void;
@@ -20,7 +15,6 @@ const probe: {
 } = { requestReplace: () => undefined, setDirty: () => undefined, dirty: false };
 let events: string[];
 
-/** What a document's save does: it clears `dirty` only when the bytes land. */
 let saveSucceeds: boolean;
 const save = vi.fn(async () => {
   events.push("save");

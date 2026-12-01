@@ -5,7 +5,6 @@ import { PdfEngineError } from "../api/errors.js";
 import type { PdfBytes, Point } from "../api/types.js";
 import type { Annotation } from "../capabilities/Annotate.js";
 
-/** A blank N-page fixture (no annotations) built with pdf-lib directly. */
 async function makeBlank(
   pages = 1,
   size: [number, number] = [400, 400],
@@ -15,7 +14,6 @@ async function makeBlank(
   return doc.save();
 }
 
-/** Minimal 1x1 PNG (red) for the signature-image path. */
 const RED_PNG = Uint8Array.from(
   atob(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
@@ -23,13 +21,6 @@ const RED_PNG = Uint8Array.from(
   (c) => c.charCodeAt(0),
 );
 
-/**
- * Build a fixture carrying one real AcroForm **signature** field. pdf-lib's
- * high-level `PDFForm` has no `createSignature`, so we author a merged
- * field/widget dict (`/FT /Sig`, `/Subtype /Widget`) directly: register it,
- * add it to the AcroForm `/Fields`, and to the page `/Annots`. On reload the
- * Forms adapter classifies it as `type: "signature"` with the given rect/page.
- */
 async function makeSignatureFieldFixture(
   name = "sigField",
   rect: [number, number, number, number] = [100, 100, 300, 160],
@@ -52,7 +43,6 @@ async function makeSignatureFieldFixture(
   page.node.addAnnot(fieldRef);
   const acroForm = doc.getForm().acroForm;
   acroForm.addField(fieldRef);
-  // Signature-bearing docs advertise SigFlags; harmless for our visual fill.
   acroForm.dict.set(PDFName.of("SigFlags"), ctx.obj(3));
 
   return doc.save();
@@ -89,7 +79,6 @@ describe("Sign capability (composes Annotate + Forms)", () => {
 
   it("place(vector) adds an ink annotation whose strokes fill the requested rect", async () => {
     const doc = await loadPdf(await makeBlank());
-    // Capture-space strokes in an arbitrary box (0..10 x 0..5).
     const paths: Point[][] = [
       [
         { x: 0, y: 0 },
@@ -103,13 +92,11 @@ describe("Sign capability (composes Annotate + Forms)", () => {
       mark: { kind: "vector", paths, width: 2 },
     });
 
-    // The staged ink is visible immediately via list() (before save).
     const ink = byType(doc.annotate.list(1), "ink") as
       { paths: Point[][]; width?: number } | undefined;
     expect(ink).toBeDefined();
     expect(ink!.width).toBe(2);
     expect(ink!.paths).toHaveLength(1);
-    // bbox of mapped points fills the target rect exactly.
     const pts = ink!.paths[0]!;
     const xs = pts.map((p) => p.x);
     const ys = pts.map((p) => p.y);
@@ -117,7 +104,6 @@ describe("Sign capability (composes Annotate + Forms)", () => {
     expect(Math.max(...xs)).toBeCloseTo(300);
     expect(Math.min(...ys)).toBeCloseTo(100);
     expect(Math.max(...ys)).toBeCloseTo(200);
-    // Midpoint x=5 maps to rect midpoint x=200; apex y=5 maps to top y=200.
     expect(pts[1]!.x).toBeCloseTo(200);
     expect(pts[1]!.y).toBeCloseTo(200);
   });
@@ -163,7 +149,6 @@ describe("Sign capability (composes Annotate + Forms)", () => {
     const doc = await loadPdf(
       await makeSignatureFieldFixture("sigField", [100, 100, 300, 160]),
     );
-    // Sanity: Forms sees it as a signature field.
     expect(doc.forms.get("sigField")?.type).toBe("signature");
 
     doc.sign.fillSignatureField("sigField", { kind: "image", image: RED_PNG });
@@ -214,7 +199,6 @@ describe("Sign capability (composes Annotate + Forms)", () => {
   });
 
   it("fillSignatureField throws when the named field is not a signature field", async () => {
-    // A blank doc with a text field: fill should reject it.
     const src = await PDFDocument.create();
     const page = src.addPage([600, 800]);
     const form = src.getForm();

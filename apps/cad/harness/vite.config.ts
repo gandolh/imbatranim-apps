@@ -1,11 +1,3 @@
-// The CAD harness: the app and a renderer benchmark in a plain browser page,
-// outside the OS, for measuring and walking through it in Chrome.
-//
-//   CAD_FIXTURES=<folder of .dxf files> npx vite --config apps/cad/harness/vite.config.ts --port 5181
-//
-// /            the app inside a fake desktop handle (files live in memory)
-// /perf.html   the renderer alone, with a scripted pan and zoom (?file=<name>)
-// Files in CAD_FIXTURES are served at /fixtures/<name>; nothing else is read.
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -46,7 +38,6 @@ function fixtures(): Plugin {
   };
 }
 
-/** The app's Tailwind utilities plus the kit's and Tailwind's preflight (the desktop has it), as /harness.css. */
 async function harnessCss(): Promise<string> {
   const appDir = join(root, "apps/cad");
   const source =

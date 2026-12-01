@@ -1,10 +1,3 @@
-/**
- * Display lists: what to draw for an entity, in world coordinates, with its
- * colour and linetype already resolved. Built once per entity value (cached
- * by object identity, so an edit, which makes a new object, rebuilds only
- * that entity) and shared by the screen, the exports and the highlight pass.
- * An INSERT's list is its block's lists under the insert's transform.
- */
 import { apply, applyLinear, determinant, isSimilarity, rotationOf, type Affine } from "../geom/affine";
 import type { ArcSeg, LineSeg, Seg } from "../geom/seg";
 import type { Vec } from "../geom/vec";
@@ -31,7 +24,6 @@ function styleRef(s: ResolvedStyle): StyleRef {
   return { ...s, key: `${s.rgb}|${s.linetype?.name ?? ""}|${s.linetypeScale}` };
 }
 
-/** Items of one entity, before any insert transform. */
 function ownItems(
   e: Entity,
   doc: CadDocument,
@@ -146,7 +138,6 @@ function mapItem(item: DisplayItem, m: Affine): DisplayItem[] {
     case "point":
       return [{ ...item, p: apply(m, item.p) }];
     case "text": {
-      // Text in a reflected block stays readable (no mirrored glyphs).
       const sx = Math.hypot(m.a, m.b);
       const sy = Math.hypot(m.c, m.d);
       return [
@@ -165,7 +156,6 @@ function mapItem(item: DisplayItem, m: Affine): DisplayItem[] {
   }
 }
 
-/** Display lists by entity value; dropped whole when layers or the background change. */
 export class DisplayCache {
   private cache = new WeakMap<Entity, DisplayItem[]>();
   private readonly doc: CadDocument;
@@ -175,7 +165,6 @@ export class DisplayCache {
     this.doc = doc;
   }
 
-  /** The colour ACI 7 is drawn in. */
   setForeground(rgb: number): void {
     if (rgb === this.fg) return;
     this.fg = rgb;

@@ -71,7 +71,6 @@ describe("object snaps", () => {
   });
 
   it("intersection where two lines cross", () => {
-    // (5,0) is also both lines' midpoint; with midpoint off it is the crossing that snaps.
     const hit = findSnap({
       segs,
       cursor: P(5.3, 0.2),

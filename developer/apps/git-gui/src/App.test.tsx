@@ -21,7 +21,6 @@ const RECENTS = {
   ],
 };
 
-/** The `git` module's answers for a clean repo; `refuse` makes every read fail with that status. */
 function answerGit(fake: FakeSystem, refuse?: number, entries: unknown[] = []) {
   const answers: Record<string, unknown> = {
     "/git/status": { entries },
@@ -130,7 +129,6 @@ describe("Git GUI as a kit app", () => {
 });
 
 describe("on a phone, one pane at a time", () => {
-  /** Which pane a phone shows, and whether a pane carries the class that hides it below 600 px. */
   const view = () => document.querySelector("[data-view]")?.getAttribute("data-view");
   const hiddenOnPhone = (i: number) =>
     document.querySelector("[data-view]")?.children[i]?.className.includes("max-[600px]:hidden") ?? false;

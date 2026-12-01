@@ -3,14 +3,6 @@ import { LOOKS, closeWindows, expectLook, openDesktop, setLook, settle, walkFocu
 import { report } from "./report.ts";
 import { screens } from "./screens.ts";
 
-/**
- * Tabs through every screen and asserts a ring of at least 2 px at 3:1
- * against its surface on each of the app's stops. SuperDoc's and Univer's own
- * stops, and the window's title buttons (the desktop's), are listed in the
- * report and not asserted: their rings aren't this repo's. LOOKS narrows the
- * looks (light, dark, classic-light, classic-dark; all four by default). It
- * sets the dev account's look, so run it with --workers=1.
- */
 const looks = (process.env.LOOKS ?? "light,dark,classic-light,classic-dark").split(",") as (keyof typeof LOOKS)[];
 
 for (const look of looks) {
@@ -23,7 +15,6 @@ for (const look of looks) {
       await closeWindows(page);
       const win = await screen.open(page, false);
       await settle(page);
-      // A screen that is a dialog is walked inside the dialog, where focus is held.
       const dialog = page.getByRole("dialog").locator("visible=true");
       const root = (await dialog.count()) ? dialog.last() : win;
       const stops = await walkFocus(page, root, screen.vendor);

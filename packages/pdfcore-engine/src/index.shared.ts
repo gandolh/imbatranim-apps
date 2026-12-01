@@ -1,14 +1,3 @@
-/**
- * Shared public surface for `@pdfcore/engine` — everything identical across
- * platforms. The platform entry points (index.node.ts / index.browser.ts)
- * re-export this and register their platform binding so `PdfDoc.load(bytes)`
- * works with no explicit platform.
- *
- * Only OUR types are exported here. No backend library type (pdf-lib /
- * pdfjs-dist) appears in this surface or its `.d.ts` (DEC-1).
- */
-
-// Facade + errors + our types.
 export { PdfDoc } from "./api/PdfDoc.js";
 export {
   PdfEngineError,
@@ -41,7 +30,6 @@ export type {
   DrawTextOptions,
 } from "./api/types.js";
 
-// The ten capability interfaces + their supporting types.
 export type {
   Document,
   Render,
@@ -74,12 +62,8 @@ export type {
   Generate,
 } from "./capabilities/index.js";
 
-// Platform seam (references only our types — no backend leak). Exposed so
-// consumers can pass an explicit platform to PdfDoc.load if they mix
-// environments.
 export type { Platform } from "./platform/types.js";
 
-// The shared coordinate transform (Annotate and search reuse it; the one transform).
 export {
   rectToBox,
   boxToRect,

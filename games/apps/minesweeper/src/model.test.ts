@@ -11,13 +11,11 @@ import {
   type Board,
 } from "./model";
 
-/** Deterministic rng: cycles the given values. */
 function rngOf(...values: number[]): () => number {
   let i = 0;
   return () => values[i++ % values.length];
 }
 
-/** A tiny fixed board for rule tests: 3×3, mines exactly where we say. */
 function fixedBoard(mineAt: number[]): Board {
   const b = createBoard(3, 3, mineAt.length);
   const cells = b.cells.map((c, i) => ({ ...c, mine: mineAt.includes(i) }));
@@ -42,8 +40,8 @@ describe("board generation", () => {
   });
 
   it("adjacent counts describe the real neighbourhood", () => {
-    const b = fixedBoard([0, 8]); // corners: top-left and bottom-right mines
-    expect(b.cells[4].adjacent).toBe(2); // centre touches both
+    const b = fixedBoard([0, 8]);
+    expect(b.cells[4].adjacent).toBe(2);
     expect(b.cells[1].adjacent).toBe(1);
     expect(b.cells[7].adjacent).toBe(1);
     expect(b.cells[2].adjacent).toBe(0);
@@ -58,8 +56,6 @@ describe("reveal", () => {
   });
 
   it("flood reveal opens the whole zero region and its numbered rim", () => {
-    // Mine in one corner: revealing the opposite corner floods everything
-    // except the mine (win by full reveal).
     const b = reveal(fixedBoard([0]), 8);
     expect(b.state).toBe("won");
     expect(b.cells.filter((c) => c.revealed)).toHaveLength(8);
@@ -102,7 +98,6 @@ describe("marks and the counter", () => {
 
 describe("chord", () => {
   it("reveals unflagged neighbours when the flag count matches", () => {
-    // Mine at 0; reveal 4 (adjacent 1), flag 0, chord on 4.
     let b = fixedBoard([0]);
     b = reveal(b, 4);
     b = toggleMark(b, 0);
@@ -116,14 +111,14 @@ describe("chord", () => {
     let b = fixedBoard([0]);
     b = reveal(b, 4);
     const before = b;
-    b = chord(b, 4); // no flags placed
+    b = chord(b, 4);
     expect(b).toBe(before);
   });
 
   it("a wrong flag makes chording lose — the rule, not a bug", () => {
     let b = fixedBoard([0]);
     b = reveal(b, 4);
-    b = toggleMark(b, 1); // flag the WRONG neighbour
+    b = toggleMark(b, 1);
     b = chord(b, 4);
     expect(b.state).toBe("lost");
   });

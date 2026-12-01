@@ -1,13 +1,3 @@
-/**
- * Drawing units. Coordinates are plain numbers ("drawing units"); the unit
- * system only decides how a distance is shown and how a typed one is read:
- *
- * - decimal: unitless, `12.5000`
- * - architectural: one unit is an inch, shown as feet and inches to 1/16",
- *   `5'-6 1/2"`, and typed as `5'6-1/2"`, `5'6.5`, `66.5` or `6"`
- * - metric: one unit is a millimetre, centimetre or metre, `1250 mm`; a typed
- *   value may carry its own suffix (`1.2m` in a millimetre drawing is 1200)
- */
 import type { MetricUnit, Units } from "./types";
 
 const METRIC_IN_MM: Record<MetricUnit, number> = { mm: 1, cm: 10, m: 1000 };
@@ -20,7 +10,6 @@ function gcd(a: number, b: number): number {
   return b === 0 ? a : gcd(b, a % b);
 }
 
-/** Feet and inches to the nearest 1/16". */
 export function formatArchitectural(inches: number): string {
   const sign = inches < 0 ? "-" : "";
   let sixteenths = Math.round(Math.abs(inches) * 16);
@@ -37,7 +26,6 @@ export function formatArchitectural(inches: number): string {
   return feet > 0 ? `${sign}${feet}'-${inchText}` : `${sign}${inchText}`;
 }
 
-/** A distance as the unit system shows it. */
 export function formatDistance(value: number, units: Units): string {
   if (!Number.isFinite(value)) return String(value);
   if (units.system === "architectural") return formatArchitectural(value);
@@ -45,7 +33,6 @@ export function formatDistance(value: number, units: Units): string {
   return units.system === "metric" ? `${trimZeros(text)} ${units.metricUnit}` : text;
 }
 
-/** A coordinate pair, `x, y`. */
 export function formatPoint(p: { x: number; y: number }, units: Units): string {
   if (units.system === "decimal") return `${p.x.toFixed(units.precision)}, ${p.y.toFixed(units.precision)}`;
   return `${formatDistance(p.x, units)}, ${formatDistance(p.y, units)}`;
@@ -64,7 +51,6 @@ function parseNumber(text: string): number | null {
   return NUMBER.test(t) ? Number(t) : null;
 }
 
-/** `1/2`, `3`, `1.5`, `1-1/2` (one and a half) → number. */
 function parseInches(text: string): number | null {
   const t = text.trim();
   if (t === "") return 0;
@@ -81,7 +67,6 @@ function parseInches(text: string): number | null {
   return parseNumber(t);
 }
 
-/** `5'6-1/2"`, `5'-6"`, `5'`, `6"`, `66.5` → inches. */
 export function parseArchitectural(text: string): number | null {
   let t = text.trim();
   let sign = 1;
@@ -104,7 +89,6 @@ export function parseArchitectural(text: string): number | null {
   return sign * (feet * 12 + inches);
 }
 
-/** A typed distance in drawing units, or null when it is not one. */
 export function parseDistance(text: string, units: Units): number | null {
   const t = text.trim();
   if (t === "") return null;
@@ -121,14 +105,12 @@ export function parseDistance(text: string, units: Units): number | null {
   return parseNumber(t);
 }
 
-/** A typed angle in degrees (`45`, `-30`, `45d`) → radians. */
 export function parseAngle(text: string): number | null {
   const t = text.trim().replace(/[d°]$/i, "");
   const n = parseNumber(t);
   return n === null ? null : (n * Math.PI) / 180;
 }
 
-/** DXF header values for a unit system: $INSUNITS and $LUNITS. */
 export function unitsToHeader(units: Units): { insunits: number; lunits: number; luprec: number } {
   if (units.system === "architectural") return { insunits: 1, lunits: 4, luprec: 4 };
   if (units.system === "metric") {
@@ -138,7 +120,6 @@ export function unitsToHeader(units: Units): { insunits: number; lunits: number;
   return { insunits: 0, lunits: 2, luprec: units.precision };
 }
 
-/** The unit system a file's header describes. */
 export function unitsFromHeader(
   insunits: number | undefined,
   lunits: number | undefined,

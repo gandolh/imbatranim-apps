@@ -39,9 +39,7 @@ export type ToolbarState = {
   zoomLabel: string;
   showRail: boolean;
   showNotes: boolean;
-  /** The format panel is docked or its popover is open. */
   showInspector: boolean;
-  /** Shapes are selected (or text is being edited): formatting applies. */
   hasSelection: boolean;
   hasText: boolean;
   bold: boolean;
@@ -90,11 +88,6 @@ export type ToolbarActions = {
 const DESKTOP = "max-[600px]:hidden";
 const PHONE = "hidden max-[600px]:flex";
 
-/**
- * The app bar: the file and its history at the left, Download and Present
- * labelled at the right. On a phone it keeps Save, the history and Present,
- * and the rest sits in More.
- */
 export function Toolbar({ state, actions }: { state: ToolbarState; actions: ToolbarActions }) {
   const s = state;
   const a = actions;
@@ -194,7 +187,6 @@ export function Toolbar({ state, actions }: { state: ToolbarState; actions: Tool
   );
 }
 
-/** The status band at the foot: the position, the notes and the zoom. */
 export function StatusBand({ state, actions }: { state: ToolbarState; actions: ToolbarActions }) {
   const s = state;
   const a = actions;

@@ -1,8 +1,3 @@
-/**
- * SVG export, from the model: the same display lists the screen draws, on
- * white paper (ACI 7 is black), one group per layer, true arcs, text as
- * text. Coordinates stay in drawing units under one Y-flip.
- */
 import { arcEnd, arcStart, sweepOf, type ArcSeg, type LineSeg, type Seg } from "../geom/seg";
 import type { Vec } from "../geom/vec";
 import type { CadDocument } from "../model/document";
@@ -21,7 +16,6 @@ const fmt = (n: number): string => {
 const esc = (s: string): string =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-/** Bounds of everything visible in model space. */
 export function drawingExtents(doc: CadDocument): Bounds | null {
   let b = EMPTY_BOUNDS;
   for (const e of visibleEntities(doc)) b = unionBounds(b, entityBounds(e, doc.getBlock));
@@ -43,7 +37,6 @@ function arcPath(s: ArcSeg, move: boolean): string {
     const m = { x: 2 * s.c.x - a.x, y: 2 * s.c.y - a.y };
     return `${move ? `M${fmt(a.x)} ${fmt(a.y)}` : ""}A${fmt(s.r)} ${fmt(s.r)} 0 0 1 ${fmt(m.x)} ${fmt(m.y)}A${fmt(s.r)} ${fmt(s.r)} 0 0 1 ${fmt(a.x)} ${fmt(a.y)}`;
   }
-  // Counter-clockwise in drawing units is the positive sweep inside the Y-flipped group.
   return `${move ? `M${fmt(a.x)} ${fmt(a.y)}` : ""}A${fmt(s.r)} ${fmt(s.r)} 0 ${sweep > Math.PI ? 1 : 0} 1 ${fmt(b.x)} ${fmt(b.y)}`;
 }
 
@@ -53,7 +46,6 @@ function segPath(seg: Seg): string {
   return arcPath(seg, true);
 }
 
-/** A run of segments in travel order (arcs may run either way round). */
 function runPath(segs: readonly (LineSeg | ArcSeg)[], closed: boolean): string {
   let d = "";
   let pen = null as Vec | null;
@@ -133,7 +125,6 @@ function itemSvg(item: DisplayItem, strokeWidth: number): string {
   }
 }
 
-/** The drawing as an SVG document (UTF-8 bytes). */
 export function exportSvg(doc: CadDocument): Uint8Array {
   const ext = drawingExtents(doc) ?? { minX: 0, minY: 0, maxX: 100, maxY: 100 };
   const w = Math.max(ext.maxX - ext.minX, 1e-6);
@@ -153,7 +144,6 @@ export function exportSvg(doc: CadDocument): Uint8Array {
   const vbY = -(ext.maxY + margin);
   const vbW = w + 2 * margin;
   const vbH = h + 2 * margin;
-  // A size to view it at: the longest side 1200 px. The geometry stays in drawing units (the viewBox).
   const k = 1200 / Math.max(vbW, vbH);
   const pxW = vbW * k;
   const pxH = vbH * k;

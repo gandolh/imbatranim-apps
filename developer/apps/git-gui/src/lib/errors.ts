@@ -1,4 +1,3 @@
-/** Best-effort human message from an axios-style error without importing axios. */
 export function errorMessage(err: unknown, fallback = "Something went wrong"): string {
   if (typeof err === "object" && err !== null) {
     const anyErr = err as {

@@ -1,10 +1,3 @@
-/**
- * The viewport: which part of the drawing is on screen. Screen coordinates
- * are CSS pixels from the canvas's top-left, Y down; world coordinates are
- * drawing units, Y up. The conversion happens in JavaScript doubles before
- * anything reaches the canvas, so survey coordinates (6,544,000) stay exact at
- * any zoom (canvas paths are single precision).
- */
 import type { Bounds } from "./model/geometry";
 import type { Vec } from "./geom/vec";
 
@@ -12,10 +5,8 @@ export const MIN_SCALE = 1e-9;
 export const MAX_SCALE = 1e9;
 
 export class View {
-  /** World point at the centre of the canvas. */
   cx = 0;
   cy = 0;
-  /** Pixels per drawing unit. */
   scale = 20;
   width = 800;
   height = 600;
@@ -34,7 +25,6 @@ export class View {
     };
   }
 
-  /** The world box on screen, grown by `marginPx`. */
   worldBox(marginPx = 0): Bounds {
     const a = this.toWorld({ x: -marginPx, y: this.height + marginPx });
     const b = this.toWorld({ x: this.width + marginPx, y: -marginPx });
@@ -51,7 +41,6 @@ export class View {
     this.cy += dyPx / this.scale;
   }
 
-  /** Zoom by `factor` keeping the world point under `at` (screen) where it is. */
   zoomAt(at: Vec, factor: number): void {
     const before = this.toWorld(at);
     this.scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, this.scale * factor));
@@ -60,7 +49,6 @@ export class View {
     this.cy += before.y - after.y;
   }
 
-  /** Fit a world box, leaving `marginPx` round it. */
   fit(b: Bounds, marginPx = 24): void {
     const w = Math.max(b.maxX - b.minX, 1e-9);
     const h = Math.max(b.maxY - b.minY, 1e-9);

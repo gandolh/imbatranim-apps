@@ -70,9 +70,6 @@ export function StatusBar({ editor, state }: { editor: Editor; state: EditorStat
       onSelect: () => editor.setToggles({ polarIncrement: deg }),
     })),
   ];
-  // A phone's bar keeps the coordinates; the toggles sit in More, and the snaps
-  // and the units each open as a list of their own, so no menu is taller than
-  // a phone's screen at 44 px a row.
   const unitItems: ContextMenuItem[] = UNIT_OPTIONS.map((o) => ({
     label: o.label,
     checked: state.units.system === o.value,

@@ -1,4 +1,3 @@
-/** The export itself, shared by the worker and the inline fallback. */
 import { CadDocument } from "../model/document";
 import type { ExportRequest } from "./job";
 import { exportPdf } from "./pdf";

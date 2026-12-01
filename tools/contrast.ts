@@ -1,23 +1,3 @@
-/**
- * The apps' colour contrast, in the desktop's four looks (Apricot and Classic,
- * light and dark), run by hand:
- *
- *   npm run contrast -- <imbatranimOS checkout>
- *
- * It compiles each app's `app.css` the way `npm run build:os` does, against
- * the kit snapshot's token file, and reads which colour utilities each app
- * uses. The kit's tokens name the desktop's runtime variables; their values
- * live in the desktop, so they are read from the imbatranimOS checkout at the
- * snapshot's own commit (`vendor/imbatranim-ui/COMMIT`): the token blocks in
- * `apps/core/src/index.css` and the default accents in its appearance store.
- *
- * Every pair below that an app's stylesheet can form (both utilities present)
- * is checked at 4.5:1 for text and 3:1 for icons, rings and control edges.
- * Every text, icon, ring and edge colour an app uses must sit in at least one
- * pair, so a new colour can't slip past. Colours drawn on paper (Slides'
- * selection frame, PDF's selection outline) are checked against white.
- * Exits 1 on any failure.
- */
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -38,8 +18,6 @@ const kit = readKitSnapshot(join(repo, "vendor", "imbatranim-ui"));
 const atCommit = (path: string) =>
   execFileSync("git", ["-C", osCheckout, "show", `${kit.commit}:${path}`], { encoding: "utf8" });
 
-/* ── The values: the desktop's token blocks and default accents ─────────── */
-
 const indexCss = atCommit("apps/core/src/index.css").replace(/\/\*[\s\S]*?\*\//g, "");
 const store = atCommit("apps/core/src/shared/store/appearanceStore.ts");
 
@@ -59,7 +37,6 @@ function tokenBlock(look: Look): Record<string, string> {
   return hex;
 }
 
-/** The default accent of each theme (Apricot's apricot, Classic's crimson), in each mode. */
 function accents(look: Look): Record<string, string> {
   const [theme, mode] = look.split("-");
   const pick = (re: RegExp) => {
@@ -78,7 +55,6 @@ function accents(look: Look): Record<string, string> {
   return { accent: pastel, "accent-on": on, "accent-soft": soft, "accent-soft-on": softOn };
 }
 
-/** The kit's `--color-*` names and the runtime variable each one reads. */
 const themeCss = readFileSync(kit.themeCss, "utf8");
 const colorVars = Object.fromEntries(
   [...themeCss.matchAll(/--color-([a-z0-9-]+)\s*:\s*var\(--(k-)?([a-z0-9-]+)\)/g)].map((m) => [
@@ -100,8 +76,6 @@ const values: Record<Look, Record<string, string>> = Object.fromEntries(
   }),
 ) as Record<Look, Record<string, string>>;
 
-/* ── WCAG contrast ──────────────────────────────────────────────────────── */
-
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 function luminance(hex: string): number {
   const [r, g, b] = rgb(hex).map((v) => {
@@ -114,7 +88,6 @@ function ratio(a: string, b: string): number {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);
 }
-/** `color-mix(in srgb, a p%, b)`. */
 function mix(a: string, p: number, b: string): string {
   const [x, y] = [rgb(a), rgb(b)];
   return `#${x
@@ -125,8 +98,6 @@ function mix(a: string, p: number, b: string): string {
     )
     .join("")}`;
 }
-
-/* ── What each app uses ─────────────────────────────────────────────────── */
 
 type Use = { fg: Set<string>; edge: Set<string>; bg: Set<string> };
 const TEXT_PROPS = new Set(["color", "fill", "stroke", "caret-color", "accent-color", "text-decoration-color"]);
@@ -148,11 +119,7 @@ const GROUPS: { root: string; shared: string }[] = [
   ...["accessories", "developer"].map((g) => ({ root: join(repo, g), shared: join(repo, g, "shared", "src") })),
 ];
 
-/* ── The pairs ──────────────────────────────────────────────────────────── */
-
-/** The grounds a panel, bar, field or the desk paints: where unpaired text, icons, rings and edges sit. */
 const GROUNDS = ["surface", "surface-container-lowest", "surface-container-low", "surface-container", "desk"];
-/** Ink that only ever sits on its own fill. */
 const ON_FILL: Record<string, string> = {
   "on-primary": "primary",
   "on-primary-container": "primary-container",
@@ -161,31 +128,17 @@ const ON_FILL: Record<string, string> = {
   "on-secondary-container": "secondary-container",
   "inverse-on-surface": "inverse-surface",
 };
-/** Edges that only separate surfaces (hairlines): no contrast rule applies. */
 const DECORATIVE_EDGES = new Set([
   "outline-variant",
   "surface-container-high",
   "surface-container-highest",
   "transparent",
-  // A fill's border in the fill's own colour: the fill is the shape.
   "primary-container",
   "error-container",
 ]);
-/** Paper, white or black in every look (brief 09's exceptions): checked on their own below. */
 const PAPER = new Set(["white", "black"]);
-/**
- * imbatranimOS's own known gap: Classic's crimson as text or an edge on the
- * dark surfaces is about 3:1, left as it was (its contrast.test.ts holds
- * only white on the fill there). A token value, so it is listed, not failed.
- */
 const knownGap = (fg: string, look: Look) => look === "classic-dark" && fg === "primary";
 
-/**
- * Text and its fill named in one class string: `text-on-surface
- * hover:bg-surface-container-high` pairs the ink with the hover fill. A
- * variant's fill takes that variant's ink, or the plain one. Each quoted
- * string counts on its own, and a template literal without its ${…} parts.
- */
 function sameStringPairs(files: string[], colours: Set<string>): Set<string> {
   const pairs = new Set<string>();
   const re = /(?:^|\s)((?:[a-z0-9[\]&_=-]+:)*)(text|bg)-([a-z0-9-]+)(?:\/(\d+))?(?=\s|$)/g;
@@ -224,8 +177,6 @@ function sources(dir: string): string[] {
   return out;
 }
 
-/* ── Run ────────────────────────────────────────────────────────────────── */
-
 const fmt = (n: number) => n.toFixed(2);
 const failures: string[] = [];
 const gaps = new Set<string>();
@@ -262,7 +213,6 @@ for (const group of GROUPS) {
     }
     for (const edge of use.edge) {
       if (DECORATIVE_EDGES.has(edge) || PAPER.has(edge)) continue;
-      // A fill's ink as a ring (a focused control on the soft accent) sits on that fill.
       if (ON_FILL[edge]) {
         if (use.bg.has(ON_FILL[edge])) add(edge, ON_FILL[edge], 3);
         continue;
@@ -284,7 +234,6 @@ for (const group of GROUPS) {
           failures.push(`${name}: ${fg} or ${bg} has no value in ${look}`);
           continue;
         }
-        // A tint (bg-primary/25) is checked over each ground the app paints, the worst kept.
         const under = p < 1 ? grounds.map((g) => mix(b, p, values[look][g])) : [b];
         const r = Math.min(...under.map((u) => ratio(a, u)));
         const what = p < 1 ? `${bg}/${alpha}` : bg;
@@ -300,7 +249,6 @@ for (const group of GROUPS) {
   }
 }
 
-// On paper, which is white in every look.
 const WHITE = "#ffffff";
 const paper: [string, (look: Look) => string][] = [
   ["Slides' selection frame #a04b23", () => "#a04b23"],
@@ -312,7 +260,6 @@ for (const [what, colour] of paper) {
   rows.push(`${what} on white: ${ratios.map(fmt).join(" / ")} (needs 3)`);
   LOOKS.forEach((look, i) => ratios[i] < 3 && failures.push(`${what} on white in ${look} is ${fmt(ratios[i])}`));
 }
-// The desk under the panels: the hairline carries the edge, so this is reported, not held to a ratio.
 for (const look of LOOKS) {
   const v = values[look];
   rows.push(
@@ -320,7 +267,6 @@ for (const look of LOOKS) {
   );
 }
 
-// The Presenter's black stage: its counter (white at 70%) and its Exit button's edge (white at 50%).
 rows.push(
   `Presenter on black: counter ${fmt(ratio(mix(WHITE, 0.7, "#000000"), "#000000"))} (needs 4.5), Exit edge ${fmt(ratio(mix(WHITE, 0.5, "#000000"), "#000000"))} (needs 3)`,
 );

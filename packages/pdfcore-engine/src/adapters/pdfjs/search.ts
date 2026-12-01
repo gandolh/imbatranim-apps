@@ -2,32 +2,6 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import type { TextItem as PdfJsTextItem } from "pdfjs-dist/types/src/display/api.js";
 import type { Rect, TextHit, TextSearchOptions } from "../../api/types.js";
 
-/**
- * In-document search over `pdfjs-dist` `getTextContent()`.
- *
- * pdf.js hands back text as a flat, per-page array of items in reading order —
- * `.str` plus a transform matrix (`(e,f)` = PDF-space anchor) and measured
- * `.width`/`.height`. A query can span more than one item (a font/style change
- * mid-word splits a run into separate items with no space between them), so we
- * don't match item-by-item: we flatten each page into one normalized character
- * stream, search THAT, then map a match's character span back to the item(s)
- * it touches to build highlight rects.
- *
- * Line grouping (needed so a match spanning several *lines* yields one rect
- * per line, per the `Text.search` contract) uses pdf.js's own `hasEOL` flag —
- * it already runs the layout heuristics we'd otherwise have to reinvent — plus
- * a small y-coordinate fallback in case a producer never sets it.
- *
- * Known approximations (documented, not hidden):
- *  - Sub-item rect edges are prorated by character *count*, not measured glyph
- *    width (proportional fonts aren't perfectly uniform-width) — good enough
- *    for highlight rects, not pixel-exact.
- *  - Diacritic folding assumes NFD decomposes a letter into exactly one base
- *    codepoint + combining marks (true for common Latin accents), so index
- *    alignment between normalized and original text is preserved.
- */
-
-/** One text item's PDF-space geometry, plus the pdf.js line-break flag. */
 interface PageItem {
   str: string;
   x: number;
@@ -37,15 +11,10 @@ interface PageItem {
   hasEOL: boolean;
 }
 
-/** One character of a page's flattened search text. */
 interface FlatChar {
-  /** Normalized (case/diacritic-folded) form used for matching. */
   ch: string;
-  /** Original character, used to render `context`. */
   raw: string;
-  /** Source item index, or -1 for a synthetic joiner (space/line-break). */
   itemIndex: number;
-  /** Character offset within the source item's `str`, or -1 for a joiner. */
   charInItem: number;
 }
 
@@ -101,8 +70,6 @@ function searchPage(
   }));
 }
 
-/* ─────────────────────────────────────────────────── flatten + normalize ── */
-
 function buildFlatText(
   items: PageItem[],
   opts?: TextSearchOptions,
@@ -127,8 +94,6 @@ function buildFlatText(
         const gap = item.x - (prev.x + prev.w);
         const threshold = 0.25 * Math.max(prev.h, item.h, 1);
         if (gap > threshold) flat.push(joiner());
-        // else: contiguous run (e.g. a mid-word style change) — no joiner,
-        // so the query can match straight across the item boundary.
       }
     }
     lineOf[itemIndex] = line;
@@ -150,7 +115,6 @@ function joiner(): FlatChar {
   return { ch: " ", raw: " ", itemIndex: -1, charInItem: -1 };
 }
 
-/** Collapse runs of whitespace to a single space (normalize across items). */
 function collapseWhitespace(flat: FlatChar[]): FlatChar[] {
   const out: FlatChar[] = [];
   let prevWasSpace = false;
@@ -180,8 +144,6 @@ function normalizeChar(
 }
 
 function foldDiacritics(ch: string): string {
-  // Strip Unicode combining diacritical marks (U+0300-U+036F) left behind
-  // by NFD-decomposing an accented letter.
   const folded = ch.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   return folded === "" ? ch : folded;
 }
@@ -194,8 +156,6 @@ function normalizeQuery(query: string, opts?: TextSearchOptions): string {
     .map((c) => normalizeChar(c, caseSensitive, ignoreDiacritics))
     .join("");
 }
-
-/* ─────────────────────────────────────────────────────────── matching ──── */
 
 function findMatches(
   flatText: string,
@@ -210,7 +170,7 @@ function findMatches(
     const end = found + query.length;
     if (!wholeWord || isWordBoundaryMatch(flatText, found, end)) {
       matches.push({ start: found, end });
-      idx = end; // non-overlapping, continue after this match
+      idx = end;
     } else {
       idx = found + 1;
     }
@@ -232,8 +192,6 @@ function isWordBoundaryMatch(
   const after = end < text.length ? text[end] : undefined;
   return !isWordChar(before) && !isWordChar(after);
 }
-
-/* ────────────────────────────────────────────────────── rects + context ── */
 
 interface ItemSpan {
   itemIndex: number;
@@ -317,8 +275,6 @@ function buildContext(
     .join("");
   return `${from > 0 ? "…" : ""}${text}${to < flat.length ? "…" : ""}`;
 }
-
-/* ──────────────────────────────────────────────────────────── helpers ──── */
 
 function isTextItem(item: unknown): item is PdfJsTextItem {
   return (

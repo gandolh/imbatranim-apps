@@ -1,9 +1,3 @@
-/**
- * OFFSET, TRIM, EXTEND and FILLET on lines, arcs, circles and polylines.
- * Each takes an entity and returns its replacement geometry (or a reason it
- * cannot), leaving the document alone; the commands apply the result.
- * Everything is exact: intersections are closed-form, arcs stay arcs.
- */
 import type { ArcEntity, CircleEntity, Entity, LineEntity, PolylineEntity } from "../model/types";
 import {
   bulgeOf,
@@ -33,7 +27,6 @@ import {
 } from "./seg";
 import { EPS, TAU, add, angleOf, cross, dist, dot, mul, norm, normAngle, perp, polar, sub, type Vec } from "./vec";
 
-/** Geometry of a line, arc, circle or polyline without its common properties. */
 export type LineShape = Pick<LineEntity, "kind" | "a" | "b">;
 export type CircleShape = Pick<CircleEntity, "kind" | "c" | "r">;
 export type ArcShape = Pick<ArcEntity, "kind" | "c" | "r" | "start" | "end">;
@@ -45,20 +38,12 @@ export type Curve = LineEntity | CircleEntity | ArcEntity | PolylineEntity;
 export const isCurve = (e: Entity): e is Curve =>
   e.kind === "line" || e.kind === "circle" || e.kind === "arc" || e.kind === "polyline";
 
-/** Parameter slack: intersections this close to an end do not count as cuts. */
 const T_EPS = 1e-9;
 
 function arcShape(c: Vec, r: number, start: number, end: number): ArcShape {
   return { kind: "arc", c, r, start: normAngle(start), end: normAngle(end) };
 }
 
-// ── OFFSET ───────────────────────────────────────────────────────────────────
-
-/**
- * A copy of `e` at distance `d`, on the side of `side`. Polyline corners are
- * rejoined where the offset segments meet, and arc segments get the bulge
- * their new end points need.
- */
 export function offsetCurve(e: Curve, d: number, side: Vec): CurveShape | string {
   if (!(d > 0)) return "The offset distance must be greater than zero.";
   switch (e.kind) {
@@ -86,12 +71,10 @@ function offsetSeg(s: DSeg, delta: number): DSeg | null {
     const v = mul(perp(dTangent(s, 0)), delta);
     return { kind: "line", a: add(s.a, v), b: add(s.b, v) };
   }
-  // Left of a counter-clockwise arc is its centre.
   const r = s.sweep >= 0 ? s.r - delta : s.r + delta;
   return r > EPS ? { ...s, r } : null;
 }
 
-/** Where two consecutive offset segments should meet, near `hint`. */
 function joinPoint(a: DSeg, b: DSeg, hint: Vec): Vec | null {
   const A = dCarrier(a);
   const B = dCarrier(b);
@@ -107,13 +90,11 @@ function joinPoint(a: DSeg, b: DSeg, hint: Vec): Vec | null {
   return pts.reduce((best, p) => (dist(p, hint) < dist(best, hint) ? p : best));
 }
 
-/** Re-aim a directed segment so it runs from `from` to `to` (both on its line or circle). */
 function retarget(s: DSeg, from: Vec, to: Vec): DSeg {
   if (s.kind === "line") return { kind: "line", a: from, b: to };
   const a0 = angleOf(sub(from, s.c));
   const a1 = angleOf(sub(to, s.c));
   let sweep = s.sweep >= 0 ? normAngle(a1 - a0) : -normAngle(a0 - a1);
-  // Keep the turn the original took when it was (nearly) whole.
   if (Math.abs(sweep) < 1e-12) sweep = s.sweep >= 0 ? TAU : -TAU;
   return { kind: "arc", c: s.c, r: s.r, a0, sweep };
 }
@@ -121,7 +102,6 @@ function retarget(s: DSeg, from: Vec, to: Vec): DSeg {
 function offsetPolyline(e: PolylineEntity, d: number, side: Vec): PolylineShape | string {
   const segs = polySegs(e.vertices, e.closed);
   if (segs.length === 0) return "The polyline has no length.";
-  // Which side: left or right of the direction of travel at the closest point.
   let best = { i: 0, t: 0, dist: Infinity };
   segs.forEach((s, i) => {
     const c = closestOnSeg(dToSeg(s), side);
@@ -140,7 +120,6 @@ function offsetPolyline(e: PolylineEntity, d: number, side: Vec): PolylineShape 
   const starts: Vec[] = moved.map(dStart);
   const ends: Vec[] = moved.map(dEnd);
   const out: DSeg[] = [];
-  // Corners: each segment's start meets the previous segment's end.
   const cornerCount = e.closed ? n : n - 1;
   const corner: (Vec | null)[] = new Array(n).fill(null);
   for (let k = 0; k < cornerCount; k++) {
@@ -154,7 +133,6 @@ function offsetPolyline(e: PolylineEntity, d: number, side: Vec): PolylineShape 
     const nextCorner = e.closed || i < n - 1 ? corner[(i + 1) % n] : null;
     const to = nextCorner ?? ends[i];
     out.push(retarget(moved[i], from, to));
-    // No corner point: bridge the gap with a straight piece.
     if (nextCorner === null && (e.closed || i < n - 1)) {
       const j = (i + 1) % n;
       if (dist(ends[i], starts[j]) > EPS) out.push({ kind: "line", a: ends[i], b: starts[j] });
@@ -168,8 +146,6 @@ function offsetPolyline(e: PolylineEntity, d: number, side: Vec): PolylineShape 
   };
 }
 
-// ── TRIM ─────────────────────────────────────────────────────────────────────
-
 function cutParams(target: DSeg, cutters: readonly Seg[], lo: number, hi: number): number[] {
   const seg = dToSeg(target);
   const out: number[] = [];
@@ -182,7 +158,6 @@ function cutParams(target: DSeg, cutters: readonly Seg[], lo: number, hi: number
   return out.sort((a, b) => a - b);
 }
 
-/** Sorted, with values closer than `tol` merged (the first is kept, unrounded). */
 function distinctSorted(values: number[], tol: number): number[] {
   const sorted = [...values].sort((a, b) => a - b);
   const out: number[] = [];
@@ -192,12 +167,6 @@ function distinctSorted(values: number[], tol: number): number[] {
 
 export type TrimResult = { pieces: CurveShape[] };
 
-/**
- * TRIM: remove the part of `e` around `pick` that lies between the nearest
- * cutting edges on either side. A line or arc with cuts on one side keeps the
- * far side; a circle needs two cuts and becomes an arc; a closed polyline
- * opens. `cutters` are the cutting edges (never extended).
- */
 export function trimCurve(e: Curve, pick: Vec, cutters: readonly Seg[]): TrimResult | string {
   const noCut = "The object does not cross a cutting edge there.";
   if (e.kind === "circle") {
@@ -208,7 +177,6 @@ export function trimCurve(e: Curve, pick: Vec, cutters: readonly Seg[]): TrimRes
     const uniq = distinctSorted(angles, 1e-12);
     if (uniq.length < 2) return "A circle needs two cutting edges to trim.";
     const ap = normAngle(angleOf(sub(pick, e.c)));
-    // The cut just before the pick (going CCW) and the one just after.
     let before = uniq[uniq.length - 1];
     let after = uniq[0];
     for (const a of uniq) {
@@ -216,7 +184,6 @@ export function trimCurve(e: Curve, pick: Vec, cutters: readonly Seg[]): TrimRes
     }
     for (let k = uniq.length - 1; k >= 0; k--) if (uniq[k] > ap) after = uniq[k];
     if (ap >= uniq[uniq.length - 1]) after = uniq[0];
-    // Remove before→after; keep after→before.
     return { pieces: [arcShape(e.c, e.r, after, before)] };
   }
   const closed = e.kind === "polyline" && e.closed;
@@ -227,7 +194,6 @@ export function trimCurve(e: Curve, pick: Vec, cutters: readonly Seg[]): TrimRes
         ? [{ kind: "arc", c: e.c, r: e.r, a0: e.start, sweep: sweepOf(e.start, e.end) }]
         : polySegs(e.vertices, e.closed);
   if (segs.length === 0) return noCut;
-  // Path parameter: segment index + t.
   const cuts: number[] = [];
   segs.forEach((s, i) => {
     for (const t of cutParams(
@@ -271,7 +237,6 @@ export function trimCurve(e: Curve, pick: Vec, cutters: readonly Seg[]): TrimRes
     for (const u of uniq) if (u <= pickU) before = u;
     for (let k = uniq.length - 1; k >= 0; k--) if (uniq[k] > pickU) after = uniq[k];
     if (pickU >= uniq[uniq.length - 1]) after = uniq[0];
-    // Keep after → before, going round through the start.
     const run =
       after < before ? sliceRun(segs, after, before) : [...sliceRun(segs, after, total), ...sliceRun(segs, 0, before)];
     const s = shape(run);
@@ -292,13 +257,6 @@ export function trimCurve(e: Curve, pick: Vec, cutters: readonly Seg[]): TrimRes
   return { pieces };
 }
 
-// ── EXTEND ───────────────────────────────────────────────────────────────────
-
-/**
- * EXTEND: run the end of `e` nearest `pick` on along its line or circle to
- * the first boundary edge it meets. Works on lines, arcs and the end segments
- * of open polylines.
- */
 export function extendCurve(e: Curve, pick: Vec, boundaries: readonly Seg[]): CurveShape | string {
   const none = "The object does not meet a boundary edge if extended.";
   if (e.kind === "circle") return "A circle has no end to extend.";
@@ -314,7 +272,6 @@ export function extendCurve(e: Curve, pick: Vec, boundaries: readonly Seg[]): Cu
   const last = segs[segs.length - 1];
   const atEnd = dist(pick, dEnd(last)) < dist(pick, dStart(first));
   const s = atEnd ? last : first;
-  // Candidate params beyond the chosen end along the carrier.
   const carrier = dCarrier(s);
   let bestT: number | null = null;
   for (const b of boundaries) {
@@ -325,7 +282,6 @@ export function extendCurve(e: Curve, pick: Vec, boundaries: readonly Seg[]): Cu
           if (bestT === null || (atEnd ? t < bestT : t > bestT)) bestT = t;
         }
       } else {
-        // Along the circle beyond the end (or before the start), as a fraction of the sweep.
         const phi = angleOf(sub(p, s.c));
         const sw = Math.abs(s.sweep);
         const dir = s.sweep >= 0 ? 1 : -1;
@@ -355,24 +311,19 @@ export function extendCurve(e: Curve, pick: Vec, boundaries: readonly Seg[]): Cu
   return { kind: "polyline", vertices: segsToVertices(run, false), closed: false, width: e.width };
 }
 
-// ── FILLET ───────────────────────────────────────────────────────────────────
-
 export type FilletResult = {
   first: CurveShape;
   second: CurveShape;
-  /** The rounding arc (radius > 0). */
   arc?: ArcShape;
 };
 
 type Trimmable = LineEntity | ArcEntity;
 
-/** Make a line end at `to`, keeping the end on the picked side. */
 function lineTo(e: LineEntity, pick: Vec, to: Vec): LineShape | string {
   const u = norm(sub(e.b, e.a));
   const tp = dot(sub(pick, to), u);
   const ta = dot(sub(e.a, to), u);
   const tb = dot(sub(e.b, to), u);
-  // The kept end is the one on the same side of `to` as the pick.
   const sideA = Math.sign(ta) === Math.sign(tp) || Math.abs(tp) < EPS ? Math.abs(ta) : -1;
   const sideB = Math.sign(tb) === Math.sign(tp) || Math.abs(tp) < EPS ? Math.abs(tb) : -1;
   if (sideA < 0 && sideB < 0) return "The fillet point is not on the picked part of the line.";
@@ -381,7 +332,6 @@ function lineTo(e: LineEntity, pick: Vec, to: Vec): LineShape | string {
   return { kind: "line", a: keep, b: to };
 }
 
-/** Make an arc end at `to` (on its circle), keeping the picked part. */
 function arcTo(e: ArcEntity, pick: Vec, to: Vec): ArcShape | string {
   const phiTo = normAngle(angleOf(sub(to, e.c)));
   const phiPick = normAngle(angleOf(sub(pick, e.c)));
@@ -403,11 +353,6 @@ function carrierOf(e: Trimmable): Seg {
   return e.kind === "line" ? { kind: "line", a: e.a, b: e.b } : { kind: "circle", c: e.c, r: e.r };
 }
 
-/**
- * FILLET two lines or arcs. Radius 0 trims or extends both to where they
- * meet; a radius joins them with a tangent arc and trims them to it. The pick
- * points say which part of each to keep.
- */
 export function fillet(e1: Entity, pick1: Vec, e2: Entity, pick2: Vec, radius: number): FilletResult | string {
   if (e1.handle === e2.handle) return "Select two different objects.";
   const ok = (e: Entity): e is Trimmable => e.kind === "line" || e.kind === "arc";
@@ -424,7 +369,6 @@ export function fillet(e1: Entity, pick1: Vec, e2: Entity, pick2: Vec, radius: n
     if (typeof second === "string") return second;
     return { first, second };
   }
-  // Centres: where the two curves, each moved by the radius, cross.
   const offsets = (e: Trimmable): Seg[] => {
     if (e.kind === "line") {
       const n = mul(perp(norm(sub(e.b, e.a))), radius);
@@ -479,7 +423,6 @@ function filletLines(l1: LineEntity, p1: Vec, l2: LineEntity, p2: Vec, r: number
     if (typeof second === "string") return second;
     return { first, second };
   }
-  // Directions from the corner towards the kept parts.
   const dir = (l: LineEntity, pick: Vec): Vec => {
     const u = norm(sub(l.b, l.a));
     const s = dot(sub(pick, X), u);

@@ -5,33 +5,14 @@ import type { PdfBytes } from "../../api/types.js";
 import type { PdfLibDocument } from "./document.js";
 import { subsetToBytes } from "./util.js";
 
-/** Default page size (US Letter, points) used when `insert({ kind: "blank" })` omits `size`. */
 const DEFAULT_PAGE_SIZE: readonly [number, number] = [612, 792];
 
-/**
- * Invalidate pdf-lib's internal `pageCache` after a `removePage`.
- *
- * `PDFDocument.removePage` mutates the catalog but — unlike `insertPage` —
- * never invalidates the `Cache` behind `getPages()`. A stale cache resurrects
- * deleted pages (and drops kept ones) on the next `getPages()`/`getPageCount()`
- * and corrupts anything keyed off page order (reorder, annotate, pageSizes).
- * We reach the cache the same way `insertPage` does internally; the public
- * types hide it, so cast through `unknown`.
- */
 function invalidatePageCache(pdfDoc: PDFDocument): void {
   (
     pdfDoc as unknown as { pageCache: { invalidate(): void } }
   ).pageCache.invalidate();
 }
 
-/**
- * `pdf-lib`-backed Pages adapter — page-level document surgery (rotate /
- * delete / reorder / insert / extract). Operates directly on the shared
- * {@link PdfLibDocument}'s underlying `PDFDocument` so subsequent Render/Text
- * calls (and `save()`) see the mutated state. `extract` is the exception: it
- * builds a brand-new document and returns its bytes without touching the
- * current one (see {@link subsetToBytes} in `./util.ts`).
- */
 export class PdfLibPages implements Pages {
   private readonly doc: PdfLibDocument;
 
@@ -62,7 +43,6 @@ export class PdfLibPages implements Pages {
       indices.add(page - 1);
     }
 
-    // Remove highest-index-first so earlier removals don't shift later indices.
     const sorted = [...indices].sort((a, b) => b - a);
     for (const idx of sorted) pdfDoc.removePage(idx);
     invalidatePageCache(pdfDoc);
@@ -84,14 +64,7 @@ export class PdfLibPages implements Pages {
     if (fromIndex === toIndex) return;
 
     const page = pdfDoc.getPage(fromIndex);
-    // removePage/insertPage indices both refer to the *current* page array at
-    // the time of the call — this matches Array#splice(from,1)+splice(to,0,x)
-    // semantics exactly (toIndex is the final position in the shortened array).
     pdfDoc.removePage(fromIndex);
-    // pdf-lib's removePage does NOT invalidate the internal pageCache (only
-    // insertPage does). Invalidate here so getPages()/getPageCount() (and every
-    // sibling adapter that reads them) see the shortened array before we insert;
-    // insertPage below then invalidates again on its own.
     invalidatePageCache(pdfDoc);
     pdfDoc.insertPage(toIndex, page);
   }
@@ -114,8 +87,6 @@ export class PdfLibPages implements Pages {
       return;
     }
 
-    // what.kind === "bytes": copy the requested (1-based) pages from the
-    // external document and splice the copies in at atIndex, preserving order.
     const src = await PDFDocument.load(new Uint8Array(what.bytes));
     const srcCount = src.getPageCount();
     const pages =
@@ -149,7 +120,6 @@ export class PdfLibPages implements Pages {
     return subsetToBytes(pdfDoc, indices);
   }
 
-  /** Resolve a 1-based page number to its pdf-lib `PDFPage`, or throw. */
   private getPage(page: number, what: string) {
     const pdfDoc = this.doc.pdfLibDocument;
     const count = pdfDoc.getPageCount();

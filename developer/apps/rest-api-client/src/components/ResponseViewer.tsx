@@ -51,7 +51,6 @@ export function ResponseViewer({ response, error, loading }: ResponseViewerProps
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {/* Status line */}
       <div className="border-outline-variant bg-surface-container text-control min-h-statusbar flex flex-wrap items-center gap-x-[16px] gap-y-[4px] border-b px-[12px] py-[4px]">
         <span className={cn("font-ui font-semibold", statusToken(response.status))}>
           {response.status} {response.statusText}
@@ -65,7 +64,6 @@ export function ResponseViewer({ response, error, loading }: ResponseViewerProps
         )}
       </div>
 
-      {/* Tabs */}
       <div className="border-outline-variant flex gap-0 border-b">
         <ResTab active={tab === "body"} onClick={() => setTab("body")}>
           Body

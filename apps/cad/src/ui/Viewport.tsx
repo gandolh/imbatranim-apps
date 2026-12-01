@@ -6,11 +6,9 @@ import { drawOverlay, type OverlayTheme } from "./overlay";
 
 type Props = {
   editor: Editor;
-  /** Keystrokes belong to the command line: give it focus back after a click. */
   onFocusCommandLine: () => void;
 };
 
-/** Read the desktop's tokens off a hidden element, so the canvas follows theme and accent. */
 function readTheme(probe: HTMLElement | null): OverlayTheme & { drawingForeground: number } {
   const fallback = {
     background: "#141416",
@@ -30,20 +28,12 @@ function readTheme(probe: HTMLElement | null): OverlayTheme & { drawingForegroun
     accent: style.borderTopColor || fallback.accent,
     tipBackground: tip?.backgroundColor || fallback.tipBackground,
     tipText: tip?.color || fallback.tipText,
-    // --font-ui (Figtree in Apricot, Space Grotesk in Classic): a canvas can't
-    // take a CSS variable, so the resolved stack is read here.
     font: getComputedStyle(document.documentElement).getPropertyValue("--font-ui").trim() || fallback.font,
   };
-  // ACI 7: white on a dark model space, black on a light one.
   const dark = luminance(parseCssColor(background, 0x141416)) < 0.5;
   return { ...theme, drawingForeground: dark ? 0xffffff : 0x000000 };
 }
 
-/**
- * The drawing area: the drawing on one canvas, the cursor and everything
- * that follows it on a second one above, so moving the mouse never redraws
- * the drawing.
- */
 export function Viewport({ editor, onFocusCommandLine }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLCanvasElement>(null);
@@ -129,7 +119,6 @@ export function Viewport({ editor, onFocusCommandLine }: Props) {
       editor.wheel(local(e), e.deltaY);
     };
     const onContext = (e: Event) => e.preventDefault();
-    // Double middle click: zoom extents, as AutoCAD does.
     let lastMiddle = 0;
     const onAux = (e: MouseEvent) => {
       if (e.button !== 1) return;
@@ -158,7 +147,6 @@ export function Viewport({ editor, onFocusCommandLine }: Props) {
     };
   }, [editor, onFocusCommandLine]);
 
-  // Theme or accent changed: re-read the tokens and redraw everything.
   useEffect(() => {
     themeRef.current = readTheme(probeRef.current);
     editor.cache.setForeground(themeRef.current.drawingForeground);

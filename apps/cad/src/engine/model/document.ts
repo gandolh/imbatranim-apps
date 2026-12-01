@@ -1,12 +1,3 @@
-/**
- * The open drawing: entities by handle (insertion order is draw order),
- * layers, linetypes, blocks, units, and the undo history.
- *
- * Every change goes through a transaction. A command opens one when it starts
- * and closes it when it ends, so UNDO takes back the whole command (all the
- * segments of a LINE, every copy of a COPY), as AutoCAD does. A change made
- * outside any command (the layer dropdown, a grip drag) is its own step.
- */
 import type { Block, Entity, EntityProps, EntityShape, Layer, Linetype, Units } from "./types";
 import { BYLAYER, DEFAULT_UNITS } from "./types";
 
@@ -21,15 +12,10 @@ export type UndoStep = {
   tablesAfter?: TableState;
 };
 
-/** What changed, for listeners that keep derived state (the spatial index, the renderer). */
 export type ChangeSet = {
-  /** Entities added or replaced (their new values). */
   put: Entity[];
-  /** Handles removed. */
   removed: string[];
-  /** Layers, current layer or units changed. */
   tables: boolean;
-  /** Everything was replaced (a load): rebuild from scratch. */
   reset?: boolean;
 };
 
@@ -41,7 +27,6 @@ export type DocumentInit = {
   currentLayer?: string;
   units?: Units;
   nextHandle?: number;
-  /** Text style names the file defines (kept so TEXT can refer to them). */
   textStyles?: string[];
 };
 
@@ -59,7 +44,6 @@ export const DEFAULT_LAYER: Layer = {
 
 export const CONTINUOUS: Linetype = { name: "Continuous", description: "Solid line", pattern: [] };
 
-/** Handles are upper-case hexadecimal, as DXF writes them. */
 export const formatHandle = (n: number): string => n.toString(16).toUpperCase();
 
 export class CadDocument {
@@ -70,7 +54,6 @@ export class CadDocument {
   readonly textStyles: string[];
   currentLayer: string;
   units: Units;
-  /** Bumped on every change; the file is dirty while it differs from the saved one. */
   version = 0;
   private nextHandle: number;
   private undoStack: UndoStep[] = [];
@@ -124,7 +107,6 @@ export class CadDocument {
     return this.layers.get(name) ?? DEFAULT_LAYER;
   }
 
-  /** A new entity on the current layer with ByLayer colour and linetype. */
   create<S extends EntityShape>(shape: S, props: Partial<EntityProps> = {}): Entity {
     return {
       handle: this.newHandle(),
@@ -136,14 +118,10 @@ export class CadDocument {
     };
   }
 
-  // ── Transactions ───────────────────────────────────────────────────────────
-
-  /** Start grouping changes into one undo step. Nested calls join the outer step. */
   begin(label: string): void {
     if (this.depth++ === 0) this.open = { label, entities: [] };
   }
 
-  /** Close the step. A step with no changes leaves no trace in the history. */
   end(): void {
     if (this.depth === 0) return;
     if (--this.depth > 0 || !this.open) return;
@@ -160,7 +138,6 @@ export class CadDocument {
     return this.depth > 0;
   }
 
-  /** Run `fn` as one undo step (or inside the open one). */
   transact<T>(label: string, fn: () => T): T {
     this.begin(label);
     try {
@@ -186,8 +163,6 @@ export class CadDocument {
     if (this.open && !this.open.tablesBefore) this.open.tablesBefore = this.tableState();
   }
 
-  // ── Edits ──────────────────────────────────────────────────────────────────
-
   add(...entities: Entity[]): void {
     this.transact("add", () => {
       for (const e of entities) {
@@ -198,7 +173,6 @@ export class CadDocument {
     this.emit({ put: entities, removed: [], tables: false });
   }
 
-  /** Replace entities by handle with new values. */
   replace(...entities: Entity[]): void {
     const put = entities.filter((e) => this.entities.has(e.handle));
     if (put.length === 0) return;
@@ -279,8 +253,6 @@ export class CadDocument {
     this.emit({ put: [], removed: [], tables: true });
   }
 
-  // ── Undo ───────────────────────────────────────────────────────────────────
-
   get canUndo(): boolean {
     return this.undoStack.length > 0;
   }
@@ -327,7 +299,6 @@ export class CadDocument {
     this.emit({ put, removed, tables: tables !== undefined });
   }
 
-  /** Every entity, in draw order. */
   all(): Entity[] {
     return [...this.entities.values()];
   }

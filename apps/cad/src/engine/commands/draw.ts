@@ -1,4 +1,3 @@
-/** LINE, PLINE, CIRCLE, ARC, RECTANG and TEXT. */
 import { arcThrough, circumcenter, type Seg } from "../geom/seg";
 import { angleFrom, cross, dist, dot, mid, normAngle, polar, sub, type Vec } from "../geom/vec";
 import { dsegFromBulge, dTangent, polySegs } from "../geom/path";
@@ -49,7 +48,6 @@ export const LINE: CommandFn = function* line(ctx) {
   }
 };
 
-/** The bulge of a tangent arc leaving `from` along `tangent` and ending at `to`. */
 export function tangentBulge(from: Vec, tangent: Vec, to: Vec): number {
   const c = sub(to, from);
   return Math.tan(Math.atan2(cross(tangent, c), dot(tangent, c)) / 2);
@@ -77,7 +75,6 @@ export const PLINE: CommandFn = function* pline(ctx) {
       ctx.doc.add(e);
     }
   };
-  // Direction of travel at the last vertex (for tangent arcs).
   const tangentAtEnd = (): Vec => {
     if (vertices.length < 2) return { x: 1, y: 0 };
     const segs = polySegs(vertices, false);
@@ -399,7 +396,6 @@ export const TEXT: CommandFn = function* text(ctx) {
   };
   if (rot.kind !== "number") return;
   const rotation = normAngle(rot.value);
-  // One TEXT per line; each next line sits below the last, as DTEXT places them.
   for (;;) {
     const t = yield { kind: "text", message: "Enter text:", allowNone: true };
     if (t.kind !== "text" || t.value === "") return;

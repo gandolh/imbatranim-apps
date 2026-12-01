@@ -18,30 +18,8 @@ import { rawToSpec, type RawAnnotation } from "../pdfjs/read-annotations.js";
 import { NativeAnnotationWriter } from "../native/annotate.js";
 import type { PdfLibDocument } from "./document.js";
 
-/**
- * `pdf-lib`-backed Annotate adapter. CRUD operates on the in-memory
- * {@link AnnotationModel}; `save()` (via the facade) calls {@link commit}, which
- * writes the model to real PDF annotation objects.
- *
- * pdf-lib 1.17 has no high-level annotation API, so all dictionary + appearance
- * authoring is delegated to {@link NativeAnnotationWriter} (DEC-2/DEC-39); this
- * adapter owns model wiring, the re-editability seed, and ref bookkeeping for
- * update/delete of existing objects.
- *
- * Re-editability seed: existing annotations are read back into the model on
- * first access. Because the {@link Annotate} interface is synchronous, the seed
- * reads annotation dictionaries **synchronously from pdf-lib** (rather than via
- * the async pdf.js reader) so `list()` returns loaded annotations without an
- * awaited hook. It reuses `rawToSpec` from the pdf.js reader so both readers map
- * identically. See `adapters/pdfjs/read-annotations.ts`.
- */
 export class PdfLibAnnotate implements Annotate {
   #seeded = false;
-  /**
-   * Model id → the PDF object backing it, for later rewrite/removal. Keyed by
-   * the page's `PDFRef` (NOT a load-time page index): a delete/reorder shuffles
-   * indices, so an index would strip the annotation off the wrong page.
-   */
   readonly #refs = new Map<string, { ref: PDFRef; pageRef: PDFRef }>();
 
   private readonly doc: PdfLibDocument;
@@ -72,27 +50,15 @@ export class PdfLibAnnotate implements Annotate {
     return this.model.list(page);
   }
 
-  /**
-   * Commit the annotation model to real PDF annotation objects. Removes the
-   * objects of deleted/edited seeded annotations, then (re)emits new and edited
-   * annotations via {@link NativeAnnotationWriter}, and finally marks the model
-   * committed so a subsequent no-edit save is a no-op. Called by
-   * {@link PdfDoc.save}; only runs when the Annotate accessor was touched.
-   */
   async commit(): Promise<void> {
     this.#ensureSeeded();
     const pdf = this.doc.pdfLibDocument;
 
     const toWrite = this.model.toWrite();
-    // Seeded (pre-existing) annotations that were EDITED: their object is
-    // stripped and re-emitted, so we must carry forward any third-party keys
-    // (/M /NM /RC /F /IRT /CreationDate …) the native writer doesn't author.
     const editedIds = new Set(
       toWrite.filter((a) => this.model.isSeeded(a.id)).map((a) => a.id),
     );
 
-    // Strip stale objects (deletes + edited-in-place) first, capturing the old
-    // dict of edited ones so their keys can be merged onto the re-emit.
     const preserved = new Map<string, PDFDict>();
     for (const id of this.model.toRemove()) {
       const entry = this.#refs.get(id);
@@ -106,7 +72,6 @@ export class PdfLibAnnotate implements Annotate {
       this.#refs.delete(id);
     }
 
-    // Emit new + edited annotations.
     const writer = new NativeAnnotationWriter(this.doc);
     for (const ann of toWrite) {
       const { ref, pageIndex } = await writer.emit(ann);
@@ -119,11 +84,9 @@ export class PdfLibAnnotate implements Annotate {
     this.model.markCommitted();
   }
 
-  /* ── synchronous re-editability seed (pdf-lib) ──────────────────────────── */
-
   #ensureSeeded(): void {
     if (this.#seeded) return;
-    this.#seeded = true; // guard reentry before we start mutating the model
+    this.#seeded = true;
     const pdf = this.doc.pdfLibDocument;
     const pages = pdf.getPages();
     for (let p = 0; p < pages.length; p++) {
@@ -148,14 +111,6 @@ export class PdfLibAnnotate implements Annotate {
   }
 }
 
-/* ── key preservation for edited seeded annotations ─────────────────────── */
-
-/**
- * Keys the {@link NativeAnnotationWriter} authors itself — everything the
- * engine owns and re-derives from the model on each re-emit. Any key on the old
- * dict NOT in this set is third-party (a viewer's `/M`, `/NM`, `/RC`, `/F`,
- * `/IRT`, `/CreationDate`, …) and must be carried forward.
- */
 const ENGINE_OWNED_KEYS = new Set<string>([
   "Type",
   "Rect",
@@ -176,13 +131,6 @@ const ENGINE_OWNED_KEYS = new Set<string>([
   "DA",
 ]);
 
-/**
- * Copy third-party keys from an edited annotation's OLD dict onto its freshly
- * re-emitted one, so re-editing a pre-existing (third-party) annotation does
- * not silently drop the keys the engine doesn't model. The orphaned `/Popup`
- * (its `/Parent` pointed at the object we just replaced) is dropped and its
- * object deleted rather than carried forward.
- */
 function mergePreservedKeys(
   pdf: PDFDocument,
   oldDict: PDFDict,
@@ -202,8 +150,6 @@ function mergePreservedKeys(
     newDict.set(key, value);
   }
 }
-
-/* ── pdf-lib dictionary → RawAnnotation ─────────────────────────────────── */
 
 function nameOf(dict: PDFDict, key: string): string | undefined {
   const v = dict.lookupMaybe(PDFName.of(key), PDFName);

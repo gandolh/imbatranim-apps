@@ -5,7 +5,6 @@ import { readAnnotationsWithPdfjs } from "../adapters/pdfjs/read-annotations.js"
 import type { PdfBytes } from "../api/types.js";
 import type { Annotation } from "../capabilities/Annotate.js";
 
-/** A blank N-page fixture (no annotations) built with pdf-lib directly. */
 async function makeBlank(
   pages = 1,
   size: [number, number] = [400, 400],
@@ -15,7 +14,6 @@ async function makeBlank(
   return doc.save();
 }
 
-/** Minimal 1x1 PNG (red) for the stamp image path. */
 const RED_PNG = Uint8Array.from(
   atob(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
@@ -27,7 +25,6 @@ function byType(list: Annotation[], type: string): Annotation | undefined {
   return list.find((a) => a.type === type);
 }
 
-/** Inspect the raw /Annots of a saved PDF (via pdf-lib) for structural checks. */
 async function rawAnnots(bytes: PdfBytes, pageIndex = 0) {
   const doc = await PDFDocument.load(bytes);
   const page = doc.getPage(pageIndex);
@@ -248,7 +245,6 @@ describe("Annotate capability (pdf-lib + native adapter)", () => {
   });
 
   it("loads a document with PRE-EXISTING annotations as editable and does not duplicate them", async () => {
-    // Build a document that already carries committed annotations.
     const seed = await loadPdf(await makeBlank());
     seed.annotate.add({
       type: "highlight",
@@ -264,11 +260,9 @@ describe("Annotate capability (pdf-lib + native adapter)", () => {
     });
     const preexisting = await seed.save();
 
-    // Reopen: the two annotations must load into list() (re-editable seed).
     const doc = await loadPdf(preexisting);
     expect(doc.annotate.list().length).toBe(2);
 
-    // Add one more, save, reopen: exactly 3 — seeded ones are not re-emitted.
     doc.annotate.add({
       type: "ink",
       page: 1,
@@ -306,7 +300,7 @@ describe("Annotate capability (pdf-lib + native adapter)", () => {
 
     const reopened = await loadPdf(saved);
     const list = reopened.annotate.list();
-    expect(list.length).toBe(1); // edit rewrites in place, no duplicate
+    expect(list.length).toBe(1);
     expect(byType(list, "highlight")!.contents).toBe("new text");
   });
 

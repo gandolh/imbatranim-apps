@@ -53,30 +53,12 @@ import { describeImport, parseNetscape, toNetscape } from "./netscape";
 import { completeUrl, normaliseUrl } from "./urlNormalise";
 import type { BookmarkGroup, BookmarkLink } from "./types";
 
-/**
- * Bookmarks: a folder tree, not a flat list.
- *
- * The bookmarks model exists because the proxied browser will consume this app rather
- * than build its own bookmark store, which turns the old flat one-level model into a
- * load-bearing limitation. So: nested folders, `url` instead of `href`, Netscape-HTML
- * import/export, search, and duplicate detection.
- *
- * It also pays this app's share of the style debt that the sticky-notes work paid for
- * sticky-notes — kit `Button`s instead of raw `<button>`s, a real `<button>` for
- * every clickable row, and `notify()` on failure where the app previously had no
- * failure signal at all.
- */
-
-/** Each nesting level indents by this much. Small: depth 6 must still fit 320px. */
 const INDENT = 12;
 
 function rowKey(row: Row): string {
   return row.kind === "folder" ? `f${row.group.id}` : `l${row.link.id}`;
 }
 
-// ---------------------------------------------------------------------------
-// Rows
-// ---------------------------------------------------------------------------
 function FolderRow({
   group,
   depth,
@@ -180,12 +162,6 @@ function LinkRow({
 }) {
   return (
     <div className="group/row border-outline-variant hover:bg-surface-container-low flex h-7 items-center gap-1 border-b pr-1">
-      {/*
-        A real button rather than a bare `<a>` wrapped in a div: activating a bookmark
-        is an app action (and became `openApp('browser', …)` with the proxied browser), so
-        the row must not depend on anchor semantics that will change. The separate
-        `<a>` below stays for "open in a new tab", where an anchor is the right thing.
-      */}
       <button
         type="button"
         onClick={onOpen}
@@ -245,15 +221,10 @@ function LinkRow({
   );
 }
 
-// ---------------------------------------------------------------------------
-// Root
-// ---------------------------------------------------------------------------
 export function Bookmarks({ windowId: _windowId }: { windowId: string }) {
   const system = useSystem();
   const { data: groups, isPending } = useBookmarkGroupsQuery();
   const browserAvailable = useBrowserAvailable();
-  // In the OS's own Browser when this machine has one, else a tab
-  // of the browser viewing the desktop.
   const openLink = (url: string) => {
     if (!browserAvailable || !system.intents.openApp("browser", { url })) {
       window.open(url, "_blank", "noopener,noreferrer");
@@ -275,15 +246,10 @@ export function Bookmarks({ windowId: _windowId }: { windowId: string }) {
   const [busy, setBusy] = useState(false);
   const [moving, setMoving] = useState<BookmarkLink | null>(null);
 
-  // `groups ?? []` inline would be a fresh array on every render, so every memo below
-  // it would recompute the whole tree on every keystroke.
   const all = useMemo(() => groups ?? [], [groups]);
   const tree = useMemo(() => buildTree(all), [all]);
   const search = useMemo(() => searchTree(tree, query), [tree, query]);
 
-  // Folders are open by default and the state tracks what the user CLOSED. That way
-  // a newly created or imported folder appears open, instead of a fresh id being
-  // absent from an "expanded" set and silently hiding its contents.
   const expanded = useMemo(() => {
     const ids = new Set(allFolderIds(search.nodes));
     for (const id of collapsed) if (!search.expand.has(id)) ids.delete(id);
@@ -302,9 +268,6 @@ export function Bookmarks({ windowId: _windowId }: { windowId: string }) {
     });
   }, []);
 
-  // -------------------------------------------------------------------------
-  // folders
-  // -------------------------------------------------------------------------
   async function addFolder(parentId: number | null) {
     const name = await prompt({
       title: parentId === null ? "New folder" : "New subfolder",
@@ -327,9 +290,6 @@ export function Bookmarks({ windowId: _windowId }: { windowId: string }) {
   }
 
   async function deleteFolder(group: BookmarkGroup) {
-    // Say what is actually about to be lost. This app used to ask "Delete group and
-    // all its links?" while the server orphaned the links instead of deleting them —
-    // the confirm was telling the truth and the code was not.
     const subtree = subtreeOf(buildTree(all), group.id);
     const links = subtree.reduce((n, g) => n + g.links.length, 0);
     const folders = subtree.length - 1;
@@ -346,9 +306,6 @@ export function Bookmarks({ windowId: _windowId }: { windowId: string }) {
     if (ok) removeGroup.mutate(group.id);
   }
 
-  // -------------------------------------------------------------------------
-  // bookmarks
-  // -------------------------------------------------------------------------
   async function addLink(groupId: number) {
     const raw = await prompt({
       title: "Add a bookmark",
@@ -356,8 +313,6 @@ export function Bookmarks({ windowId: _windowId }: { windowId: string }) {
       confirmLabel: "Next",
     });
     if (raw === null) return;
-    // `example.com` is what a person types; the backend requires a scheme, so
-    // complete it here rather than rejecting the input as malformed.
     const url = completeUrl(raw);
 
     const duplicate = findDuplicate(all, url);
@@ -403,9 +358,6 @@ export function Bookmarks({ windowId: _windowId }: { windowId: string }) {
   }
 
   function moveLink(link: BookmarkLink) {
-    // A picker, not a typed folder name: the tree can be deep and two folders may
-    // share a name, so asking the user to retype `Work / Specs` exactly would be a
-    // spelling test. The dialog is rendered at the bottom of this component.
     if (all.length < 2) {
       system.notify({
         title: "Nowhere to move it",
@@ -426,9 +378,6 @@ export function Bookmarks({ windowId: _windowId }: { windowId: string }) {
     if (ok) removeLink.mutate(link.id);
   }
 
-  // -------------------------------------------------------------------------
-  // import / export
-  // -------------------------------------------------------------------------
   async function handleImport() {
     const choice = await openFile({ title: "Import bookmarks", extensions: ["html", "htm"] });
     if (!choice) return;
@@ -436,8 +385,6 @@ export function Bookmarks({ windowId: _windowId }: { windowId: string }) {
     try {
       const bytes = await system.fs.read(choice.root, choice.path);
       const parsed = parseNetscape(new TextDecoder().decode(bytes));
-      // Loose top-level bookmarks need somewhere to live; a browser export always
-      // has folders, but a hand-written file may not.
       const folders = [...parsed.folders];
       if (parsed.looseLinks.length > 0) {
         folders.push({ name: "Imported", links: parsed.looseLinks, folders: [] });
@@ -516,9 +463,6 @@ export function Bookmarks({ windowId: _windowId }: { windowId: string }) {
     }
   }
 
-  // -------------------------------------------------------------------------
-  // render
-  // -------------------------------------------------------------------------
   return (
     <div className="bg-surface-container-lowest flex h-full flex-col">
       <div className="border-outline-variant bg-surface-container-low min-h-appbar flex shrink-0 flex-wrap items-center gap-[4px] border-b px-[6px] py-[6px]">
@@ -553,7 +497,6 @@ export function Bookmarks({ windowId: _windowId }: { windowId: string }) {
           <Download size={16} strokeWidth={2} />
           Export
         </Button>
-        {/* On a phone the bar wraps and the search takes a row of its own. */}
         <div className="rounded-control border-outline bg-surface-container-lowest max-[600px]:h-target flex h-[28px] min-w-0 flex-1 items-center gap-[6px] border px-[8px] max-[600px]:basis-full">
           <Search size={16} className="text-on-surface-variant shrink-0" />
           <input
@@ -655,7 +598,6 @@ export function Bookmarks({ windowId: _windowId }: { windowId: string }) {
   );
 }
 
-/** Pick a destination folder for a bookmark, by full path so depth is unambiguous. */
 function MoveDialog({
   link,
   groups,
@@ -696,7 +638,6 @@ function MoveDialog({
   );
 }
 
-/** A sensible default title so the user does not have to invent one. */
 function titleFromUrl(url: string): string {
   try {
     const parsed = new URL(url);

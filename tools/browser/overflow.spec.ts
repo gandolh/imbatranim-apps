@@ -3,20 +3,10 @@ import { clippedControls, closeWindows, openDesktop, phoneFit, settle } from "./
 import { report } from "./report.ts";
 import { screens } from "./screens.ts";
 
-/**
- * At 390 and 360: no sideways scroll with each app open, the window maximized
- * above the taskbar, none of the app's controls left outside it, and none cut
- * off by a box inside it (`clippedControls`).
- */
 test.beforeEach(() => {
   test.skip(!test.info().project.name.startsWith("phone"), "the phone checks run at 390 and 360");
 });
 
-/**
- * Cuts the clip check lets through, by screen: a drawn screen's cut is
- * listed here with its reason rather than redesigned. `match` is tested
- * against the finding, `[vendor: ]<control> | <box>`.
- */
 const CLIP_ALLOWED: Record<string, { match: RegExp; reason: string }[]> = {
   sheets: [
     {

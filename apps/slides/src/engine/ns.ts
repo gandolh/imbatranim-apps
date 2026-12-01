@@ -1,5 +1,3 @@
-/** The namespaces and relationship types the editor reads and writes. */
-
 export const NS = {
   p: "http://schemas.openxmlformats.org/presentationml/2006/main",
   a: "http://schemas.openxmlformats.org/drawingml/2006/main",
@@ -47,7 +45,6 @@ export const CONTENT_TYPE = {
   xml: "application/xml",
 } as const;
 
-/** Image types the editor inserts, by extension. */
 export const IMAGE_TYPES: Record<string, string> = {
   png: "image/png",
   jpg: "image/jpeg",
@@ -62,5 +59,4 @@ export const IMAGE_TYPES: Record<string, string> = {
   wmf: "image/x-wmf",
 };
 
-/** The prefixes a slide's root usually binds; new fragments are written with them. */
 export const SLIDE_BINDINGS = { a: NS.a, r: NS.r, p: NS.p };

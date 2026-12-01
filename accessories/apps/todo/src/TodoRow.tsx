@@ -5,20 +5,16 @@ import { Checkbox, Toggle, ToggleGroup, cn } from "@imbatranim/ui";
 import { dateInputValue, dueAtFromInput, dueLabel, isDueToday, isOverdue, timeInputValue } from "./due";
 import type { Todo, TodoList, TodoPatch } from "./types";
 
-/** Row height, and the step the drag gesture snaps to. */
 const ROW_H = 36;
 
 type TodoRowProps = {
   todo: Todo;
   index: number;
   total: number;
-  /** Null when the current sort is derived — see `canReorder`. */
   onDragEnd: ((fromIndex: number, toIndex: number) => void) | null;
   onPatch: (id: number, patch: TodoPatch) => void;
   onDelete: (id: number) => void;
-  /** Non-null puts the row in select mode. */
   selection: { selected: boolean; onToggle: (id: number) => void } | null;
-  /** Every list this task could be filed under. */
   lists: TodoList[];
   now: number;
 };
@@ -84,8 +80,6 @@ export function TodoRow({ todo, index, total, onDragEnd, onPatch, onDelete, sele
             labelClassName="shrink-0"
           />
         ) : (
-          // Hidden from assistive tech: dragging is a mouse affordance, and the
-          // sort control plus the arrows below cover the same ground.
           <span
             {...(onDragEnd ? bind() : {})}
             aria-hidden="true"
@@ -141,8 +135,6 @@ export function TodoRow({ todo, index, total, onDragEnd, onPatch, onDelete, sele
           </span>
         )}
 
-        {/* Due date chip. `error` tokens only for overdue — never a new colour
-            (ui-conventions §10) — and a plain emphasis for today. */}
         {todo.dueAt !== null && (
           <button
             type="button"
@@ -218,7 +210,6 @@ export function TodoRow({ todo, index, total, onDragEnd, onPatch, onDelete, sele
           lists={lists}
           current={todo.listId}
           onPick={(listId) => {
-            // A no-op pick still closes: the user answered the question.
             if (listId !== todo.listId) onPatch(todo.id, { listId });
             setListOpen(false);
           }}
@@ -240,28 +231,8 @@ export function TodoRow({ todo, index, total, onDragEnd, onPatch, onDelete, sele
   );
 }
 
-/** The "No list" choice's value in the picker (a list id is a number string). */
 const NO_LIST = "none";
 
-/**
- * The inline due-date editor.
- *
- * Inline in the row rather than a dialog: setting a date is a one-field change and
- * the row is the context. `dueAtFromInput` is imported by the caller of `onChange`
- * so the encoding decision (a bare date means the END of that day) lives in one
- * place.
- */
-/**
- * Where a task is filed.
- *
- * Refiling used to mean deleting the task and retyping it, which threw away
- * its due date, its importance and its position. The update mutation has
- * always accepted `listId`; only this control was missing.
- *
- * A row of buttons rather than a native select: the same shape the due editor
- * uses, it shows which list the task is in right now without opening anything,
- * and there are rarely more than a handful of lists.
- */
 function ListPicker({
   lists,
   current,
@@ -276,7 +247,6 @@ function ListPicker({
   return (
     <div className="border-outline-variant bg-surface-container-low flex flex-wrap items-center gap-1.5 border-t px-2 py-1.5">
       <span className="font-ui text-on-surface-variant text-label">Move to</span>
-      {/* Not guarded (no `keepOne`): pressing the chosen list again is a pick that closes the row. */}
       <ToggleGroup
         className="contents"
         aria-label="Move to"

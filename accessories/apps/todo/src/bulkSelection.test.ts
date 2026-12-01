@@ -3,8 +3,6 @@ import { hasHiddenSelection, pruneSelection } from "./bulkSelection";
 
 describe("bulk selection pruning (M2)", () => {
   it("drops selected ids that are no longer visible", () => {
-    // Selected 1, 2, 3 under one view; a filter switch leaves only 2 visible. A
-    // bulk Delete must act on 2 alone, never on the hidden 1 and 3.
     const selected = new Set([1, 2, 3]);
     const visible = new Set([2, 4, 5]);
     expect([...pruneSelection(selected, visible)]).toEqual([2]);

@@ -1,17 +1,3 @@
-/**
- * Signature capture — a small modal with a draw pad (freehand → vector strokes)
- * and a Type tab (name → rasterised PNG). Produces a {@link SignatureMark} which
- * the editor applies: for the Sign tool the user then drags a rectangle on the
- * page to place it (PageAnnotateLayer → `doc.sign.place`); for a form signature
- * field it fills that field directly.
- *
- * Capture space: strokes are recorded in pad pixels but stored y-UP (flipped),
- * so the engine's bounding-box fit onto the target PDF rect keeps them upright.
- *
- * Rebuilt in the OS design language on the core `Dialog` shell. The pad body is
- * an inner component mounted only while the dialog is open, so each open starts
- * from a clean slate with no render-phase state resets.
- */
 import { useRef, useState } from "react";
 import type { JSX } from "react";
 import type { Point, SignatureMark } from "@pdfcore/engine";
@@ -103,7 +89,6 @@ function SignaturePad({
   const applyDrawn = () => {
     const raw = strokes.current.filter((s) => s.length >= 2);
     if (!raw.length) return;
-    // Flip y so the fit onto the PDF rect (y-up) stays upright.
     const paths: Point[][] = raw.map((s) => s.map((p) => ({ x: p.x, y: PAD_H - p.y })));
     onApply({ kind: "vector", paths, width: 2 });
   };
@@ -167,10 +152,6 @@ function SignaturePad({
       >
         <Input value={typed} placeholder="Type your name" autoFocus onChange={(e) => setTyped(e.target.value)} />
         <div
-          // Deliberately literal, not a semantic token: this is a preview of
-          // ink on paper, and it has to look the same in dark mode as the mark
-          // that will land in the PDF. A theme-aware colour here would show
-          // the user white ink for a signature that saves as black.
           className="border-outline-variant text-display-sm grid min-h-[90px] place-items-center border border-dashed bg-white font-semibold text-black"
           style={{ fontFamily: '"Iowan Old Style", Palatino, Georgia, serif' }}
           aria-hidden="true"
@@ -179,7 +160,6 @@ function SignaturePad({
         </div>
       </TabsPanel>
 
-      {/* Footer */}
       <div className="flex items-center gap-2 pt-1">
         {tab === "draw" && (
           <Button

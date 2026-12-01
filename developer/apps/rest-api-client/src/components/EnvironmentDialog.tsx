@@ -5,15 +5,6 @@ import type { Environment } from "../types";
 import { MAX_ENVIRONMENTS, MAX_VARS_PER_ENV, looksSecret, maskValue, newVar } from "../lib/environments";
 import { newId } from "../lib/ui";
 
-/**
- * The environment editor.
- *
- * The plaintext warning is deliberately at the top and unmissable. The brief is
- * explicit that secrets here are not encrypted, and the honest thing is to say so
- * where the user is typing one — not to leave the word "secret" implying a protection
- * that does not exist. What the flag actually buys is listed too, so the checkbox
- * still reads as worth ticking.
- */
 export function EnvironmentDialog({
   environments,
   activeEnvId,
@@ -137,8 +128,6 @@ export function EnvironmentDialog({
                                 ? {
                                     ...v,
                                     name: e.target.value,
-                                    // Only auto-flip while the row is still untouched,
-                                    // so a deliberate un-tick is never overridden.
                                     secret: v.value === "" ? looksSecret(e.target.value) : v.secret,
                                   }
                                 : v,

@@ -1,7 +1,3 @@
-/**
- * Every command, by name and AutoCAD alias, plus the view and utility
- * commands (UNDO, REDO, ZOOM, PAN, LAYER, -LAYER, UNITS, CHPROP).
- */
 import { BYLAYER, type Layer, type UnitSystem } from "../model/types";
 import { DEFAULT_LAYER } from "../model/document";
 import { ARC, CIRCLE, LINE, PLINE, RECTANG, TEXT } from "./draw";
@@ -85,7 +81,6 @@ const LAYER: CommandFn = function* layer(ctx) {
   yield* [];
 };
 
-/** -LAYER: the command-line layer tool. */
 const DASH_LAYER: CommandFn = function* dashLayer(ctx) {
   const doc = ctx.doc;
   for (;;) {
@@ -191,7 +186,6 @@ const UNITS: CommandFn = function* units(ctx) {
   doc.setUnits({ ...doc.units, system });
 };
 
-/** CHPROP: change the layer or colour of the selected objects. */
 const CHPROP: CommandFn = function* chprop(ctx) {
   let handles = ctx.takeSelection();
   if (!handles) {
@@ -273,7 +267,6 @@ for (const c of COMMANDS) {
   for (const a of c.aliases) BY_NAME.set(a, c);
 }
 
-/** A command by name or alias (`L`, `line`, `_LINE`). */
 export function findCommand(text: string): CommandDef | undefined {
   const t = text
     .trim()

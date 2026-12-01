@@ -18,7 +18,6 @@ import { readDxf } from "./engine/dxf/read";
 
 const APARTMENT = readFileSync(join(import.meta.dirname, "../fixtures/apartment.dxf"));
 
-/** A small DXF written by hand: two lines on layer WALLS, R12 style (no handles). */
 const SMALL_DXF = [
   "0",
   "SECTION",
@@ -123,7 +122,6 @@ function commandInput(): HTMLInputElement {
   return input;
 }
 
-/** Type a line into the command line and press Enter, as a user would. */
 function typeLine(text: string) {
   const input = commandInput();
   const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
@@ -136,7 +134,6 @@ function typeLine(text: string) {
   });
 }
 
-/** Let async work (a dynamic import, a worker job) finish, up to a few seconds. */
 async function until(done: () => boolean) {
   for (let i = 0; i < 200 && !done(); i++) {
     await act(async () => {
@@ -150,7 +147,6 @@ function promptText(): string {
 }
 
 beforeEach(() => {
-  // jsdom has no canvas: the viewport draws nothing, everything else runs.
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
 });
 
@@ -182,7 +178,6 @@ describe("CAD App", () => {
     });
     renderWithSystem(<App windowId="window-1" host={fakeHost()} />, fake.system);
     await settle();
-    // The history shows the last lines; the note is among them.
     const text = promptText();
     expect(text).toContain("Shown as drawn, not editable here yet");
     for (const part of ["7 dimensions", "5 hatches", "1 leader", "1 table"]) expect(text).toContain(part);
@@ -203,7 +198,6 @@ describe("CAD App", () => {
     typeLine("");
     expect(view.container.querySelector('[data-testid="cad-file-name"]')?.textContent).toBe("plan.dxf •");
     expect(fake.titles.at(-1)).toBe("plan.dxf •");
-    // Closing now asks first.
     expect(fake.closeGuard()).not.toBeNull();
 
     act(() => {
@@ -229,7 +223,6 @@ describe("CAD App", () => {
     typeLine("C");
     typeLine("5,5");
     typeLine("2");
-    // Someone else saves the file meanwhile.
     await fake.system.fs.upload("home", "plan.dxf", new TextEncoder().encode(SMALL_DXF), "plan.dxf");
     act(() => {
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "s", ctrlKey: true, bubbles: true }));
@@ -252,7 +245,6 @@ describe("CAD App", () => {
     await settle();
     clickButtonByLabel("Save as…");
     await until(() => fake.files.has("home:b.dxf"));
-    // Someone else replaces b.dxf with one circle; our edit then meets the conflict.
     await fake.system.fs.upload("home", "b.dxf", new TextEncoder().encode(ONE_CIRCLE), "b.dxf");
     typeLine("L");
     typeLine("0,0");
@@ -353,7 +345,6 @@ describe("CAD App", () => {
     expect(document.querySelector('[role="dialog"]')?.textContent).toContain("Layers");
     clickButton("New layer");
     await settle();
-    // The prompt opens as a second dialog over the layer table.
     const dialogs = document.querySelectorAll('[role="dialog"]');
     const nameInput = dialogs[dialogs.length - 1].querySelector<HTMLInputElement>(
       'input:not([type="radio"]):not([type="checkbox"])',
@@ -383,7 +374,6 @@ describe("CAD App", () => {
     const menu = document.querySelector('[role="menu"][aria-label="More"]');
     const items = [...(menu?.querySelectorAll('[role="menuitemcheckbox"]') ?? [])].map((i) => i.textContent);
     expect(items.slice(0, 3)).toEqual(["Ortho", "Polar tracking", "Object snaps"]);
-    // The snaps and the units are lists of their own, so More stays short on a phone.
     expect(items).not.toContain("Endpoint");
     const row = (name: string) =>
       [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((i) => i.textContent?.startsWith(name));
@@ -428,10 +418,6 @@ describe("CAD App", () => {
   });
 });
 
-/**
- * The suite server's WebSocket as CAD sees it: `reply` decides
- * what comes back for the DWG that was sent.
- */
 type Reply = { binary?: Uint8Array; text?: string; code: number };
 function stubServer(reply: (dwg: Uint8Array) => Reply) {
   const opened: string[] = [];
@@ -467,7 +453,6 @@ const SERVER = {
 };
 const DWG = "AC1032 a drawing the server converts";
 
-/** `system.server` as the desktop gives it, answering with SERVER unless told otherwise. */
 function askableServer(answer: () => Promise<typeof SERVER> = async () => SERVER) {
   return { request: vi.fn(answer) };
 }
@@ -493,7 +478,6 @@ describe("CAD App with DWG", () => {
     expect(view.container.querySelector('[data-testid="cad-file-name"]')?.textContent).toBe("plan.dwg");
     expect(promptText()).toContain("AutoCAD 2018");
     expect(fake.recents).toContain("home:Drawings/plan.dwg");
-    // Opening is not an edit.
     expect(fake.titles.at(-1)).toBe("plan.dwg");
   });
 
@@ -527,7 +511,6 @@ describe("CAD App with DWG", () => {
     expect(new TextDecoder().decode(fake.files.get("home:Drawings/plan.dwg"))).toBe(DWG);
     const saved = readDxf(fake.files.get("home:Drawings/plan.dxf")!).doc;
     expect(saved.all().some((e) => e.kind === "circle")).toBe(true);
-    // The window now edits the DXF: its name, a clean title, and plain saves.
     expect(view.container.querySelector('[data-testid="cad-file-name"]')?.textContent).toBe("plan.dxf");
     expect(fake.titles.at(-1)).toBe("plan.dxf");
   });
@@ -622,12 +605,10 @@ describe("CAD App with DWG", () => {
     expect(document.querySelector('[role="alert"]')?.textContent).toBe(
       "The DWG converter didn't start, so plan.dwg could not be opened. Office's server didn't start: 4 app servers are running already; close one of those apps first. DXF drawings still open.",
     );
-    // The drawing area still takes commands.
     typeLine("C");
     typeLine("5,5");
     typeLine("2");
     expect(fake.titles.at(-1)).toBe("Drawing1.dxf •");
-    // The next DWG asks again, and this time the server starts.
     server.request.mockImplementation(async () => SERVER);
     act(() => fake.deliverIntent({ root: "home", openPath: "room.dwg" }));
     await until(() => view.container.querySelector('[data-testid="cad-file-name"]')?.textContent === "room.dwg");

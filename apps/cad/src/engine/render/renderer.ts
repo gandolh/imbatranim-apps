@@ -1,9 +1,3 @@
-/**
- * The Canvas 2D renderer. Per frame: ask the R-tree for what is on screen,
- * bucket the display items by style (colour + linetype), and stroke each
- * bucket as one path, so 10,000 lines cost a handful of `stroke()` calls.
- * Fills go first, text last. World → screen happens here, in doubles.
- */
 import { arcEnd, arcStart, type ArcSeg, type LineSeg, type Seg } from "../geom/seg";
 import type { Vec } from "../geom/vec";
 import type { CadDocument } from "../model/document";
@@ -17,17 +11,14 @@ export type RenderStats = {
   visible: number;
   items: number;
   ms: number;
-  /** Milliseconds per phase: culling and bucketing, fills, strokes, text. */
   phases: { collect: number; fills: number; strokes: number; text: number };
 };
 
 export const TEXT_FONT = "Arial, Helvetica, sans-serif";
-/** Segments per stroke() call. */
 const STROKE_CHUNK = 1024;
 
 type Bucket = { style: StyleRef; items: DisplayItem[] };
 
-/** Stroke one item into the current path. */
 export function traceItem(ctx: CanvasRenderingContext2D, view: View, item: DisplayItem): void {
   const s = view.scale;
   const ox = view.width / 2 - view.cx * s;
@@ -107,7 +98,6 @@ function traceSeg(
     const bx = X(seg.b.x);
     const by = Y(seg.b.y);
     if (pen && Math.abs(pen.x - ax) < 0.01 && Math.abs(pen.y - ay) < 0.01) {
-      // A vertex under half a pixel from the last one adds nothing on screen.
       if (Math.abs(bx - pen.x) < 0.5 && Math.abs(by - pen.y) < 0.5) return pen;
       ctx.lineTo(bx, by);
       return { x: bx, y: by };
@@ -144,14 +134,11 @@ function traceSeg(
   return sEnd;
 }
 
-/** Glyphs are drawn from one font size and scaled, so `ctx.font` is set once per pass. */
 const REF_PX = 100;
-/** Below this height (px) text is drawn as one stroke along its line: glyphs that small cannot be read. */
 export const GREEK_PX = 4;
 
 type TextItem = Extract<DisplayItem, { t: "text" }>;
 
-/** Draw text items of one colour: glyphs where readable, a greeked stroke where not. */
 export function drawTexts(
   ctx: CanvasRenderingContext2D,
   view: View,
@@ -224,7 +211,6 @@ export class Renderer {
     this.cache = cache;
   }
 
-  /** Visible entity handles (layer on and thawed), culled to the view. */
   visibleHandles(view: View): string[] {
     const handles = this.index.search(view.worldBox(2));
     const out: string[] = [];
@@ -287,7 +273,6 @@ export class Renderer {
     for (const b of strokes.values()) {
       ctx.strokeStyle = hex(b.style.rgb);
       ctx.setLineDash(dashFor(b.style.linetype, b.style.linetypeScale, view.scale) ?? []);
-      // Chrome strokes one huge, dense path far slower than several small ones.
       let n = 0;
       ctx.beginPath();
       for (const item of b.items) {

@@ -1,20 +1,3 @@
-/**
- * Organize view — the page-grid mode (mounted in Pdf's `organize` branch).
- * Rotate / delete / reorder (drag) / insert / extract pages (Pages), and
- * merge / split whole documents (Assemble). Every structural edit runs through
- * the editor's `syncRaster` (`doc.save()` + `reloadDocument()`) so the grid, the
- * reader and the thumbnails all reflect the new page order.
- *
- * Split/extract produce NEW documents (downloaded); merge/insert/rotate/delete/
- * reorder mutate the working document in place.
- *
- * KNOWN edge (worked around): pending overlay-only annotations resolve their
- * target page at commit time, so they are flushed to real page objects
- * (`flushPending`) BEFORE any structural op — otherwise a reorder would strand
- * them on the wrong page.
- *
- * Rebuilt in the OS design language: `Button` + lucide icons + Tailwind tokens.
- */
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { JSX } from "react";
 import type { PdfDoc } from "@pdfcore/engine";
@@ -46,16 +29,13 @@ export function OrganizeView(): JSX.Element {
   const { doc, docName, pageCount, pageDims, renderEpoch, setMode } = ctrl;
   const { syncRaster, addedIds, busy } = useEditor();
 
-  const [selected, setSelected] = useState<Set<number>>(new Set()); // 0-based
+  const [selected, setSelected] = useState<Set<number>>(new Set());
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [dragOver, setDragOver] = useState<number | null>(null);
   const [everyN, setEveryN] = useState("1");
 
   const base = (docName || "document").replace(/\.pdf$/i, "");
 
-  // Drop selections that no longer exist after a structural change — the
-  // "adjust state on prop change during render" pattern (not an effect), so the
-  // OS lint's set-state-in-effect rule stays satisfied.
   const [lastCount, setLastCount] = useState(pageCount);
   if (pageCount !== lastCount) {
     setLastCount(pageCount);
@@ -78,16 +58,10 @@ export function OrganizeView(): JSX.Element {
 
   const selectedPages1 = [...selected].sort((a, b) => a - b).map((i) => i + 1);
 
-  // Bake any pending (overlay-only) annotations into real page objects first, so
-  // a structural op moves them with their page (and extract/split include them).
   const flushPending = async () => {
     if (addedIds.size) await syncRaster();
   };
 
-  // Every structural op goes through here. It catches — `syncRaster`/the op can
-  // reject (a save or reload failure), and an un-awaited rejection would show
-  // nothing at all: the grid would just not change and the user would not know
-  // why (M6).
   const run = async (op: () => void | Promise<void>) => {
     try {
       await flushPending();
@@ -118,13 +92,6 @@ export function OrganizeView(): JSX.Element {
     void run(() => doc.pages.reorder(from, target));
   };
 
-  // Merge another PDF's pages. Reads through the OS filesystem (the OS pick
-  // portal + fs.read), NOT a native `<input type=file>` — that browses the
-  // HOST machine, the exact pattern removed from Open. The raw
-  // `pickOpen` on purpose (not the SDK `useFileDialog`): this picks a SECOND
-  // PDF to merge into the open one, and `useFileDialog` latches every choice
-  // into the open-intent store, which would REPLACE the current document
-  // instead of merging into it.
   const mergeFromOs = async () => {
     const choice = await system.fs.pickOpen({ title: "Merge a PDF", extensions: ["pdf"] });
     if (!choice) return;
@@ -164,7 +131,6 @@ export function OrganizeView(): JSX.Element {
 
   return (
     <div className="bg-desk flex h-full min-h-0 flex-col">
-      {/* Toolbar */}
       <div className="border-outline-variant bg-surface-container-low min-h-appbar flex shrink-0 flex-wrap items-center gap-[4px] border-b px-[6px] py-[4px]">
         <Button
           variant="default"
@@ -239,7 +205,6 @@ export function OrganizeView(): JSX.Element {
         </Button>
       </div>
 
-      {/* Grid */}
       <div
         className="organize__grid grid min-h-0 flex-1 content-start gap-4 overflow-auto p-4"
         style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${CARD_W}px, 1fr))` }}

@@ -13,8 +13,6 @@ describe("extensionOf", () => {
   });
 
   it("does not treat a leading dot as an extension", () => {
-    // `.gitignore` is a name, not an extension — otherwise a dotfile would be
-    // refused with a message about a format called "gitignore".
     expect(extensionOf(".gitignore")).toBe("");
   });
 });
@@ -32,8 +30,6 @@ describe("unsupportedReason", () => {
   });
 
   it("points at the app that does own the format", () => {
-    // A refusal that does not answer "then where does this open?" is a dead end
-    // with better manners.
     expect(unsupportedReason("a.txt")).toContain("Notepad");
     expect(unsupportedReason("a.md")).toContain("Markdown Editor");
     expect(unsupportedReason("a.xlsx")).toContain("Sheets");

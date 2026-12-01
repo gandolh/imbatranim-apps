@@ -1,24 +1,8 @@
-/**
- * Typed point entry, as AutoCAD's command line takes it:
- *
- * - `x,y`         absolute (a third value, z, is accepted and dropped)
- * - `@dx,dy`      relative to the last point
- * - `@d<a`        relative polar: distance and angle in degrees, CCW from +X
- * - `d<a`         absolute polar, from the origin
- * - `@`           the last point itself
- * - `#x,y`, `*x,y` absolute (there is no UCS, so these equal `x,y`)
- * - `d`           a bare distance: direct distance entry along the cursor
- *
- * Each value is read in the drawing's units (`5'6"` in architectural).
- */
 import { polar, type Vec } from "../geom/vec";
 import { parseAngle, parseDistance } from "../model/units";
 import type { Units } from "../model/types";
 
-export type TypedPoint =
-  | { kind: "point"; p: Vec }
-  /** A distance with no direction: the caller applies it along the cursor from the base point. */
-  | { kind: "direct"; distance: number };
+export type TypedPoint = { kind: "point"; p: Vec } | { kind: "direct"; distance: number };
 
 export function parsePointInput(text: string, units: Units, last: Vec | null): TypedPoint | null {
   let t = text.trim().replace(/\s+/g, "");

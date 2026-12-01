@@ -1,17 +1,8 @@
-/**
- * CSS for slide text, shared by the drawn view (React) and the in-place text
- * editor (DOM it builds once). Values carry their units so the same records
- * work as React style objects and as `element.style` assignments.
- *
- * Sizes: a point is 12700 EMU, so a run of `s` points is `s × 12700 × scale`
- * pixels, where `scale` is pixels per EMU.
- */
 import { css } from "../engine/color";
 import type { Bullet, Paragraph, RunStyle, TextBody } from "../engine/model";
 
 export const EMU_PER_PT = 12700;
 
-/** Metric-compatible fallbacks for the fonts decks use most, then a generic family. */
 const FALLBACKS: Record<string, string> = {
   calibri: "Carlito",
   "calibri light": "Carlito",
@@ -62,7 +53,6 @@ export function runCss(style: RunStyle, scale: number, fontScale: number): Css {
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
-/** The CSS of a paragraph block; `first` drops its space before, as PowerPoint does. */
 export function paragraphCss(p: Paragraph, body: TextBody, scale: number, first: boolean): Css {
   const firstRun = p.runs.find((r) => r.kind !== "br");
   const basePx = (firstRun?.style.sizePt ?? p.endStyle.sizePt) * body.fontScale * EMU_PER_PT * scale;
@@ -78,7 +68,6 @@ export function paragraphCss(p: Paragraph, body: TextBody, scale: number, first:
     paddingLeft: `${round(p.marL * scale)}px`,
     textIndent: `${round(p.indent * scale)}px`,
     direction: p.rtl ? "rtl" : "ltr",
-    // The empty-paragraph and typed-text style lives on the block itself.
     ...runCss(p.endStyle, scale, body.fontScale),
   };
   delete out.verticalAlign;
@@ -93,7 +82,6 @@ export function paragraphCss(p: Paragraph, body: TextBody, scale: number, first:
   return out;
 }
 
-/** The CSS of a text box's container (insets, anchoring, wrapping, direction). */
 export function bodyCss(body: TextBody, scale: number): Css {
   const out: Css = {
     position: "absolute",
@@ -122,7 +110,6 @@ export function bulletCss(b: Bullet, p: Paragraph, body: TextBody, scale: number
   const run = p.runs.find((r) => r.kind !== "br");
   const style = run?.style ?? p.endStyle;
   const out = runCss(style, scale, body.fontScale * b.sizePct);
-  // Symbol-font bullets are drawn as the Unicode character they stand for, in the run's font.
   if (b.font && !/wingdings|webdings|symbol/i.test(b.font)) out.fontFamily = fontStack(b.font);
   if (b.color) out.color = css(b.color);
   out.fontWeight = style.bold ? "700" : "400";
@@ -136,7 +123,6 @@ export function bulletCss(b: Bullet, p: Paragraph, body: TextBody, scale: number
   return out;
 }
 
-/** The text a bullet shows. Symbol-font bullets map to the Unicode they stand for. */
 export function bulletText(b: Bullet): string {
   if (b.kind === "number") return b.text;
   const font = (b.font ?? "").toLowerCase();

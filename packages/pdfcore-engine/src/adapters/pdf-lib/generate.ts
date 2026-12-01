@@ -7,11 +7,6 @@ import type {
 } from "../../api/types.js";
 import type { PdfLibDocument } from "./document.js";
 
-/**
- * `pdf-lib`-backed Generate adapter. A STUB — the Studio-era working
- * implementation was intentionally dropped in the re-scaffold; document
- * creation is fleshed out when a consumer needs it. Throws {@link NotImplemented}.
- */
 export class PdfLibGenerate implements Generate {
   constructor(_doc: PdfLibDocument) {}
 

@@ -81,7 +81,6 @@ describe("activeEnvironment", () => {
   });
 
   it("is null when the selected one has been deleted", () => {
-    // A dangling id must not crash the send path.
     expect(activeEnvironment(data("gone"))).toBeNull();
   });
 });
@@ -95,8 +94,6 @@ describe("exportableEnvironments — secrets do not leave", () => {
   ];
 
   it("blanks a secret value but keeps its name", () => {
-    // Keeping the name is the point: the recipient fills in their own token, and a
-    // variable that vanished entirely would leave `{{token}}` failing unexplained.
     const [out] = exportableEnvironments(source);
     expect(out.vars.map((v) => [v.name, v.value])).toEqual([
       ["host", "https://api"],
@@ -179,7 +176,6 @@ describe("withVars", () => {
 
 describe("bearerHeader", () => {
   it("writes a template reference, never the token itself", () => {
-    // The whole point of the helper: the saved request is safe to export.
     expect(bearerHeader("apiToken")).toEqual({
       name: "Authorization",
       value: "Bearer {{apiToken}}",
@@ -204,7 +200,6 @@ describe("basicHeader", () => {
   });
 
   it("refuses a {{variable}} loudly instead of encoding the placeholder", () => {
-    // Encoding `{{token}}` would produce a header that is nonsense but looks fine.
     const result = basicHeader("alice", "{{password}}");
     expect("error" in result).toBe(true);
     const other = basicHeader("{{user}}", "p");

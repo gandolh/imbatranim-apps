@@ -10,16 +10,6 @@ import type {
 import { loadPdfjsTask } from "./document.js";
 import { searchDocument } from "./search.js";
 
-/**
- * `pdfjs-dist`-backed Text adapter (isomorphic — DEC-40 drops the old Node-only
- * `pdf.js-extract` split; `getTextContent()` gives positional text on both
- * platforms). pdf.js text items carry a transform matrix `[a,b,c,d,e,f]` where
- * `(e,f)` is the position in PDF user space (origin bottom-left), so extracted
- * coordinates already agree with pdf-lib's draw origin.
- *
- * `search` delegates to `./search.js` — see that module for the
- * matching/rect algorithm; here we just own the document handle.
- */
 export class PdfjsText implements Text {
   readonly #bytes: Uint8Array;
   #task: PDFDocumentLoadingTask | undefined;
@@ -77,7 +67,6 @@ export class PdfjsText implements Text {
     return searchDocument(doc, query, opts);
   }
 
-  /** Release the pdf.js document + its worker-side memory. Idempotent. */
   dispose(): void {
     void this.#task?.destroy();
     this.#task = undefined;

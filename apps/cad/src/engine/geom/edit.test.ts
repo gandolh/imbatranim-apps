@@ -77,7 +77,6 @@ describe("OFFSET", () => {
   });
 
   it("offsets a polyline arc segment and recomputes its bulge", () => {
-    // A slot: straight, half circle (bulge 1), straight back, half circle.
     const slot: PolylineEntity = {
       ...props,
       handle: "5",
@@ -125,7 +124,6 @@ describe("TRIM", () => {
   });
 
   it("trims the 0.2 overhang at an offset room corner", () => {
-    // Inner wall lines after OFFSET 0.2 of a 10×8 room: they cross near each corner.
     const bottom = line("b", 0, 0.2, 10, 0.2);
     const left = seg(0.2, 0, 0.2, 8);
     const right = seg(9.8, 0, 9.8, 8);
@@ -143,7 +141,6 @@ describe("TRIM", () => {
     const c: CircleEntity = { ...props, handle: "2", kind: "circle", c: P(0, 0), r: 5 };
     const r = ok(trimCurve(c, P(5, 0), [seg(0, -10, 0, 10)]));
     const [arc] = r.pieces as Extract<CurveShape, { kind: "arc" }>[];
-    // Cut at 90° and 270°; the right half (around 0°) goes, the left half stays.
     expect(arc.start).toBeCloseTo(Math.PI / 2, 12);
     expect(arc.end).toBeCloseTo((3 * Math.PI) / 2, 12);
   });
@@ -176,8 +173,6 @@ describe("TRIM", () => {
     const r = ok(trimCurve(rect, P(5, 0), [seg(3, -1, 3, 9), seg(7, -1, 7, 9)]));
     const [pl] = r.pieces as PolylineEntity[];
     expect(pl.closed).toBe(false);
-    // Only the piece between the cuts either side of the pick goes: the top edge,
-    // crossed by the same edges, stays whole.
     const want = [P(7, 0), P(10, 0), P(10, 8), P(0, 8), P(0, 0), P(3, 0)];
     expect(pl.vertices).toHaveLength(want.length);
     pl.vertices.forEach((v, i) => expectPoint(v, want[i].x, want[i].y));
@@ -269,7 +264,6 @@ describe("FILLET", () => {
 
   it("radius 1 at a 45° corner", () => {
     const r = ok(fillet(line("1", 0, 0, 10, 0), P(5, 0), line("2", 0, 0, 10, 10), P(5, 5), 1));
-    // Tangent distance from the corner: r / tan(22.5°).
     const d = 1 / Math.tan(Math.PI / 8);
     expectPoint((r.first as Extract<CurveShape, { kind: "line" }>).b, d, 0);
     expectPoint((r.second as Extract<CurveShape, { kind: "line" }>).b, d * Math.SQRT1_2, d * Math.SQRT1_2);
@@ -308,11 +302,9 @@ describe("FILLET", () => {
       start: 0,
       end: Math.PI,
     };
-    // The line is kept left of the circle, the arc above: the fillet sits outside the circle.
     const r = ok(fillet(line("1", -10, 0, 10, 0), P(-8, 0), a, P(-3, 4), 1));
     const f = r.arc!;
     expect(f.r).toBeCloseTo(1, 12);
-    // Tangent to y = 0 from above (centre y = 1) and to the circle from outside (|c| = 5 + 1).
     expect(f.c.y).toBeCloseTo(1, 9);
     expect(Math.hypot(f.c.x, f.c.y)).toBeCloseTo(6, 9);
     expect(f.c.x).toBeCloseTo(-Math.sqrt(35), 9);

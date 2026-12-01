@@ -4,11 +4,6 @@ import type { KitAppProps } from "@imbatranim-office/shared";
 import { Editor } from "./editor/Editor";
 import { useDeckFile } from "./shell/useDeckFile";
 
-/**
- * Slides: opens a .pptx, draws it with its own renderer, edits it, and saves
- * it by patching the package in place (corpus/wiki/slides.md). The desktop
- * renders this component in the window, with its own React and kit.
- */
 export function App(_props: KitAppProps) {
   const doc = useDeckFile();
   const { state } = doc;

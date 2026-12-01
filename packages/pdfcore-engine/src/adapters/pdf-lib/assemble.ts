@@ -5,15 +5,6 @@ import type { PdfBytes } from "../../api/types.js";
 import type { PdfLibDocument } from "./document.js";
 import { copyPagesInto, subsetToBytes } from "./util.js";
 
-/**
- * `pdf-lib`-backed Assemble adapter — merge/split.
- *
- * v1 keeps merge simple: pages (content + resources, size, rotation) are
- * copied via the shared `copyPagesInto` helper. AcroForm field-name
- * collisions across merged sources are not de-duplicated in v1 — if it
- * surfaces as a problem, it's a follow-up for the Forms capability
- * to reconcile.
- */
 export class PdfLibAssemble implements Assemble {
   private readonly doc: PdfLibDocument;
 
@@ -24,7 +15,6 @@ export class PdfLibAssemble implements Assemble {
   async merge(...sources: PdfBytes[]): Promise<void> {
     const dest = this.doc.pdfLibDocument;
     for (const source of sources) {
-      // pdf-lib mutates its input view; copy so callers keep their buffer.
       const src = await PDFDocument.load(new Uint8Array(source));
       const indices = src.getPages().map((_, i) => i);
       await copyPagesInto(dest, src, indices);

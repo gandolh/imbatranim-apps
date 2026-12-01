@@ -13,14 +13,6 @@ import {
 } from "@imbatranim-office/shared/testing";
 import { App } from "./App";
 
-/**
- * pdf.js, at the reader's boundary (reader/pdfjs.ts): jsdom has no worker and
- * no canvas, and what is under test here is the app around the renderer, the
- * way the desktop renders it. The fake measures pages with pdf-lib and records
- * every draw. The engine (`@pdfcore/engine`: pdf-lib for writes, pdf.js's
- * Node build for text and outline) is the real one, loaded through
- * app/engine.ts, which the spy below wraps to see when it is asked for.
- */
 const events = vi.hoisted(() => ({ log: [] as string[], disposed: 0 }));
 
 vi.mock("./reader/pdfjs", async () => {
@@ -83,9 +75,6 @@ vi.mock("./reader/pdfjs", async () => {
   };
 });
 
-// The engine's browser entry imports pdf.js's GlobalWorkerOptions, and pdf.js's
-// browser build needs DOMMatrix, which jsdom lacks: its Node build (the one
-// the engine's own `#pdfjs` picks under Vitest) stands in.
 vi.mock("pdfjs-dist", () => import("pdfjs-dist/legacy/build/pdf.mjs"));
 
 vi.mock("./app/engine", async (importOriginal) => {
@@ -99,7 +88,6 @@ vi.mock("./app/engine", async (importOriginal) => {
   };
 });
 
-/** A small PDF with text on every page and two form fields, one already filled. */
 async function pdfBytes(pages = 3): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.setTitle("Fixture report");
@@ -122,7 +110,6 @@ const PATH = "Documents/report.pdf";
 const opened = { root: "home", openPath: PATH };
 
 beforeAll(() => {
-  // jsdom lays nothing out: give the reader a window-sized viewport.
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -151,7 +138,6 @@ beforeAll(() => {
     configurable: true,
     get: () => 500,
   });
-  // jsdom has no scrolling: keep the positions, so the reader can read them back.
   HTMLElement.prototype.scrollTo = function (this: HTMLElement, opts?: ScrollToOptions | number) {
     if (typeof opts === "object") this.scrollTop = opts.top ?? this.scrollTop;
   };
@@ -161,13 +147,6 @@ beforeAll(() => {
   HTMLElement.prototype.scrollIntoView = () => {};
 });
 
-/**
- * The engine's chunk, warmed once. Its first import (pdf-lib and pdf.js's Node
- * build) and pdf.js's first parse cost about half a second alone and several
- * under a full run, which the first test would pay inside `openDocument`'s
- * wait. Importing the module directly never calls `loadEngine`, so the order
- * the first test checks (the engine asked for after the first draw) holds.
- */
 beforeAll(async () => {
   const { PdfDoc } = await import("./app/engineModule");
   const doc = await PdfDoc.load(await pdfBytes(1));
@@ -185,7 +164,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** Settle until `ready()` holds: file reads, pdf.js, the engine's chunk and its parse are all async. */
 async function until(ready: () => boolean, what: string) {
   for (let i = 0; i < 200; i++) {
     if (ready()) return;
@@ -196,7 +174,6 @@ async function until(ready: () => boolean, what: string) {
   throw new Error(`timed out waiting for ${what}`);
 }
 
-/** Read, parse, draw, then wait for the engine, which loads after the first paint. */
 async function openDocument() {
   await until(() => {
     const search = document.querySelector<HTMLInputElement>('input[type="search"]');
@@ -205,7 +182,6 @@ async function openDocument() {
   await settle();
 }
 
-/** Show the Forms tab and wait for its fields. */
 async function openForms(count: number): Promise<HTMLInputElement[]> {
   act(() => {
     [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
@@ -236,7 +212,6 @@ function type(input: HTMLInputElement, value: string) {
   });
 }
 
-/** Record every top-level member of the handle the app reaches for: its capabilities. */
 function recordingHandle(system: SystemHandle): { system: SystemHandle; used: Set<string> } {
   const used = new Set<string>();
   const proxy = new Proxy(system, {
@@ -264,10 +239,8 @@ describe("PDF, as a kit app", () => {
     expect(events.log.indexOf("engine")).toBeGreaterThan(firstDraw);
     expect(fake.titles.at(-1)).toBe("report.pdf");
     expect(view.container.textContent).toContain("of 3");
-    // The engine is in: search and the text layer work, Save waits for an edit.
     const search = view.container.querySelector<HTMLInputElement>('input[type="search"]')!;
     expect(search.disabled).toBe(false);
-    // The text layer follows the engine with its own extraction, a step later.
     await until(() => !!view.container.querySelector(".pdfcore-text-layer span"), "the text layer");
     expect(view.container.querySelector(".pdfcore-text-layer span")?.textContent).toContain(
       "Page 1 of the quarterly report",
@@ -282,7 +255,6 @@ describe("PDF, as a kit app", () => {
       files: { [`home:${PATH}`]: await pdfBytes() },
       intent: opened,
     });
-    // Hold the read open: a walk in the OS found pdf.js waiting for the bytes.
     let release: () => void = () => {};
     const held = new Promise<void>((resolve) => (release = resolve));
     const read = fake.system.fs.readWithVersion.bind(fake.system.fs);
@@ -319,7 +291,6 @@ describe("PDF, as a kit app", () => {
 
     const inputs = await openForms(2);
     expect(inputs).toHaveLength(2);
-    // The field's /MaxLen reaches the input, so it cannot be overfilled.
     expect(inputs[1].maxLength).toBe(20);
     expect(inputs[0].maxLength).toBe(-1);
     type(inputs[0], "Jane Q. Public");
@@ -346,7 +317,6 @@ describe("PDF, as a kit app", () => {
     renderWithSystem(<App windowId="window-1" host={fakeHost()} />, fake.system);
     await openDocument();
     type((await openForms(2))[0], "Mine");
-    // Someone else saves the file after PDF read it.
     const theirs = new TextEncoder().encode("theirs");
     await fake.system.fs.upload("home", PATH, theirs, "report.pdf");
 
@@ -376,7 +346,6 @@ describe("PDF, as a kit app", () => {
     const view = renderWithSystem(<App windowId="window-1" host={fakeHost()} />, fake.system);
     await openDocument();
     const label = () => view.container.querySelector('[aria-live="polite"]')!.textContent;
-    // Fit width: (800 - 32) px over a 612 pt page at 96/72 px per pt.
     expect(label()).toBe("94%");
     act(() => buttonLabelled("Zoom in (+)").click());
     expect(label()).toBe("100%");
@@ -408,7 +377,6 @@ describe("PDF, as a kit app", () => {
     press("f");
     press("s");
     await until(() => recorded.used.has("notify"), "the save notification");
-    // What the desktop's scoped handle always grants (OS scopeHandle's ALWAYS).
     const always = ["protocolVersion", "appId", "windowId", "window", "appearance", "on"];
     const capabilities = [...recorded.used].filter((p) => !always.includes(p)).sort();
     expect(capabilities).toEqual(["fs", "intents", "notify"]);

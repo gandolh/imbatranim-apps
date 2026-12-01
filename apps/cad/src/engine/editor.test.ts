@@ -7,7 +7,6 @@ import type { Entity, LineEntity } from "./model/types";
 
 const P = (x: number, y: number) => ({ x, y });
 
-/** An editor with a 1000×800 view showing x 0..20 (50 px per unit). */
 function editor(): Editor {
   const ed = new Editor();
   ed.resize(1000, 800);
@@ -39,7 +38,6 @@ function expectLine(l: LineEntity | undefined, ax: number, ay: number, bx: numbe
   expect(l!.b.y).toBeCloseTo(by, 9);
 }
 
-/** The 10×8 room of the acceptance walk: four walls drawn with typed coordinates. */
 function drawRoom(ed: Editor) {
   type(ed, "L", "0,0", "@10,0", "@0,8", "@-10,0", "C");
 }
@@ -51,7 +49,6 @@ describe("typed coordinates and snaps (the spike)", () => {
     const [a, b] = lines(ed);
     expectLine(a, 0, 0, 4, 0);
     expectLine(b, 4, 0, 4, 3);
-    // A second line from (8,8), ending on a click 0.1 unit off the corner: it lands on (4,3).
     type(ed, "L", "8,8");
     click(ed, P(4.08, 3.06));
     ed.submit("");
@@ -67,7 +64,6 @@ describe("typed coordinates and snaps (the spike)", () => {
     click(ed, P(2.6, 0.05));
     click(ed, P(5.1, 0.08));
     ed.submit("");
-    // Both clicks: the first near (2.5,0) has no midpoint nearby, so it is the raw point.
     const l = lines(ed)[2];
     expect(l.b.x).toBeCloseTo(5, 9);
     expect(l.b.y).toBeCloseTo(0, 9);
@@ -140,7 +136,6 @@ describe("commands", () => {
     expect(inner).toHaveLength(4);
     expectLine(inner[0], 0, 0.2, 10, 0.2);
     expectLine(inner[1], 9.8, 0, 9.8, 8);
-    // TRIM the eight 0.2 overhangs where the inner walls cross.
     type(ed, "TR");
     for (const p of [
       P(0.1, 0.2),
@@ -159,7 +154,6 @@ describe("commands", () => {
     expectLine(trimmed[1], 9.8, 0.2, 9.8, 7.8);
     expectLine(trimmed[2], 9.8, 7.8, 0.2, 7.8);
     expectLine(trimmed[3], 0.2, 7.8, 0.2, 0.2);
-    // One undo step per command: TRIM goes back as a whole.
     ed.undo();
     expectLine(ed.doc.entities.get(inner[0].handle) as LineEntity, 0, 0.2, 10, 0.2);
   });
@@ -244,7 +238,6 @@ describe("commands", () => {
     type(ed, "-LAYER", "M", "WALLS", "");
     expect(ed.doc.currentLayer).toBe("WALLS");
     expect(lines(ed).every((l) => l.layer === "0")).toBe(true);
-    // A window round the whole room (left to right) selects the four walls.
     const a = ed.view.toScreen(P(-1, -1));
     const b = ed.view.toScreen(P(11, 9));
     ed.pointerMove(a);
@@ -283,7 +276,6 @@ describe("commands", () => {
     expect(ed.state.commandName).toBe("GRIP");
     type(ed, "6,3");
     expectLine(ed.doc.entities.get(h) as LineEntity, 0, 0, 6, 3);
-    // The midpoint grip moves the whole line.
     click(ed, P(3, 1.5));
     expect(ed.state.commandName).toBe("GRIP");
     type(ed, "@1,0");
@@ -364,7 +356,6 @@ describe("commands", () => {
 });
 
 describe("TRIM and EXTEND pick the short stub at a corner", () => {
-  /** The 10×8 room and its walls offset 0.2 inward, at the given scale (px per unit). */
   function offsetRoom(scale: number) {
     const ed = editor();
     ed.view.scale = 200;
@@ -383,16 +374,11 @@ describe("TRIM and EXTEND pick the short stub at a corner", () => {
     return { ed, walls, inner };
   }
 
-  /**
-   * A pick 2 px into the stub from where it meets the wall and 3 px beside it,
-   * on the room's side: the wall is nearer than the stub.
-   */
   function nearCorner(ed: Editor, [wallEnd, into, inward]: Stub): Vec {
     const px = 1 / ed.view.scale;
     return P(wallEnd.x + (into.x * 2 + inward.x * 3) * px, wallEnd.y + (into.y * 2 + inward.y * 3) * px);
   }
 
-  /** Where a 0.2 overhang meets the wall, the way along it, and the room's side of it. */
   type Stub = [Vec, Vec, Vec];
   const STUBS: Stub[] = [
     [P(0, 0.2), P(1, 0), P(0, 1)],
@@ -405,7 +391,6 @@ describe("TRIM and EXTEND pick the short stub at a corner", () => {
     [P(0.2, 0), P(0, 1), P(1, 0)],
   ];
 
-  // The walk's stubs were 6–13 px long: 30 to 65 px per unit.
   it.each([30, 50, 65])(
     "trims each of the eight stubs from a pick 2 px from its corner, the wall 2 px away (%i px/unit)",
     (scale) => {
@@ -414,7 +399,6 @@ describe("TRIM and EXTEND pick the short stub at a corner", () => {
       for (const stub of STUBS) {
         const [wallEnd] = stub;
         click(ed, nearCorner(ed, stub));
-        // The walls are untouched: the stub went, not the wall beside it.
         for (const w of walls) expect(ed.doc.entities.get(w.handle), `${wallEnd.x},${wallEnd.y}`).toBe(w);
         expect(lines(ed)).toHaveLength(8);
       }
@@ -428,7 +412,6 @@ describe("TRIM and EXTEND pick the short stub at a corner", () => {
   );
 
   it("trims the wall from a pick in its middle, the parallel inner wall inside the pick box", () => {
-    // At 20 px per unit the inner wall is 4 px off: both are candidates.
     const { ed, walls, inner } = offsetRoom(20);
     type(ed, "TR");
     click(ed, P(5, 0.08));
@@ -480,7 +463,6 @@ describe("the first fit", () => {
   it("waits for a real window size before fitting the drawing", () => {
     const ed = new Editor();
     ed.doc.add(ed.doc.create({ kind: "line", a: { x: 1000, y: 1000 }, b: { x: 1200, y: 1100 } }));
-    // A window not laid out yet.
     ed.resize(0, 0);
     ed.resize(800, 600);
     const s = ed.view.toScreen({ x: 1100, y: 1050 });

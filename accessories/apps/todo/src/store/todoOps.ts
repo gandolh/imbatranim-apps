@@ -1,24 +1,15 @@
 import type { Filter, Todo, TodoInput, TodoList, TodoPatch } from "../types";
 import type { TodoState } from "./todoFiles";
 
-/**
- * What Todo does to its state, as pure functions: the rules the OS's
- * `todos` module kept when the rows lived in its database, now applied in
- * the app before its files are written.
- */
-
-/** Bounded so a task cannot become a document. */
 export const MAX_TEXT = 500;
 export const MAX_LIST_NAME = 100;
 
-/** `listId: null` means "All lists". */
 export type Scope = { filter: Filter; listId: number | null };
 
 type Change<R> = { next: TodoState; result: R };
 
 const byPosition = (a: Todo | TodoList, b: Todo | TodoList) => a.position - b.position || a.id - b.id;
 
-/** The time as the database wrote it (`YYYY-MM-DD HH:MM:SS`, UTC), so old and new tasks sort alike. */
 export function timestamp(now = new Date()): string {
   return now.toISOString().slice(0, 19).replace("T", " ");
 }
@@ -43,10 +34,6 @@ function assertList(state: TodoState, id: number): void {
 const nextId = (rows: { id: number }[]) => rows.reduce((max, r) => Math.max(max, r.id), 0) + 1;
 const nextPosition = (rows: { position: number }[]) => rows.reduce((max, r) => Math.max(max, r.position), 0) + 1;
 
-/**
- * Todos in one scope, by their manual position. Sorting by due date or
- * creation is the window's job (`sort.ts`).
- */
 export function todosIn(state: TodoState, scope: Scope): Todo[] {
   return state.todos
     .filter((t) => (scope.filter === "active" ? !t.completed : scope.filter === "completed" ? t.completed : true))
@@ -72,10 +59,6 @@ export function createTodo(state: TodoState, input: TodoInput, now = new Date())
   return { next: { ...state, todos: [...state.todos, todo] }, result: todo };
 }
 
-/**
- * Apply a patch. `dueAt` and `listId` may be `null`, which clears them: "no
- * due date" and "not filed" are values, not absences.
- */
 export function updateTodo(state: TodoState, id: number, patch: TodoPatch, now = new Date()): Change<Todo> {
   const existing = state.todos.find((t) => t.id === id);
   if (!existing) throw new Error(`Todo ${id} not found`);
@@ -95,12 +78,6 @@ export function updateTodo(state: TodoState, id: number, patch: TodoPatch, now =
   };
 }
 
-/**
- * Reorder, treating `ids` as a **relative** reordering of a subset: the
- * Active tab or one list hands over only its own rows. Every task is
- * numbered 1..N first, then the given ones take the slots they already
- * held, in their new order; rows the window cannot see keep their places.
- */
 export function reorderTodos(state: TodoState, ids: number[]): Change<void> {
   const all = [...state.todos].sort(byPosition);
   const known = new Set(all.map((t) => t.id));
@@ -123,7 +100,6 @@ export function deleteTodo(state: TodoState, id: number): Change<void> {
   return { next: { ...state, todos: state.todos.filter((t) => t.id !== id) }, result: undefined };
 }
 
-/** Delete every completed task, in one list or all of them. */
 export function clearCompleted(state: TodoState, listId: number | null): Change<{ deleted: number }> {
   const gone = (t: Todo) => t.completed && (listId === null || t.listId === listId);
   const deleted = state.todos.filter(gone).length;
@@ -146,7 +122,6 @@ export function renameList(state: TodoState, id: number, name: string): Change<T
   return { next: { ...state, lists }, result: lists.find((l) => l.id === id) as TodoList };
 }
 
-/** Delete a list and keep its tasks, unfiled: deleting a list never deletes the work in it. */
 export function deleteList(state: TodoState, id: number, now = new Date()): Change<{ unfiled: number }> {
   assertList(state, id);
   let unfiled = 0;

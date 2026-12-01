@@ -10,7 +10,6 @@ const SUCCESS = 3;
 const NOT_EXECUTED = 2;
 const INITIAL = 0;
 
-/** Univer's two notifications, fired by hand. */
 function events() {
   const starts = new Set<(force: boolean) => void>();
   const ends = new Set<(state: number) => void>();
@@ -61,7 +60,6 @@ describe("the first calculation", () => {
     e.start();
     expect(first.pending()).toBe(true);
     const wait = first.whenDone(60_000);
-    // An edit lands: Univer stops the run and starts it again with the edit added.
     e.end(STOP_EXECUTION);
     e.start();
     expect(await settled(wait)).toBe(false);

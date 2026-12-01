@@ -11,13 +11,6 @@ type Props = {
   onExit: (lastIndex: number) => void;
 };
 
-/**
- * The slide show: fullscreen, one slide fitted to the screen, black around
- * it. Click, Space, Enter, → / ↓ / PageDown go forward; ← / ↑ / PageUp /
- * Backspace go back; Home and End jump; B blacks the screen; Escape leaves.
- * Hidden slides are skipped. When the browser refuses fullscreen it presents
- * in the window instead, and Escape still leaves.
- */
 export function Presenter({ count, start, model, onExit }: Props) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const [size, attachSize] = useElementSize();
@@ -61,7 +54,6 @@ export function Presenter({ count, start, model, onExit }: Props) {
     [attachSize],
   );
 
-  // Leaving fullscreen by the browser's own means ends the show too.
   useEffect(() => {
     const onChange = () => {
       if (!document.fullscreenElement && hostRef.current) onExit(indexRef.current);
@@ -112,7 +104,6 @@ export function Presenter({ count, start, model, onExit }: Props) {
       }
       e.stopPropagation();
     };
-    // Capture: the show owns the keyboard while it runs.
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, [count, exit, go, visible]);

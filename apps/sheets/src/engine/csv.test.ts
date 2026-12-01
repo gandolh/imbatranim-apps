@@ -41,8 +41,6 @@ describe("parseCsv", () => {
   });
 
   it("strips a UTF-8 BOM so it does not become part of the first header", () => {
-    // Excel writes one. Left in, the first column is named U+FEFF + "Region".
-    // Spelled as an escape: a literal BOM in source is invisible and lint-hostile.
     expect(parseCsv("\ufeffRegion,Q1\n")).toEqual([["Region", "Q1"]]);
   });
 
@@ -62,33 +60,23 @@ describe("csvToUniver", () => {
     expect(cells[0][2].v).toBe(-7);
     expect(cells[0][3].v).toBe(1000);
     expect(cells[0][4].v).toBe("x");
-    // ' 12 ' with padding is text: Number() would happily accept it and silently
-    // rewrite the user's data.
     expect(cells[0][5].v).toBe("12 ");
     expect(cells[0][6].v).toBe("007a");
   });
 
   it("keeps a leading-zero string as text", () => {
-    // A postcode, account number or part code. Coercing it means the save writes
-    // 1234 and the user's file is wrong in a way they will not notice.
     expect(cellsOf(csvToUniver("01234\n"))[0][0].v).toBe("01234");
     expect(cellsOf(csvToUniver("-007\n"))[0][0].v).toBe("-007");
-    // A genuine zero, and a decimal below one, are still numbers.
     expect(cellsOf(csvToUniver("0\n"))[0][0].v).toBe(0);
     expect(cellsOf(csvToUniver("0.5\n"))[0][0].v).toBe(0.5);
   });
 
   it("keeps a number longer than a double can hold as text", () => {
-    // 1234567890123456789 comes back from Number() as ...800. Silent corruption
-    // of exactly the long identifiers people keep in spreadsheets.
     expect(cellsOf(csvToUniver("1234567890123456789\n"))[0][0].v).toBe("1234567890123456789");
-    // 15 significant digits is still safe.
     expect(cellsOf(csvToUniver("123456789012345\n"))[0][0].v).toBe(123456789012345);
   });
 
   it("never turns a field into a formula", () => {
-    // A CSV cell reading "=1+1" is text. Evaluating it would let a data file
-    // decide what the spreadsheet computes.
     const cells = cellsOf(csvToUniver("=1+1,=SUM(A1:A9)\n"));
     expect(cells[0][0].v).toBe("=1+1");
     expect(cells[0][0].f).toBeUndefined();
@@ -130,7 +118,6 @@ describe("univerToCsv", () => {
   });
 
   it("exports a formula cell as its cached value, not its source", () => {
-    // CSV has no formulas. The recipient asked for the number.
     expect(univerToCsv(workbook({ 0: { 0: { f: "=B1+C1", v: 42 } } }))).toBe("42\r\n");
   });
 

@@ -52,7 +52,6 @@ import type { Group } from "./inspectorGroups";
 import { StatusBand, Toolbar, type MenuAnchor, type ToolbarActions, type ToolbarState } from "./Toolbar";
 import { usePhone } from "@imbatranim-office/shared";
 
-/** What the editor needs from the file shell (shell/useDeckFile). */
 export type FileControls = {
   name: string;
   saving: boolean;
@@ -61,7 +60,6 @@ export type FileControls = {
   newDeck: () => void;
   open: () => void;
   download: (() => void) | null;
-  /** Register what must happen before any save (commit typed text and notes). */
   setBeforeSave: (fn: (() => void) | null) => void;
 };
 
@@ -69,12 +67,9 @@ type Menu = { x: number; y: number; items: ContextMenuItem[]; label: string };
 
 const PICTURE_TYPES = ["png", "jpg", "jpeg", "gif", "bmp"];
 const STAGE_PAD = 24;
-/** The window's width from which the format panel docks beside the slide; below it a group opens as a popover. */
 const DOCK_WIDTH = 1100;
-/** The window's title band, which the app's own height leaves out. */
 const TITLE_BAND = 30;
 const NOTES_PHONE = 120;
-/** EMU per CSS pixel at 96 dpi. */
 const EMU_PER_PX = 9525;
 
 function imageSize(bytes: Uint8Array, ext: string): Promise<{ width: number; height: number } | null> {
@@ -111,7 +106,6 @@ const SHORTCUTS = [
   { id: "slides-edit", keys: "f2", description: "Edit the selected shape’s text" },
 ].map((s) => ({ ...s, scope: "Editing" as const }));
 
-/** Controls that use PageUp, PageDown, Home and End themselves. The slide rail takes none of them. */
 const OWN_KEYS =
   'select, [role="slider"], [role="spinbutton"], [role="combobox"], [role="menu"], [role="menubar"], [role="tablist"], [role="radiogroup"], [role="listbox"]:not([aria-label="Slides"])';
 
@@ -129,7 +123,6 @@ export function Editor({ store, file }: { store: DeckStore; file: FileControls }
   const [editing, setEditing] = useState<(EditingState & { part: string }) | null>(null);
   const editorApi = useRef<TextEditorApi | null>(null);
   const sessions = useRef(0);
-  /** The step that inserted a text box now being typed into, dropped if it is left empty. */
   const insertedBox = useRef<{ id: string; token: number } | null>(null);
   const [zoom, setZoom] = useState<Zoom>({ mode: "fit-page", scale: 1 });
   const [viewport, attachViewport] = useElementSize();
@@ -145,9 +138,7 @@ export function Editor({ store, file }: { store: DeckStore; file: FileControls }
     [attachRootSize],
   );
   const phone = usePhone();
-  /** The format panel's state set by its toggle; null follows the selection. */
   const [panel, setPanel] = useState<boolean | null>(null);
-  /** The group open as a popover in a narrow window, and whether a selection opened it. */
   const [popover, setPopover] = useState<{ group: Group; auto: boolean } | null>(null);
   const [presenting, setPresenting] = useState<number | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
@@ -155,7 +146,6 @@ export function Editor({ store, file }: { store: DeckStore; file: FileControls }
     index: number;
     resolve: (el: HTMLElement | null) => void;
   } | null>(null);
-  /** The caret's formatting while text is edited, for the toolbar toggles. */
   const [editState, setEditState] = useState<ReturnType<TextEditorApi["state"]> | null>(null);
   const refreshEditState = useCallback(() => setEditState(editorApi.current?.state() ?? null), []);
   const { saveFile } = useFileDialog();
@@ -191,8 +181,6 @@ export function Editor({ store, file }: { store: DeckStore; file: FileControls }
     [store, fail],
   );
 
-  // ── Navigation ─────────────────────────────────────────────────────────────
-
   const goTo = useCallback(
     (i: number) => {
       editorApi.current?.commit();
@@ -202,8 +190,6 @@ export function Editor({ store, file }: { store: DeckStore; file: FileControls }
     },
     [store],
   );
-
-  // ── Text editing ───────────────────────────────────────────────────────────
 
   const startEdit = useCallback(
     (id: string, caret: EditingState["caret"]) => {
@@ -237,8 +223,6 @@ export function Editor({ store, file }: { store: DeckStore; file: FileControls }
     editorApi.current?.commit();
   }, []);
 
-  // Ctrl+S, the toolbar and the close dialog all save through the shell: what
-  // is still being typed (slide text, notes) goes into the deck first.
   const notesFlush = useRef<(() => void) | null>(null);
   const { setBeforeSave } = file;
   useEffect(() => {
@@ -249,8 +233,6 @@ export function Editor({ store, file }: { store: DeckStore; file: FileControls }
     return () => setBeforeSave(null);
   }, [setBeforeSave]);
 
-  // ── Actions ────────────────────────────────────────────────────────────────
-
   const layoutForNew = useCallback(
     (after: number = index): string | null => {
       const layouts = deck.layouts();
@@ -258,7 +240,6 @@ export function Editor({ store, file }: { store: DeckStore; file: FileControls }
       const afterPart = store.slides()[after]?.part ?? null;
       const cur = afterPart ? deck.layoutOf(afterPart) : null;
       const curLayout = layouts.find((l) => l.part === cur);
-      // After a title slide, PowerPoint adds a Title and Content one.
       if (!curLayout || curLayout.type === "title") return (layouts.find((l) => l.type === "obj") ?? layouts[0]).part;
       return curLayout.part;
     },
@@ -371,8 +352,6 @@ export function Editor({ store, file }: { store: DeckStore; file: FileControls }
     }
   }, [act, centeredBox, commitEditing, deck, slidePart, system]);
 
-  // The shape actions take explicit ids: a context menu built in the same
-  // event as the right-click's selection would otherwise see the old one.
   const deleteSelection = useCallback(
     (ids: string[] = selection) => {
       if (!slidePart || ids.length === 0) return;
@@ -474,8 +453,6 @@ export function Editor({ store, file }: { store: DeckStore; file: FileControls }
     },
     [act, centeredBox, deck, slidePart],
   );
-
-  // ── Formatting ─────────────────────────────────────────────────────────────
 
   const textTargets = selectedShapes.filter((s) => canEditText(s));
   const firstStyle = (shape: ShapeModel | undefined) => {
@@ -586,8 +563,6 @@ export function Editor({ store, file }: { store: DeckStore; file: FileControls }
     return readTheme(theme ? deck.pkg.root(theme) : null).scheme;
   }, [deck, slidePart, version]);
 
-  // ── Undo ───────────────────────────────────────────────────────────────────
-
   const undo = useCallback(() => {
     commitEditing();
     store.undo();
@@ -596,8 +571,6 @@ export function Editor({ store, file }: { store: DeckStore; file: FileControls }
     commitEditing();
     store.redo();
   }, [commitEditing, store]);
-
-  // ── Menus ──────────────────────────────────────────────────────────────────
 
   const closeMenu = useCallback(() => setMenu(null), []);
   const openMenu = (at: MenuAnchor, label: string, items: ContextMenuItem[]) =>
@@ -645,8 +618,6 @@ export function Editor({ store, file }: { store: DeckStore; file: FileControls }
     ]);
   };
 
-  // ── Export ─────────────────────────────────────────────────────────────────
-
   const exportRef = useRef<HTMLDivElement | null>(null);
   const exportPng = useCallback(async () => {
     if (!model || exporting) return;
@@ -661,7 +632,6 @@ export function Editor({ store, file }: { store: DeckStore; file: FileControls }
     const el = await new Promise<HTMLElement | null>((resolve) => setExporting({ index, resolve }));
     try {
       if (!el) throw new Error("The slide could not be drawn.");
-      // Dynamically imported: it stays out of the app's entry chunk.
       const { toBlob } = await import("html-to-image");
       const blob = await toBlob(el, {
         pixelRatio: 2,
@@ -684,20 +654,16 @@ export function Editor({ store, file }: { store: DeckStore; file: FileControls }
     }
   }, [exporting, file.name, index, model, saveFile, system]);
 
-  // Once the export copy is in the page, hand it to the exporter.
   useEffect(() => {
     if (!exporting) return;
     const id = requestAnimationFrame(() => requestAnimationFrame(() => exporting.resolve(exportRef.current)));
     return () => cancelAnimationFrame(id);
   }, [exporting]);
 
-  // ── Keyboard ───────────────────────────────────────────────────────────────
-
   useTopWindowKeydown((e) => {
     if (presenting !== null || e.defaultPrevented || menu) return;
     const target = e.target as HTMLElement | null;
     const onButton = target?.tagName === "BUTTON";
-    // Shape keys (Delete, Backspace, the arrows) act only on the slide canvas, as in PowerPoint and Google Slides.
     const onCanvas = !!target?.closest("[data-slide-canvas]");
     const mod = e.ctrlKey || e.metaKey;
     const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
@@ -736,9 +702,6 @@ export function Editor({ store, file }: { store: DeckStore; file: FileControls }
     if ((key === "Enter" || key === "F2") && selection.length === 1 && canEditText(selectedShapes[0])) {
       return (handled(), startEdit(selection[0], key === "F2" ? "all" : "end"));
     }
-    // Tab steps through the shapes only on the slide canvas; anywhere else it follows the focus order.
-    // Past the last shape (Shift+Tab: before the first) it isn't taken, so focus leaves the canvas
-    // and a keyboard user is never trapped there.
     if (key === "Tab" && shapes.length && target?.closest("[data-slide-canvas]")) {
       const at = selection.length ? shapes.findIndex((s) => s.id === selection[selection.length - 1]) : -1;
       const next = at === -1 ? (e.shiftKey ? shapes.length - 1 : 0) : at + (e.shiftKey ? -1 : 1);
@@ -755,24 +718,19 @@ export function Editor({ store, file }: { store: DeckStore; file: FileControls }
     if (arrows[key] && onCanvas) {
       handled();
       if (selection.length) {
-        // A coarse nudge is the grid step (1/12 inch); Ctrl or Alt nudges by a point.
         const step = mod || e.altKey ? 12700 : 76200;
         return nudge(arrows[key][0] * step, arrows[key][1] * step);
       }
       return goTo(index + (arrows[key][0] || arrows[key][1]));
     }
-    // Slide keys work from anywhere in the window except inside a control that takes those keys itself.
-    // Space only presses the focused control; it steps slides in the presenter view alone.
     if (target?.closest(OWN_KEYS)) return;
     if (key === "PageDown") return (handled(), goTo(index + 1));
     if (key === "PageUp") return (handled(), goTo(index - 1));
-    // On the slide, Home and End leave a selected shape alone; anywhere else they step slides like PageUp and PageDown.
     const keepsSelection = onCanvas && selection.length > 0;
     if (key === "Home" && !keepsSelection) return (handled(), goTo(0));
     if (key === "End" && !keepsSelection) return (handled(), goTo(slides.length - 1));
   });
 
-  // Paste: shapes from the Slides clipboard, or a picture from the system's.
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
       if (!system.window.isFocused() || presenting !== null) return;
@@ -786,8 +744,6 @@ export function Editor({ store, file }: { store: DeckStore; file: FileControls }
     document.addEventListener("paste", onPaste);
     return () => document.removeEventListener("paste", onPaste);
   }, [paste, pastePicture, presenting, system]);
-
-  // ── Rendering ──────────────────────────────────────────────────────────────
 
   const slideBox = { width: BASE_WIDTH, height: model ? slideHeight(model) : BASE_WIDTH * 0.5625 };
   const scale = resolveScale(zoom, slideBox, {
@@ -821,22 +777,17 @@ export function Editor({ store, file }: { store: DeckStore; file: FileControls }
     canDownload: file.download !== null,
   };
 
-  // An unmeasured root (a test's DOM) docks: every tool is on the page.
   const docks = root.width === 0 || root.width >= DOCK_WIDTH;
   const docked = docks && (panel ?? toolbarState.hasSelection);
   toolbarState.showInspector = docks ? docked : popover !== null;
   const selectionKey = `${slidePart ?? ""}|${selection.join(",")}|${editing ? "e" : ""}`;
   const formatGroup: Group | null = toolbarState.hasText ? "text" : toolbarState.hasSelection ? "shape" : null;
-  // A new selection opens its format group: the docked panel in a wide window, a popover that
-  // leaves focus on the slide in a narrow one. Clearing it folds both back to the strip. The
-  // state resets while rendering, when the selection's key changes.
   const [seenSelection, setSeenSelection] = useState(selectionKey);
   if (seenSelection !== selectionKey) {
     setSeenSelection(selectionKey);
     setPanel(null);
     setPopover((p) => (formatGroup ? { group: formatGroup, auto: true } : p && !p.auto ? p : null));
   }
-  // The navigator grows with the window's height, from 132 to 220 px, so six thumbnails fill it.
   const navWidth = Math.round(Math.min(220, Math.max(132, ((root.height + TITLE_BAND - 218) / 6) * (16 / 9) + 33)));
   const slideAspect = model ? slideHeight(model) / BASE_WIDTH : 9 / 16;
   const phoneDesk = Math.round(Math.max(0, root.width - STAGE_PAD) * slideAspect) + STAGE_PAD;

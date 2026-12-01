@@ -6,11 +6,6 @@ import type { RenderTarget } from "../index.node.js";
 
 const MARKER = "PDFCORE_ROUNDTRIP_42";
 
-/**
- * Build a 2-page fixture with extractable text using pdf-lib directly (the
- * engine's Generate capability is a stub). Page 1 carries MARKER at a
- * known baseline; the document has a title in its Info dictionary.
- */
 async function makeFixture(): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica);
@@ -70,7 +65,6 @@ describe("@pdfcore/engine round-trip (Node)", () => {
     expect(hit!.page).toBe(1);
     expect(hit!.x).toBeGreaterThan(60);
     expect(hit!.x).toBeLessThan(120);
-    // Baseline 700 on a 792-pt page (bottom-left origin).
     expect(hit!.y).toBeGreaterThan(680);
     expect(hit!.y).toBeLessThan(720);
 
@@ -86,8 +80,6 @@ describe("@pdfcore/engine round-trip (Node)", () => {
   });
 
   it("lists named destinations with their page index", async () => {
-    // pdf.js 6.4 returns getDestinations() as a Map; read as a plain object it
-    // came back empty, which the fixture above (no destinations) can't see.
     const src = await PDFDocument.create();
     src.addPage([612, 792]);
     const second = src.addPage([612, 792]);
@@ -104,9 +96,6 @@ describe("@pdfcore/engine round-trip (Node)", () => {
   it("still-unimplemented capabilities fail fast with a named error", async () => {
     const doc = await loadPdf(fixture);
 
-    // Pages(11), Assemble(12), Forms(13), Annotate(14), Sign(15) and
-    // Text.search(16) are implemented as of wave 3 — see their own capability
-    // test suites. Only the Generate primitive remains a stub here.
     expect(() => doc.generate.addPage()).toThrow(NotImplemented);
   });
 

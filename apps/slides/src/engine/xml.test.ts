@@ -60,7 +60,6 @@ describe("the lossless XML tree", () => {
     const doc = parseXml(`<p:sld xmlns:a="${NS.a}" xmlns:p="${NS.p}"><p:cSld/></p:sld>`);
     const cSld = doc.root.child(NS.p, "cSld")!;
     const p = createElement(cSld, NS.a, "p", "x");
-    // Built while detached: it still knows where it is going.
     const r = createElement(p, NS.a, "r", "x");
     p.append(r);
     cSld.append(p);

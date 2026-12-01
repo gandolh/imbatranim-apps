@@ -13,7 +13,6 @@ import {
 import { App } from "./App";
 import { Deck } from "./engine/deck";
 
-/** jsdom has no ResizeObserver: report nothing, as a window that never resizes. */
 class NoResize {
   observe() {}
   disconnect() {}
@@ -31,7 +30,6 @@ afterEach(() => {
 
 const opened = { root: "home", openPath: "decks/anim.pptx" };
 
-/** A control by its name: an icon's aria-label, or a labelled button's text. The slide tools sit in the format panel. */
 function press(label: string) {
   const el =
     document.querySelector<HTMLElement>(`[aria-label="${label}"]`) ??
@@ -50,7 +48,6 @@ async function open(
   const view = renderWithSystem(<App windowId="window-1" host={fakeHost({ appId: "office-slides" })} />, fake.system);
   await settle();
   await settle();
-  // Dock the format panel, where the slide and shape tools are.
   const panel = document.querySelector<HTMLElement>('[aria-label="Show format panel"]');
   if (panel) press("Show format panel");
   return { fake, view };
@@ -101,7 +98,6 @@ describe("Slides", () => {
 
   it("asks before overwriting a file that changed on disk since it was read", async () => {
     const { fake } = await open();
-    // Someone else saves the file.
     await fake.system.fs.upload("home", "decks/anim.pptx", fixture("anim.pptx"), "anim.pptx");
     press("Duplicate slide");
     clickButton("Save");
@@ -194,7 +190,6 @@ describe("Slides", () => {
   });
 
   describe("Tab", () => {
-    /** The ids of the shapes drawn with selection handles. */
     const selected = () => [
       ...new Set([...document.querySelectorAll("[data-handle][data-shape]")].map((h) => h.getAttribute("data-shape"))),
     ];
@@ -235,7 +230,6 @@ describe("Slides", () => {
       expect(last).toHaveLength(1);
       let back = 0;
       while (tab(canvas, true).defaultPrevented) expect(++back).toBeLessThan(100);
-      // From the last shape back to the first is one press fewer than first to last.
       expect(back).toBe(forward - 1);
       expect(selected()).toHaveLength(1);
     });
@@ -274,7 +268,6 @@ describe("Slides", () => {
     }
     const canvas = () => document.querySelector<HTMLElement>("[data-slide-canvas]")!;
     const slideOf = () => /Slide (\d+) of/.exec(document.body.textContent ?? "")![1];
-    /** Selects the first shape through the canvas's own Tab. */
     function selectOne() {
       canvas().focus();
       key(canvas(), "Tab");

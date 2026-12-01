@@ -1,12 +1,3 @@
-/**
- * Opening a DWG: CAD cannot read DWG itself (no reader exists
- * without WebAssembly, which the desktop's CSP forbids in the apps), so the
- * suite's server converts it to DXF with LibreDWG and CAD reads the DXF.
- * The exchange is in `@imbatranim-office/shared/dwg`.
- *
- * Every way it can fail ends in a {@link DwgOpenError} whose sentence goes in
- * CAD's window: never a blank canvas.
- */
 import {
   CONVERT_TIMEOUT_MS,
   DWG_TO_DXF_PATH,
@@ -16,20 +7,12 @@ import {
   type DwgFailureKind,
 } from "@imbatranim-office/shared/dwg";
 
-/**
- * The server's kinds, plus the ones only the window can see: the desktop has
- * no way to start the server (`no-server`), it tried and couldn't
- * (`not-started`, with the desktop's reason), or the server didn't answer.
- */
 export type DwgOpenFailure = DwgFailureKind | "no-server" | "not-started" | "unreachable";
 
 export class DwgOpenError extends Error {
   readonly kind: DwgOpenFailure;
-  /** The DWG's size in bytes. */
   readonly size: number;
-  /** Its version code (`AC1032`), when the server read that far. */
   readonly version: string | undefined;
-  /** The desktop's sentence for a server that didn't start. */
   readonly reason: string | undefined;
   constructor(kind: DwgOpenFailure, size: number, version?: string, reason?: string) {
     super(`DWG conversion failed: ${kind}`);
@@ -42,12 +25,10 @@ export class DwgOpenError extends Error {
 
 export const isDwgPath = (path: string) => /\.dwg$/i.test(path);
 
-/** The DXF a DWG drawing is saved as: same folder, same name. */
 export const dxfBeside = (path: string) => path.replace(/\.dwg$/i, ".dxf");
 
 const mb = (bytes: number) => `${Math.round(bytes / (1024 * 1024))} MB`;
 
-/** The sentence CAD shows for a failed DWG open. */
 export function dwgFailureSentence(err: DwgOpenError, name: string): string {
   switch (err.kind) {
     case "no-server":
@@ -83,10 +64,6 @@ async function gunzip(gz: ArrayBuffer): Promise<Uint8Array> {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
-/**
- * Send a DWG to the suite's server and resolve its DXF. `serverWs` is the
- * server's WebSocket address, from `system.server.request()`.
- */
 export function convertDwg(serverWs: string, dwg: ArrayBuffer): Promise<Uint8Array> {
   const size = dwg.byteLength;
   if (size > MAX_DWG_BYTES) return Promise.reject(new DwgOpenError("too-large", size));
@@ -102,7 +79,6 @@ export function convertDwg(serverWs: string, dwg: ArrayBuffer): Promise<Uint8Arr
       clearTimeout(timer);
       fn();
     };
-    // The server stops a conversion at CONVERT_TIMEOUT_MS; this covers the upload around it.
     const timer = setTimeout(() => {
       ws.close();
       finish(() => reject(new DwgOpenError("timeout", size)));
@@ -128,7 +104,6 @@ export function convertDwg(serverWs: string, dwg: ArrayBuffer): Promise<Uint8Arr
         const { error, version } = failure;
         return finish(() => reject(new DwgOpenError(error ?? "failed", size, version)));
       }
-      // 1009: the message was over the server's limit.
       finish(() => reject(new DwgOpenError(e.code === 1009 ? "too-large" : "unreachable", size)));
     };
   });

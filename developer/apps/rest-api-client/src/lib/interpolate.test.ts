@@ -15,8 +15,6 @@ describe("substitute", () => {
   });
 
   it("leaves an unknown variable visible rather than blanking it", () => {
-    // A URL with `{{host}}` still in it is a legible mistake; one that silently
-    // became `/users` is a confusing one.
     const result = substitute("{{host}}/users", {});
     expect(result.text).toBe("{{host}}/users");
     expect(result.missing).toEqual(["host"]);
@@ -33,8 +31,6 @@ describe("substitute", () => {
   });
 
   it("does not recurse into a substituted value", () => {
-    // A value containing `{{b}}` must NOT be expanded again — that is an easy way to
-    // build an unbounded loop, and nobody expects it.
     expect(substitute("{{a}}", { a: "{{b}}", b: "deep" }).text).toBe("{{b}}");
   });
 });
@@ -68,9 +64,6 @@ describe("interpolateRequest — the security review cases", () => {
   const base = { url: "", headers: [] as { name: string; value: string }[], body: "" };
 
   it("refuses a variable that smuggles a disallowed scheme", () => {
-    // The exact trick the brief says a reviewer will try: the TEMPLATE is innocent
-    // and the VALUE is not. The proxy would refuse it too — this layer exists so the
-    // user is told why, where they can fix it.
     for (const value of [
       "file:///etc/passwd",
       "gopher://x",
@@ -85,7 +78,6 @@ describe("interpolateRequest — the security review cases", () => {
   });
 
   it("allows http and https, including a private address", () => {
-    // The SSRF stance is deliberate and unchanged: the owner types every URL.
     for (const value of [
       "http://localhost:3000",
       "https://api.example.com",
@@ -110,7 +102,6 @@ describe("interpolateRequest — the security review cases", () => {
     );
     expect(result.issues.some((i) => i.kind === "crlf")).toBe(true);
     expect(blocksSend(result.issues)).toBe(true);
-    // And the poisoned header is dropped, not passed on in a "cleaned" form.
     expect(result.headers).toEqual([]);
   });
 
@@ -162,7 +153,6 @@ describe("interpolateRequest — the security review cases", () => {
   });
 
   it("warns about a missing variable without blocking the send", () => {
-    // Sending is still the user's call; only smuggling is refused outright.
     const result = interpolateRequest({ ...base, url: "http://x/{{id}}" }, {});
     expect(result.issues).toEqual([{ kind: "missing", name: "id" }]);
     expect(blocksSend(result.issues)).toBe(false);

@@ -34,26 +34,7 @@ import {
   type WidgetGeometry,
 } from "../pdfjs/form-geometry.js";
 
-/**
- * `pdf-lib`-backed Forms adapter — enumerate AcroForm fields, read/set values,
- * and flatten. Writes go through the shared {@link FormModel} (staged intent),
- * which {@link commit} applies to the pdf-lib document at `save()` time, so
- * save→reload reflects the edits (DEC-39).
- *
- * ── Geometry ────────────────────────────────────────────────────────────────
- * `list()`/`get()` are synchronous (the {@link Forms} contract), so widget
- * geometry defaults to pdf-lib's own widget rectangles, which are coordinate-
- * identical to pdf.js (both read the widget `/Rect` in PDF user space). A
- * browser consumer that positions overlays against the pdf.js Render viewport
- * can call {@link primeGeometry} first (async); after that, `list()`/`get()`
- * merge in the pdf.js-sourced rects.
- *
- * Multi-widget fields (a radio group has one widget per option): `FieldInfo`
- * reports the FIRST widget's page + rect. Consumers needing every option box
- * read them from the pdf.js reader ({@link readFormGeometry}) directly.
- */
 export class PdfLibForms implements Forms {
-  /** pdf.js-sourced widget geometry, populated by {@link primeGeometry}. */
   #geometry: Map<string, WidgetGeometry[]> | undefined;
 
   private readonly doc: PdfLibDocument;
@@ -82,7 +63,6 @@ export class PdfLibForms implements Forms {
     }
     const type = classify(field);
     this.#validate(name, type, value, field);
-    // Stage the edit; commit() applies it to the pdf-lib document at save().
     this.model.set(name, value);
   }
 
@@ -90,33 +70,15 @@ export class PdfLibForms implements Forms {
     this.model.queueFlatten(names);
   }
 
-  /**
-   * Load pdf.js widget geometry into the adapter so subsequent `list()`/`get()`
-   * calls report pdf.js-sourced rectangles (aligned with the Render viewport).
-   * Optional: without it, geometry comes from pdf-lib (coordinate-identical).
-   * Serialises the working pdf-lib document to obtain current bytes, so it
-   * reflects any structural edits made so far.
-   */
   async primeGeometry(): Promise<void> {
     const bytes = await this.doc.pdfLibDocument.save();
     this.#geometry = await readFormGeometry(bytes);
   }
 
-  /**
-   * Apply the staged model edits (field values + queued flattens) to the
-   * pdf-lib document before it is serialised. Called by {@link PdfDoc.save};
-   * only runs when the Forms accessor was touched, so an empty model is a
-   * genuine no-op.
-   */
   async commit(): Promise<void> {
-    // Nothing staged ⇒ genuine no-op. Crucially, do NOT call getForm() here: on
-    // a formless PDF it would create an empty /AcroForm and mutate a document
-    // the caller only read from.
     if (!this.model.hasWork()) return;
     const form = this.#form();
 
-    // 1. Apply staged values. Fields validated at set() time; skip any that
-    //    vanished (e.g. removed by a prior flatten commit).
     const staged: PDFField[] = [];
     for (const [name, value] of this.model.entries()) {
       const field = form.getFieldMaybe(name);
@@ -126,12 +88,6 @@ export class PdfLibForms implements Forms {
       }
     }
 
-    // 2. Regenerate appearance streams ONLY for the fields we actually staged,
-    //    so the new values are visible on reload/print. pdf-lib's own
-    //    form.updateFieldAppearances() (and the default save() path) regenerate
-    //    EVERY field and throw on the first non-WinAnsi value, failing the
-    //    whole save; save() is called with { updateFieldAppearances: false } to
-    //    suppress that second pass (see PdfLibDocument.save()).
     const font = form.getDefaultFont();
     for (const field of staged) {
       try {
@@ -143,8 +99,6 @@ export class PdfLibForms implements Forms {
       }
     }
 
-    // 3. Flatten. flatten() (all) is pdf-lib native; a named subset is baked
-    //    field-by-field so the rest stay interactive.
     if (this.model.flattenAll) {
       form.flatten();
     } else {
@@ -155,18 +109,10 @@ export class PdfLibForms implements Forms {
     }
   }
 
-  /* ─────────────────────────────── internals ──────────────────────────── */
-
-  /** Creating form handle for the write/commit path. */
   #form(): PDFForm {
     return this.doc.pdfLibDocument.getForm();
   }
 
-  /**
-   * Non-creating form handle for reads. Returns `undefined` when the document
-   * has no `/AcroForm`, so `list()`/`get()` never synthesise one (getForm()
-   * calls getOrCreateAcroForm(), which mutates a formless document).
-   */
   #readForm(): PDFForm | undefined {
     const doc = this.doc.pdfLibDocument;
     if (!doc.catalog.AcroForm()) return undefined;
@@ -193,14 +139,12 @@ export class PdfLibForms implements Forms {
     return info;
   }
 
-  /** Current value: a staged (pending) edit wins over the on-disk value. */
   #currentValue(name: string, field: PDFField, type: FieldType): FieldValue {
     const pending = this.model.pending(name);
     if (pending !== undefined) return pending;
     return readValue(field, type);
   }
 
-  /** First widget's geometry: pdf.js when primed, else pdf-lib (identical coords). */
   #geometryFor(name: string, field: PDFField): WidgetGeometry {
     const cached = this.#geometry?.get(name)?.[0];
     if (cached) return cached;
@@ -220,8 +164,6 @@ export class PdfLibForms implements Forms {
             `Forms.set: text field "${name}" expects a string.`,
           );
         }
-        // pdf-lib checks /MaxLen only when the value is written, so a long
-        // value used to fail the whole save (a walk in the OS, the IRS W-9).
         const maxLength = maxLengthOf(field);
         if (maxLength !== undefined && value.length > maxLength) {
           throw new PdfEngineError(
@@ -256,7 +198,6 @@ export class PdfLibForms implements Forms {
           );
         }
         const dropdown = field as PDFDropdown;
-        // Editable (combo) dropdowns accept free text; otherwise enforce options.
         if (value !== "" && !dropdown.isEditable()) {
           assertOption(name, value, dropdown.getOptions());
         }
@@ -280,12 +221,6 @@ export class PdfLibForms implements Forms {
     }
   }
 
-  /**
-   * Flatten a named subset: bake each widget's appearance onto its page, then
-   * remove the field. Mirrors pdf-lib's own `flatten()` loop but scoped to the
-   * subset (pdf-lib's public `flatten()` is all-or-nothing). Assumes unrotated
-   * widgets (the common case); page rotation is handled by pdf.js on render.
-   */
   #flattenSubset(form: PDFForm, fields: PDFField[]): void {
     const doc = this.doc.pdfLibDocument;
     for (const field of fields) {
@@ -314,9 +249,6 @@ export class PdfLibForms implements Forms {
   }
 }
 
-/* ────────────────────────────── module helpers ────────────────────────── */
-
-/** Map a pdf-lib field instance to our {@link FieldType}. */
 function classify(field: PDFField): FieldType {
   if (field instanceof PDFTextField) return "text";
   if (field instanceof PDFCheckBox) return "checkbox";
@@ -329,7 +261,6 @@ function classify(field: PDFField): FieldType {
   );
 }
 
-/** Read the on-disk value of a field, typed by {@link FieldType}. */
 function readValue(field: PDFField, type: FieldType): FieldValue {
   switch (type) {
     case "text":
@@ -347,12 +278,10 @@ function readValue(field: PDFField, type: FieldType): FieldValue {
   }
 }
 
-/** A text field's `/MaxLen`; `undefined` for other fields and for none. */
 function maxLengthOf(field: PDFField): number | undefined {
   return field instanceof PDFTextField ? field.getMaxLength() : undefined;
 }
 
-/** Allowed options for choice fields; `undefined` for the rest. */
 function optionsFor(field: PDFField, type: FieldType): string[] | undefined {
   switch (type) {
     case "radio":
@@ -366,7 +295,6 @@ function optionsFor(field: PDFField, type: FieldType): string[] | undefined {
   }
 }
 
-/** Write a staged value onto a pdf-lib field, honouring per-type clear semantics. */
 function applyValue(field: PDFField, value: FieldValue): void {
   if (field instanceof PDFTextField) {
     field.setText(typeof value === "string" ? value : String(value));
@@ -386,7 +314,6 @@ function applyValue(field: PDFField, value: FieldValue): void {
   }
 }
 
-/** Throw a clear error when `value` is not among a choice field's options. */
 function assertOption(name: string, value: string, options: string[]): void {
   if (!options.includes(value)) {
     throw new PdfEngineError(
@@ -397,7 +324,6 @@ function assertOption(name: string, value: string, options: string[]): void {
   }
 }
 
-/** First-widget geometry from pdf-lib: `/Rect` → {@link Rect} + 1-based page. */
 function widgetGeometryFromPdfLib(
   doc: PDFDocument,
   field: PDFField,
@@ -411,7 +337,6 @@ function widgetGeometryFromPdfLib(
   return { page: index >= 0 ? index + 1 : 1, rect };
 }
 
-/** Locate the page a widget lives on (via `/P`, else the page `/Annots` list). */
 function widgetPage(
   doc: PDFDocument,
   widget: PDFWidgetAnnotation,
@@ -430,11 +355,6 @@ function widgetPage(
   return pages[0];
 }
 
-/**
- * The normal-appearance stream ref for a widget. For checkbox/radio widgets the
- * appearance is a dict keyed by on-state; pick the entry matching the field's
- * current value (else the `Off` state). Mirrors pdf-lib's private resolver.
- */
 function widgetAppearanceRef(
   field: PDFField,
   widget: PDFWidgetAnnotation,

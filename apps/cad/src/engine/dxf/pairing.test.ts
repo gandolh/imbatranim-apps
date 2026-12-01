@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 import { readDxf } from "./read";
 import { writeDxf } from "./write";
 
-// A parser that silently skips the first LINE it meets, as a parser can on a record it cannot read.
 vi.mock("dxf-viewer/src/parser/DxfParser.js", async (importOriginal) => {
   const Real = (
     await importOriginal<{
@@ -79,7 +78,6 @@ describe("pairing raw records with parsed entities", () => {
   it("never gives a record another entity’s geometry when the parser skips one", () => {
     const { doc } = readDxf(new TextEncoder().encode(DXF));
     const [first, second] = doc.all();
-    // The skipped record keeps its own group codes and is written back with them.
     expect(first.kind).toBe("foreign");
     expect(first.handle).toBe("A1");
     expect(second.kind === "line" && [second.handle, second.a, second.b]).toEqual([

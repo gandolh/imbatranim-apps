@@ -1,11 +1,3 @@
-/**
- * Thumbnails panel — a lazy grid of page previews. Each thumb rasterises only
- * once it scrolls near the panel viewport (IntersectionObserver), so a big
- * document doesn't render every page up front. Click a thumb to jump.
- *
- * Drawn with the reader's `render` (pdf.js), so the rail does not wait for the
- * engine; the panel itself mounts only after the first page (SidePanel).
- */
 import { useEffect, useRef, useState } from "react";
 import type { JSX } from "react";
 import type { Render } from "@pdfcore/engine";
@@ -16,7 +8,7 @@ const THUMB_W = 128;
 interface ThumbProps {
   render: Render;
   pageNumber: number;
-  aspect: number; // h / w
+  aspect: number;
   active: boolean;
   epoch: number;
   onClick: () => void;
@@ -27,12 +19,8 @@ function Thumb({ render, pageNumber, aspect, active, epoch, onClick }: ThumbProp
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [seen, setSeen] = useState(false);
   const height = Math.round(THUMB_W * aspect);
-  // Serialises draws onto this canvas, as PageView does: pdf.js refuses a
-  // second render() onto a canvas still being drawn, and an edit (rotate,
-  // reorder) re-draws every thumb while the previous draw may still be running.
   const drawChain = useRef<Promise<unknown>>(Promise.resolve());
 
-  // Reveal when near the viewport.
   useEffect(() => {
     const el = ref.current;
     if (!el || seen) return;
@@ -49,7 +37,6 @@ function Thumb({ render, pageNumber, aspect, active, epoch, onClick }: ThumbProp
     return () => io.disconnect();
   }, [seen]);
 
-  // Scroll the active thumb into view.
   useEffect(() => {
     if (active) ref.current?.scrollIntoView({ block: "nearest" });
   }, [active]);

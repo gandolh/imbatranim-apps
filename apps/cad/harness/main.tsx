@@ -1,9 +1,3 @@
-/**
- * The app in a plain page: a window-sized frame, the real `App`, and a fake
- * desktop handle whose files live in memory. `?open=<name>` opens a file
- * from /fixtures; `?theme=light` starts light; `?size=WxH` sizes the window. `window.__cadHarness` lets a
- * script choose what the Save and Open dialogs answer and read files back.
- */
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { SystemProvider, type PickSaveOptions } from "@imbatranim/ui";
@@ -12,18 +6,14 @@ import { App } from "../src/App";
 
 const params = new URLSearchParams(location.search);
 const theme = params.get("theme") === "light" ? "light" : "dark";
-// ?size=WxH: the window's size (the descriptor's default is 1100×720).
 const [frameW, frameH] = (params.get("size") ?? "1100x720").split("x").map(Number);
 document.documentElement.dataset.theme = theme;
 
 type Harness = {
-  /** What the next Save as / Export dialog answers (a path in `home`); null cancels. */
   nextSave: string | null;
-  /** The options of every Save dialog asked for, in order (`startIn`, `suggestedName`). */
   saveDialogs: PickSaveOptions[];
   nextOpen: string | null;
   files(): string[];
-  /** A file's bytes as base64, for copying out of the page. */
   base64(key: string): string | null;
   text(key: string): string | null;
   put(key: string, text: string): void;

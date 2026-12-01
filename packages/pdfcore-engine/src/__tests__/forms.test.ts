@@ -7,11 +7,6 @@ import { FormModel } from "../model/forms.js";
 import { readFormGeometry } from "../adapters/pdfjs/form-geometry.js";
 import { PdfEngineError } from "../api/errors.js";
 
-/**
- * Build an AcroForm fixture programmatically with pdf-lib — one widget per
- * field type, at known rectangles on a single page, so type/geometry/value/
- * options/flags can all be asserted.
- */
 async function makeFormFixture(): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   const page = doc.addPage([600, 800]);
@@ -49,16 +44,10 @@ async function makeFormFixture(): Promise<Uint8Array> {
   return doc.save();
 }
 
-/** Reload saved bytes through pdf-lib and return its form. */
 async function reloadForm(bytes: Uint8Array) {
   return (await PDFDocument.load(bytes)).getForm();
 }
 
-/**
- * Assert a rect is within `tol` points of the expected placement, per corner.
- * pdf-lib stores the widget `/Rect` expanded by ~0.5pt for the default border
- * (pdf.js reads back the same expanded rect), so we compare with a tolerance.
- */
 function expectRectNear(
   actual: readonly number[] | undefined,
   expected: readonly [number, number, number, number],
@@ -132,7 +121,6 @@ describe("Forms capability (pdf-lib adapter + pdf.js geometry)", () => {
     expect(name).toHaveLength(1);
     expect(name?.[0]?.page).toBe(1);
     expectRectNear(name?.[0]?.rect, [50, 700, 250, 720]);
-    // Radio group: one widget per option, in placement order.
     const plan = geom.get("plan");
     expect(plan).toHaveLength(2);
     expectRectNear(plan?.[0]?.rect, [50, 600, 65, 615]);
@@ -159,7 +147,6 @@ describe("Forms capability (pdf-lib adapter + pdf.js geometry)", () => {
     doc.forms.set("country", "RO");
     doc.forms.set("langs", ["fr", "de"]);
 
-    // Staged values are visible immediately via get() (before save).
     expect(doc.forms.get("plan")?.value).toBe("pro");
 
     const saved = await doc.save();
@@ -183,7 +170,6 @@ describe("Forms capability (pdf-lib adapter + pdf.js geometry)", () => {
     expect(() => doc.forms.set("langs", ["en", "xx"])).toThrow(
       /not a valid option/,
     );
-    // Type mismatches.
     expect(() => doc.forms.set("subscribe", "yes")).toThrow(
       /expects a boolean/,
     );
@@ -191,8 +177,6 @@ describe("Forms capability (pdf-lib adapter + pdf.js geometry)", () => {
   });
 
   it("reports a text field's MaxLen and refuses a longer value at set(), not at save()", async () => {
-    // A walk in the OS: the IRS W-9's one-letter field took "Walk LLC" and the
-    // save failed. The limit is now known before the value is staged.
     const src = await PDFDocument.create();
     const page = src.addPage([600, 800]);
     const form = src.getForm();
@@ -224,7 +208,6 @@ describe("Forms capability (pdf-lib adapter + pdf.js geometry)", () => {
     const form = await reloadForm(saved);
     expect(form.getFields()).toHaveLength(0);
 
-    // The baked text is drawn into page content (extractable via pdf.js).
     const text = await (await loadPdf(saved)).text.plain();
     expect(text).toContain("Baked Value");
   });

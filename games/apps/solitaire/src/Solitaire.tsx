@@ -22,7 +22,6 @@ import { useGamesStats } from "../../../shared/src/statsStore";
 const SUIT_GLYPH: Record<Card["suit"], string> = { S: "♠", H: "♥", D: "♦", C: "♣" };
 const RANK_LABEL = ["", "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
 
-/** Where a click came from — the selection model's vocabulary. */
 type Source = { kind: "waste" } | { kind: "tableau"; column: number; cardIndex: number };
 
 const UNDO_CAP = 500;
@@ -32,7 +31,6 @@ function CardFace({ card, selected }: { card: Card; selected: boolean }) {
     <div
       className={cn(
         "rounded-control border-outline-variant bg-surface-container-lowest h-16 w-12 border px-1 py-0.5 select-none",
-        // Identity, not skins: red suits carry the accent, black suits the ink.
         isRed(card.suit) ? "text-primary" : "text-on-surface",
         selected && "ring-primary ring-2 ring-inset",
       )}
@@ -62,13 +60,6 @@ function EmptySlot({ label }: { label?: string }) {
   );
 }
 
-/**
- * Klondike over the pure model (./model). Click a face-up card to select it
- * (with the run below it), click a destination to move; double-click sends a
- * card to its best home. No free drag in v1 — click-to-place is the
- * accessible model and the pointer choreography of a good drag is its own
- * project; noted in the brief's outcome.
- */
 export function Solitaire() {
   const [game, setGame] = useState<Game>(() => newGame(1));
   const [history, setHistory] = useState<Game[]>([]);
@@ -97,11 +88,6 @@ export function Solitaire() {
     }
   }, [won, recordWin]);
 
-  /**
-   * Apply a move if legal: push undo history, clear the selection. Plain
-   * closures over this render's `game`/`history` — setState-inside-updater
-   * would run twice under StrictMode and double-push the undo stack.
-   */
   const apply = (next: Game | null): boolean => {
     if (!next) return false;
     setHistory((h) => [...h.slice(-(UNDO_CAP - 1)), game]);
@@ -117,9 +103,6 @@ export function Solitaire() {
     setSelected(null);
   };
 
-  // useRegisteredHotkeys captures handlers once per key set, so closures over
-  // state would go stale — route them through a ref kept fresh in an effect
-  // (the useSaveHotkey pattern).
   const actionsRef = useRef({ newGame: () => {}, undo: () => {} });
   useEffect(() => {
     actionsRef.current = {
@@ -151,14 +134,12 @@ export function Solitaire() {
       ? b.kind === "waste"
       : b.kind === "tableau" && a.column === b.column && a.cardIndex === b.cardIndex);
 
-  /** Click on a movable card: select it, move the selection here, or clear. */
   const clickSource = (source: Source) => {
     if (sameSource(selected, source)) {
       setSelected(null);
       return;
     }
     if (selected && source.kind === "tableau") {
-      // A second click on a column is a move attempt first.
       if (moveSelectionToColumn(source.column)) return;
     }
     setSelected(source);
@@ -245,7 +226,6 @@ export function Solitaire() {
 
       <ScrollArea className="min-h-0 flex-1">
         <div className="flex flex-col gap-3 p-3">
-          {/* Top row: stock, waste, spacer, foundations */}
           <div className="flex gap-2">
             <button
               type="button"
@@ -282,7 +262,6 @@ export function Solitaire() {
             })}
           </div>
 
-          {/* Tableau: seven overlapping columns */}
           <div className="flex items-start gap-2">
             {game.tableau.map((column, colIndex) => (
               <div key={colIndex} className="flex min-h-16 w-12 flex-col">

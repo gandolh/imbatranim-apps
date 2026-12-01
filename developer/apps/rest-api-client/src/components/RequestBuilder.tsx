@@ -28,7 +28,6 @@ interface RequestBuilderProps {
   loading: boolean;
   environments: Environment[];
   activeEnvId: string | null;
-  /** What the URL becomes after `{{var}}` substitution — shown when it differs. */
   previewUrl: string;
   issueText: string;
   sendBlocked: boolean;
@@ -40,11 +39,6 @@ interface RequestBuilderProps {
   onBodyModeChange: (m: BodyMode) => void;
   onFormChange: (f: FormField[]) => void;
   onFilePathChange: (p: string) => void;
-  /**
-   * Ask the OS's Open dialog for a file to send, starting near `current`.
-   * Resolves its path under home, or null when nothing was picked. The pick
-   * is what gives this window the file.
-   */
   onChooseFile: (current?: string) => Promise<string | null>;
   onTabChange: (t: BuilderTab) => void;
   onSend: () => void;
@@ -55,13 +49,11 @@ interface RequestBuilderProps {
   onExportCurl: () => void;
   onAddAuth: () => void;
   onAddMissingVars: () => void;
-  /** On a phone: back to the saved requests and history. */
   onBack: () => void;
 }
 
 const NO_ENV = "__none__";
 
-/** The chosen file's path (or a note that there is none), and the button that picks one. */
 function FileChooser({ path, label, onChoose }: { path: string; label: string; onChoose: () => void }) {
   return (
     <div className="flex min-w-0 flex-1 items-center gap-1.5">
@@ -124,14 +116,11 @@ export function RequestBuilder({
   const addRow = () => onHeadersChange([...headers, emptyHeaderRow()]);
 
   const enabledCount = headers.filter((h) => h.enabled && h.name.trim()).length;
-  // Only worth showing when interpolation actually changed something.
   const showPreview = previewUrl !== url && previewUrl.trim() !== "";
 
   return (
     <div className="border-outline-variant flex flex-col gap-[8px] border-b px-[8px] pb-[8px]">
-      {/* Environment + interop bar, at the app bar's height and surface */}
       <div className="border-outline-variant bg-surface-container-low min-h-appbar -mx-[8px] flex flex-wrap items-center gap-[6px] border-b px-[8px] py-[6px]">
-        {/* On a phone the request is its own view, with a way back to the list. */}
         <Button
           variant="ghost"
           size="sm"
@@ -194,7 +183,6 @@ export function RequestBuilder({
         </Button>
       </div>
 
-      {/* Method + URL + actions */}
       <form
         className="flex items-stretch gap-2 max-[600px]:flex-wrap"
         onSubmit={(e) => {
@@ -208,7 +196,6 @@ export function RequestBuilder({
           onValueChange={(v) => onMethodChange(v as HttpMethod)}
           className="min-w-[7rem]"
         />
-        {/* The kit's Input wraps itself, so this box carries the phone row: the URL under the method, Send and Save. */}
         <div className="contents max-[600px]:order-last max-[600px]:block max-[600px]:basis-full">
           <Input
             className="flex-1"
@@ -262,7 +249,6 @@ export function RequestBuilder({
         </div>
       )}
 
-      {/* Tabs */}
       <div className="border-outline-variant flex gap-0 border-b">
         <TabButton active={tab === "headers"} onClick={() => onTabChange("headers")}>
           Headers{enabledCount > 0 ? ` (${enabledCount})` : ""}

@@ -46,11 +46,9 @@ describe("inserting", () => {
     expect(xml).toContain('txBox="1"');
     expect(xml).toContain('prst="star5"');
     expect(xml).toContain('<a:fillRef idx="1"><a:schemeClr val="accent1"/>');
-    // The picture's bytes are a new media part, typed by its extension, related from the slide.
     const media = deck.pkg.targetOfType(part, REL.image)!;
     expect(deck.pkg.bytes(media)).toEqual(PNG);
     expect(deck.pkg.contentType(media)).toBe("image/png");
-    // No redundant namespace declarations on what was built.
     expect(xml.match(/xmlns:a=/g)).toHaveLength(1);
   });
 });
@@ -136,7 +134,6 @@ describe("copy and paste", () => {
   it("drops a pasted hyperlink to a slide of another deck instead of leaving it dangling", () => {
     const from = Deck.open(fixture("anim.pptx"));
     const fromPart = from.slides()[0].part;
-    // Give the title a jump to slide 2.
     const slide2 = from.slides()[1].part;
     const rId = edit(from, () => from.pkg.addRelationship(fromPart, REL.slide, slide2));
     const root = from.pkg.rootForEdit(fromPart);

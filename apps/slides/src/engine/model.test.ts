@@ -29,7 +29,6 @@ describe("the render model", () => {
     expect(layout).toMatch(/slideLayout/);
     const run = title.text!.paragraphs[0].runs[0];
     expect(run.kind).toBe("text");
-    // The theme's major font (Georgia) and a title size from the master's title style.
     expect(run.style.font).toBe("Georgia");
     expect(run.style.sizePt).toBeGreaterThan(30);
   });
@@ -38,7 +37,6 @@ describe("the render model", () => {
     const { slide } = model(fixture("theme.pptx"));
     const body = slide.shapes.find((s) => s.placeholder?.idx === "1")!;
     expect(body.text!.paragraphs[0].runs[0].style.font).toBe("Verdana");
-    // The master's background (F1FAEE) shows through.
     expect(slide.background).toEqual({ kind: "solid", color: hexToRgba("F1FAEE") });
   });
 
@@ -83,7 +81,6 @@ describe("colours", () => {
   });
 
   it("applies lumMod/lumOff and alpha", () => {
-    // White at 50% luminance is mid grey.
     expect(css(color('<a:srgbClr val="FFFFFF"><a:lumMod val="50000"/></a:srgbClr>'))).toBe("#808080");
     expect(color('<a:srgbClr val="FF0000"><a:alpha val="25000"/></a:srgbClr>')?.a).toBeCloseTo(0.25);
   });

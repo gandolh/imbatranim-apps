@@ -1,26 +1,3 @@
-/**
- * A single rendered page: the rasterised canvas (Render), the engine's
- * selectable/copyable text layer (`buildTextLayer`) laid over it, and a
- * search-highlight overlay. Only mounted for pages inside the Reader's virtual
- * window, so a large document never eagerly rasterises every page.
- *
- * The canvas needs only `render` (pdf.js), so a page draws before the engine
- * has loaded. The text layer and the annotation overlay need the engine
- * (`doc` + `engine`) and appear when it arrives, without the page being drawn
- * again: the engine's `doc.render` is this same `render`.
- *
- * Coordinate handling:
- *  • `scale` maps PDF points → CSS px (what zoom/fit sets).
- *  • the canvas is rasterised at `scale × devicePixelRatio` for crispness, then
- *    CSS-sized down to `scale` px.
- *  • the text layer + search overlay use the viewport at `scale` so their boxes
- *    align to the CSS-sized canvas.
- *
- * ── PART B SEAM ────────────────────────────────────────────────────────────
- * The `vp` (PageViewport) is available once a page renders; Part B mounts its
- * per-page annotation overlay below, sized to the sheet and driven by the same
- * viewport the text layer uses.
- */
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { JSX } from "react";
 import type { DomElementLike, PageViewport, PdfDoc, Rect, Render, TextHit, TextLayerHandle } from "@pdfcore/engine";
@@ -29,31 +6,20 @@ import { PageAnnotateLayer } from "../lazy";
 
 const MAX_DPR = 2;
 
-/** Every search hit on a page (the engine text layer's highlight marks). */
 const HIT_CLASS = "bg-primary/25 mix-blend-multiply";
 
 export interface PageViewProps {
-  /** The page renderer (pdf.js). */
   render: Render;
-  /** The engine's document, once loaded: the text layer and the overlay need it. */
   doc: PdfDoc | null;
   engine: Engine | null;
-  /** 1-based page number. */
   pageNumber: number;
-  /** CSS px width/height for this page at the current scale (layout box). */
   width: number;
   height: number;
-  /** Points → CSS px scale. */
   scale: number;
-  /** Bumped by the controller to force a re-render/rebuild after an edit. */
   renderEpoch: number;
-  /** Search hits located on this page (base highlight). */
   hits: TextHit[];
-  /** The rects of the active hit, if it is on this page (focus ring). */
   activeRects: Rect[] | null;
-  /** Report the page's true (rotation-corrected) point size after first render. */
   onMeasured: (index0: number, w: number, h: number) => void;
-  /** The page has been drawn, or has failed to: the rest of the app may load. */
   onPainted: () => void;
 }
 
@@ -74,13 +40,10 @@ export function PageView({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const textHostRef = useRef<HTMLDivElement>(null);
   const [textLayer, setTextLayer] = useState<TextLayerHandle | null>(null);
-  // Serialises render.page() calls for this canvas — pdf.js rejects two
-  // concurrent render()s onto the same canvas (esp. under StrictMode).
   const renderChain = useRef<Promise<unknown>>(Promise.resolve());
   const [vp, setVp] = useState<PageViewport | null>(null);
   const [failed, setFailed] = useState(false);
 
-  // (Re)draw whenever the renderer, page, scale, or render epoch changes.
   useEffect(() => {
     let cancelled = false;
     const canvas = canvasRef.current;
@@ -90,7 +53,6 @@ export function PageView({
       try {
         const viewport = await render.viewport(pageNumber, { scale });
         if (cancelled) return;
-        // Report the rotation-corrected point size (viewport px ÷ scale).
         onMeasured(pageNumber - 1, viewport.width / viewport.scale, viewport.height / viewport.scale);
 
         const dpr = Math.min(MAX_DPR, window.devicePixelRatio || 1);
@@ -111,7 +73,6 @@ export function PageView({
       }
     };
 
-    // Chain so this instance never has two overlapping render.page() calls.
     renderChain.current = renderChain.current.then(run, run);
 
     return () => {
@@ -119,8 +80,6 @@ export function PageView({
     };
   }, [render, pageNumber, scale, renderEpoch, onMeasured, onPainted]);
 
-  // The selectable text layer, aligned to the drawn viewport. It needs the
-  // engine's text extraction, so it follows the canvas rather than delaying it.
   useEffect(() => {
     const host = textHostRef.current;
     if (!host || !vp || !doc || !engine) return;
@@ -133,8 +92,6 @@ export function PageView({
         host.style.width = `${vp.width}px`;
         host.style.height = `${vp.height}px`;
         handle = engine.buildTextLayer({
-          // The engine types these structurally (DomDocumentLike/DomElementLike)
-          // to stay free of lib.dom; the real DOM nodes satisfy that surface.
           document,
           container: host as unknown as DomElementLike,
           items,
@@ -153,8 +110,6 @@ export function PageView({
     };
   }, [doc, engine, pageNumber, vp, renderEpoch]);
 
-  // Base search highlight — drive the engine text layer's highlightRects with
-  // every hit on this page.
   useEffect(() => {
     if (!textLayer) return;
     if (hits.length) {
@@ -167,8 +122,6 @@ export function PageView({
     }
   }, [hits, textLayer]);
 
-  // Active-hit focus ring — rendered as React nodes so it can layer above the
-  // base fill. Uses the engine's layoutHighlightRects helper.
   const activeBoxes = useMemo(() => {
     if (!vp || !engine || !activeRects || !activeRects.length) return [];
     return engine.layoutHighlightRects(activeRects, vp);
@@ -191,7 +144,6 @@ export function PageView({
             />
           ))}
         </div>
-        {/* PART B: per-page annotation overlay, keyed to the same viewport as the text layer. */}
         {vp && doc && (
           <Suspense fallback={null}>
             <PageAnnotateLayer page={pageNumber} vp={vp} />

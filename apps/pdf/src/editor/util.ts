@@ -1,7 +1,5 @@
-/** Small shared helpers for the editor surfaces. */
 import type { Color } from "@pdfcore/engine";
 
-/** Engine {@link Color} (0–1 RGB) → a CSS `rgb()` / `rgba()` string. */
 export function cssColor(c: Color, alpha = 1): string {
   const r = Math.round(clamp01(c.r) * 255);
   const g = Math.round(clamp01(c.g) * 255);
@@ -9,7 +7,6 @@ export function cssColor(c: Color, alpha = 1): string {
   return alpha >= 1 ? `rgb(${r} ${g} ${b})` : `rgba(${r} ${g} ${b} / ${alpha})`;
 }
 
-/** `#rrggbb` → engine {@link Color}. */
 export function hexToColor(hex: string): Color {
   const h = hex.replace("#", "");
   return {
@@ -19,7 +16,6 @@ export function hexToColor(hex: string): Color {
   };
 }
 
-/** Engine {@link Color} → `#rrggbb`. */
 export function colorToHex(c: Color): string {
   const to = (v: number) =>
     Math.round(clamp01(v) * 255)

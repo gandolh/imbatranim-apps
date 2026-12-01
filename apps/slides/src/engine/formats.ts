@@ -1,11 +1,3 @@
-/**
- * What Slides opens, and how it says no. Decided from the name before a byte
- * is read (as the OS's Docs refuses `.doc`), then from the first bytes: a
- * `.pptx` that is really an OLE2 file is an old-format or password-protected
- * deck under the wrong name.
- */
-
-/** Zip-based PowerPoint files this app reads and saves in place. */
 const OPENS = new Set(["pptx", "pptm", "ppsx", "ppsm", "potx", "potm"]);
 
 const KNOWN: Record<string, string> = {
@@ -34,7 +26,6 @@ export function extensionOf(path: string): string {
   return dot <= 0 ? "" : base.slice(dot + 1).toLowerCase();
 }
 
-/** Why Slides will not open `path`, or null when it will. */
 export function unsupportedReason(path: string): string | null {
   const ext = extensionOf(path);
   if (OPENS.has(ext)) return null;
@@ -48,7 +39,6 @@ export function unsupportedReason(path: string): string | null {
 
 const OLE2 = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
 
-/** A reason from the first bytes, or null when they look like a zip package. */
 export function sniffReason(bytes: Uint8Array): string | null {
   if (OLE2.every((b, i) => bytes[i] === b)) {
     return "This file is a password-protected presentation or a PowerPoint 97-2003 file named .pptx. Slides reads unprotected .pptx files.";

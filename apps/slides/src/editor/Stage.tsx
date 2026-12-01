@@ -37,7 +37,6 @@ type Drag =
 
 type Props = {
   model: SlideModel | null;
-  /** Screen pixels per logical pixel of the drawn slide. */
   scale: number;
   selection: string[];
   editing: EditingState | null;
@@ -46,7 +45,6 @@ type Props = {
   onStartEdit: (id: string, caret: EditingState["caret"]) => void;
   onExitEdit: (id: string, paragraphs: EditParagraph[] | null) => void;
   onEditorSelection: () => void;
-  /** A drag finished: new frames; `copy` when Ctrl was held (drop copies). */
   onCommitFrames: (frames: { id: string; box: Xfrm }[], copy: boolean) => void;
   onContextMenu: (x: number, y: number, shapeId: string | null) => void;
   attachViewport: (el: HTMLElement | null) => void | (() => void);
@@ -73,7 +71,6 @@ export function Stage({
   const pageRef = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
   const [overrides, setOverrideState] = useState<Map<string, Xfrm> | null>(null);
-  // The latest preview, for the pointerup that may arrive before React re-renders.
   const latest = useRef<Map<string, Xfrm> | null>(null);
   const setOverrides = (next: Map<string, Xfrm> | null) => {
     latest.current = next;
@@ -83,7 +80,6 @@ export function Stage({
 
   const width = BASE_WIDTH * scale;
   const height = model ? slideHeight(model) * scale : 0;
-  /** Screen pixels per EMU. */
   const k = model ? width / model.size.cx : 1;
 
   const shapes = useMemo(() => selectable(model), [model]);
@@ -120,14 +116,11 @@ export function Stage({
     const target = e.target as Element;
     if (target.closest("[data-text-editor]")) return;
     if (editing) editorApi.current?.commit();
-    // The press is prevented below, which would leave focus where it was: the canvas takes it,
-    // so Tab cycles the shapes from here and nowhere else.
     (e.currentTarget as HTMLElement).focus({ preventScroll: true });
     const p = toEmu(e.clientX, e.clientY);
     const handleEl = target.closest<HTMLElement>("[data-handle]");
     const page = e.currentTarget as HTMLElement;
     const capture = () => {
-      // Keeps a fast drag that leaves the page; a pointer the browser no longer tracks cannot be captured.
       try {
         page.setPointerCapture?.(e.pointerId);
       } catch {
@@ -202,7 +195,6 @@ export function Stage({
       for (const [key, box] of d.boxes) next.set(key, moveBy(box, dx, dy, e.shiftKey));
       setOverrides(next);
     } else if (d.kind === "resize") {
-      // Corners keep the proportions with Shift, and always for pictures; Ctrl grows from the centre.
       const corner = d.handle.length === 2;
       const keep = corner && (d.picture || e.shiftKey);
       setOverrides(new Map([[`slide:${d.id}`, resize(d.box, d.handle, p, keep, e.ctrlKey || e.altKey)]]));
@@ -234,9 +226,7 @@ export function Stage({
     const frames = latest.current;
     setOverrides(null);
     if (d.kind === "move" && !d.moved) {
-      // A second click on a selected text shape starts editing where it landed.
       const shape = d.clickedId ? byId.get(d.clickedId) : undefined;
-      // An empty placeholder takes the caret at once, as PowerPoint's "Click to add …" does.
       const empty = !!shape && shape.prompt !== null && canEditText(shape);
       if (((d.wasSelected && selection.length === 1) || empty) && canEditText(shape)) {
         onStartEdit(d.clickedId as string, { x: e.clientX, y: e.clientY });
@@ -249,10 +239,6 @@ export function Stage({
     if (changes.length) onCommitFrames(changes, d.kind === "move" && (e.ctrlKey || e.metaKey));
   };
 
-  /**
-   * The shape under a point. Not `event.target`: after a drag the page holds
-   * pointer capture, and the browser then aims click and dblclick at it.
-   */
   const shapeAt = (x: number, y: number, fallback: Element): string | null => {
     const hits = typeof document.elementsFromPoint === "function" ? document.elementsFromPoint(x, y) : [fallback];
     for (const el of hits) {
@@ -284,7 +270,6 @@ export function Stage({
       ref={attachViewport}
       className="bg-desk min-h-0 min-w-0 flex-1 overflow-auto"
       onPointerDown={(e) => {
-        // A press on the grey around the slide clears the selection like one on the slide's background.
         if (e.target === e.currentTarget && model) {
           if (editing) editorApi.current?.commit();
           if (selection.length) onSelect([]);
@@ -394,7 +379,6 @@ const CURSORS: Record<Handle, string> = {
   w: "ew-resize",
 };
 
-/** Selection frames and handles, drawn in screen pixels so they keep their size at any zoom. */
 function Overlay({
   shapes,
   overrides,

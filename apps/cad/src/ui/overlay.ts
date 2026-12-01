@@ -1,9 +1,3 @@
-/**
- * The overlay canvas: everything that moves with the pointer, drawn over the
- * drawing without redrawing it. Crosshair and pick box, rubber band and
- * previews, selection highlight, grips, the selection window, snap markers
- * and the tracking readout.
- */
 import type { Seg } from "../engine/geom/seg";
 import type { Vec } from "../engine/geom/vec";
 import { GRIP_SIZE, PICKBOX, type Editor, type OverlayModel } from "../engine/editor";
@@ -13,13 +7,10 @@ import type { View } from "../engine/view";
 
 export type OverlayTheme = {
   background: string;
-  /** Cursor, rubber band and previews. */
   foreground: string;
   accent: string;
-  /** Tooltip box and text. */
   tipBackground: string;
   tipText: string;
-  /** The desktop's UI font stack, which follows its theme. */
   font: string;
 };
 
@@ -75,7 +66,6 @@ function marker(ctx: CanvasRenderingContext2D, mode: SnapMode, p: Vec) {
   ctx.stroke();
 }
 
-/** A ray from `base` at `angle`, across the whole view. */
 function ray(ctx: CanvasRenderingContext2D, view: View, base: Vec, angle: number) {
   const far = (view.width + view.height) / view.scale;
   const a = view.toScreen(base);
@@ -96,7 +86,6 @@ export function drawOverlay(
   ctx.clearRect(0, 0, view.width, view.height);
   ctx.lineWidth = 1;
 
-  // Selection and hover highlight: the object's own geometry, dashed in the accent.
   const highlight = model.highlight.slice(0, 2000);
   if (highlight.length > 0) {
     ctx.strokeStyle = theme.accent;
@@ -122,7 +111,6 @@ export function drawOverlay(
   }
   ctx.lineWidth = 1;
 
-  // Previews: what the command would draw if the cursor were the answer.
   if (model.preview.length > 0) {
     ctx.strokeStyle = theme.foreground;
     ctx.globalAlpha = 0.85;
@@ -143,7 +131,6 @@ export function drawOverlay(
     ctx.setLineDash([]);
   }
 
-  // Tracking paths.
   if (model.polar) {
     ctx.strokeStyle = theme.accent;
     ctx.setLineDash([2, 4]);
@@ -153,7 +140,6 @@ export function drawOverlay(
     ctx.setLineDash([]);
   }
 
-  // Grips.
   for (const g of model.grips) {
     const s = view.toScreen(g.point);
     const h = GRIP_SIZE / 2;
@@ -163,7 +149,6 @@ export function drawOverlay(
     ctx.strokeRect(Math.round(s.x - h) + 0.5, Math.round(s.y - h) + 0.5, GRIP_SIZE - 1, GRIP_SIZE - 1);
   }
 
-  // Selection window: solid for a window, dashed for a crossing window.
   if (model.window) {
     const a = view.toScreen(model.window.a);
     const b = view.toScreen(model.window.b);
@@ -181,7 +166,6 @@ export function drawOverlay(
     ctx.setLineDash([]);
   }
 
-  // Snap marker.
   if (model.snap) {
     ctx.strokeStyle = theme.accent;
     ctx.lineWidth = 2;
@@ -189,7 +173,6 @@ export function drawOverlay(
     ctx.lineWidth = 1;
   }
 
-  // Crosshair and pick box.
   if (model.cursor) {
     const c = view.toScreen(model.cursor);
     const x = Math.round(c.x) + 0.5;

@@ -1,26 +1,3 @@
-/**
- * The per-page annotation overlay — mounted inside each rendered page (PageView)
- * above the canvas + text layer. Two jobs:
- *
- *  1. **Display** — draw every session-added annotation on this page (from
- *     `doc.annotate.list(page)` filtered to the editor's `addedIds`) as an SVG
- *     overlay, so a mark appears instantly without re-rasterising. Marks already
- *     baked into the page (existing on open, or committed by a save→reload) are
- *     drawn by the raster itself and skipped here — except sticky notes, which
- *     have no appearance stream for the raster to draw, so they are always
- *     drawn here.
- *
- *  2. **Creation** — when a drawing tool is active, capture pointer input on the
- *     page, show a live preview, and commit via `addAnnotation` (or, for Sign,
- *     `doc.sign.place` + a raster sync). Screen↔PDF conversion goes through the
- *     engine's one shared transform (`toViewTransform` + the coords helpers).
- *
- * Presentation is the OS design language: runtime-styled SVG marks read the
- * `--accent`-derived `--norpdf-accent-strong`, set on the overlay as a Tailwind
- * arbitrary property; DOM affordances (delete button, text entry popover) use
- * OS Tailwind token utilities. (norPDF kept these in norpdf.css; the suite's
- * build takes Tailwind utilities only.)
- */
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { JSX } from "react";
 import {
@@ -40,18 +17,16 @@ interface Pt {
   y: number;
 }
 
-/** In-progress gesture, in screen px relative to the overlay. */
 type Draft =
   { kind: "box"; start: Pt; cur: Pt } | { kind: "seg"; start: Pt; cur: Pt } | { kind: "ink"; points: Pt[] } | null;
 
-/** A placed but not-yet-typed free-text / note awaiting its text. */
 interface TextEntry {
   kind: "freeText" | "note";
-  at: Pt; // top-left of the entry box (screen px)
+  at: Pt;
   box?: { w: number; h: number };
 }
 
-const MIN_DRAG = 4; // px — below this a "box" gesture is treated as a click
+const MIN_DRAG = 4;
 
 export interface PageAnnotateLayerProps {
   page: number;
@@ -87,11 +62,6 @@ export function PageAnnotateLayer({ page, vp }: PageAnnotateLayerProps): JSX.Ele
   const w = vp.width;
   const h = vp.height;
 
-  // The session marks on this page (baked marks are drawn by the raster), and
-  // every sticky note: a Text annotation has no appearance of its own (the
-  // viewer draws its icon), so the raster never shows one. Drawing them here
-  // makes a saved note visible after a reopen, and a note another app left
-  // visible at all (norPDF showed neither).
   const marks: Annotation[] = doc ? doc.annotate.list(page).filter((a) => addedIds.has(a.id) || a.type === "note") : [];
 
   const local = (e: { clientX: number; clientY: number }): Pt => {
@@ -100,10 +70,8 @@ export function PageAnnotateLayer({ page, vp }: PageAnnotateLayerProps): JSX.Ele
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
 
-  /* ── Pointer gestures ─────────────────────────────────────────────────── */
   const onPointerDown = (e: React.PointerEvent) => {
     if (!drawing || !doc) return;
-    // A text entry is open — let its own controls handle input.
     if (entry) return;
     e.preventDefault();
     capturePointer(e.target, e.pointerId, true);
@@ -117,7 +85,6 @@ export function PageAnnotateLayer({ page, vp }: PageAnnotateLayerProps): JSX.Ele
         setDraft({ kind: "seg", start: p, cur: p });
         break;
       default:
-        // highlight / underline / strikeout / rect / freeText / note / sign
         setDraft({ kind: "box", start: p, cur: p });
     }
   };
@@ -167,7 +134,6 @@ export function PageAnnotateLayer({ page, vp }: PageAnnotateLayerProps): JSX.Ele
       return;
     }
 
-    // Box gesture.
     const box = normBox(d.start, d.cur);
     const isClick = box.w < MIN_DRAG && box.h < MIN_DRAG;
 
@@ -182,14 +148,12 @@ export function PageAnnotateLayer({ page, vp }: PageAnnotateLayerProps): JSX.Ele
       setEntry({ kind: "freeText", at: { x: b.x, y: b.y }, box: { w: b.w, h: b.h } });
       return;
     }
-    if (isClick) return; // ignore stray clicks for the box tools
+    if (isClick) return;
 
     const rect = screenBoxToPdfRect(box, t);
     if (tool === "sign") {
       if (!signMark) return;
       doc.sign.place({ page, rect, mark: signMark });
-      // A placed signature is committed as a real annotation with no id we can
-      // track for the overlay, so bake it into the raster and return to select.
       setSignMark(null);
       setTool("select");
       void syncRaster();
@@ -199,7 +163,6 @@ export function PageAnnotateLayer({ page, vp }: PageAnnotateLayerProps): JSX.Ele
       addAnnotation({ type: "rect", page, rect, width: strokeWidth, color, opacity });
       return;
     }
-    // highlight / underline / strikeout
     addAnnotation({
       type: tool as "highlight" | "underline" | "strikeout",
       page,
@@ -209,7 +172,6 @@ export function PageAnnotateLayer({ page, vp }: PageAnnotateLayerProps): JSX.Ele
     });
   };
 
-  /* ── Free-text / note commit ──────────────────────────────────────────── */
   const commitEntry = () => {
     if (!entry || !doc) {
       setEntry(null);
@@ -232,7 +194,6 @@ export function PageAnnotateLayer({ page, vp }: PageAnnotateLayerProps): JSX.Ele
     setEntryText("");
   };
 
-  // Focus the entry textarea when it opens.
   const entryRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     if (entry) entryRef.current?.focus();
@@ -240,8 +201,6 @@ export function PageAnnotateLayer({ page, vp }: PageAnnotateLayerProps): JSX.Ele
 
   const active = drawing || marks.length > 0 || !!entry;
   if (!active && !selectedId) {
-    // Nothing to draw and no capture needed — render nothing so text selection
-    // underneath keeps working.
     return null;
   }
 
@@ -274,7 +233,6 @@ export function PageAnnotateLayer({ page, vp }: PageAnnotateLayerProps): JSX.Ele
         {draft && <DraftPreview draft={draft} tool={tool} color={color} strokeWidth={strokeWidth} />}
       </svg>
 
-      {/* Delete affordance for the selected mark. */}
       {selectedId &&
         (() => {
           const sel = marks.find((m) => m.id === selectedId);
@@ -293,7 +251,6 @@ export function PageAnnotateLayer({ page, vp }: PageAnnotateLayerProps): JSX.Ele
           );
         })()}
 
-      {/* Free-text / sticky-note text entry. */}
       {entry && (
         <div
           className="border-outline-variant bg-surface-container-lowest absolute z-[7] flex min-w-[160px] flex-col gap-1 border p-2 shadow-[0_10px_28px_rgba(0,0,0,0.4)]"
@@ -342,8 +299,6 @@ export function PageAnnotateLayer({ page, vp }: PageAnnotateLayerProps): JSX.Ele
     </div>
   );
 }
-
-/* ── Rendering one committed annotation ─────────────────────────────────── */
 
 function AnnotationMark({
   ann,
@@ -497,7 +452,6 @@ function AnnotationMark({
   }
 }
 
-/** A faint bounding halo around the selected mark. */
 function SelectionHalo({ ann, t }: { ann: Annotation; t: ReturnType<typeof toViewTransform> }): JSX.Element | null {
   const b = boundsOf(ann, t);
   if (!b) return null;
@@ -515,8 +469,6 @@ function SelectionHalo({ ann, t }: { ann: Annotation; t: ReturnType<typeof toVie
     />
   );
 }
-
-/* ── Live drag preview ──────────────────────────────────────────────────── */
 
 function DraftPreview({
   draft,
@@ -568,7 +520,6 @@ function DraftPreview({
     const y = tool === "underline" ? b.y + b.h : b.y + b.h / 2;
     return <line x1={b.x} y1={y} x2={b.x + b.w} y2={y} stroke={stroke} strokeWidth={1.8} />;
   }
-  // rect / freeText / note / sign box
   return (
     <rect
       x={b.x}
@@ -584,9 +535,6 @@ function DraftPreview({
   );
 }
 
-/* ── geometry helpers ───────────────────────────────────────────────────── */
-
-/** Best-effort pointer capture — never let a missing/synthetic pointer throw. */
 function capturePointer(target: EventTarget | null, id: number, on: boolean): void {
   const el = target as Element | null;
   try {
@@ -619,7 +567,6 @@ function arrowHead(from: Pt, to: Pt, stroke: string): JSX.Element {
   return <polyline points={`${p1.x},${p1.y} ${to.x},${to.y} ${p2.x},${p2.y}`} fill="none" stroke={stroke} />;
 }
 
-/** Screen-space bounds of an annotation (for the selection halo). */
 function boundsOf(
   ann: Annotation,
   t: ReturnType<typeof toViewTransform>,
@@ -658,7 +605,6 @@ function boundsOf(
   return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
 }
 
-/** Where to anchor the delete button for a selected mark (screen px). */
 function markAnchor(ann: Annotation, t: ReturnType<typeof toViewTransform>): Pt {
   const b = boundsOf(ann, t);
   if (!b) return { x: 0, y: 0 };

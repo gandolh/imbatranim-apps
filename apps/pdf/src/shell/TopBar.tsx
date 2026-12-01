@@ -1,13 +1,3 @@
-/**
- * The app bar and the status band. The bar holds the side panel's toggle,
- * Open PDF, Save, Export a copy, the search field and the format panel's
- * toggle; the window's title band names the file. The status band at the
- * foot holds the page, the true zoom and both fit modes. Previous/next page
- * and the 25% zoom steps come from PDF Viewer.
- *
- * Paging and zoom work from the first page on; search and Save wait for the
- * engine, which loads right after it.
- */
 import { useRef, useState } from "react";
 import type { JSX, ReactNode } from "react";
 import {
@@ -34,13 +24,10 @@ import { ToolButton, ToolRadio, ToolToggle } from "./ToolButton";
 
 export interface TopBarProps {
   onOpenClick: () => void;
-  /** The format panel's toggle, at the bar's right end on a desktop. */
   formatToggle?: ReactNode;
-  /** The phone's More menu, at the bar's right end. */
   more?: ReactNode;
 }
 
-/** The labelled bar buttons (Save): 32 px, 44 on a phone, quiet until hovered. */
 const LABELLED =
   "h-[32px] max-[600px]:h-target gap-[8px] px-[12px] rounded-control border-transparent text-control font-semibold text-on-surface hover:border-transparent hover:bg-surface-container-high active:bg-surface-container-highest focus-visible:ring-primary focus-visible:ring-2 focus-visible:ring-inset";
 
@@ -52,23 +39,12 @@ export function TopBar({ onOpenClick, formatToggle, more }: TopBarProps): JSX.El
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
 
-  // Sync local input state from props during render (the React-endorsed
-  // "adjust state on prop change" pattern) rather than in an effect: the page
-  // box follows external navigation, and the search box clears when the
-  // controller's query is reset.
   const [syncedQuery, setSyncedQuery] = useState(search.query);
   if (search.query !== syncedQuery) {
     setSyncedQuery(search.query);
     if (!search.query) setQuery("");
   }
 
-  // Ctrl/Cmd+S writes the document back to its file (the save spine), and
-  // Ctrl/Cmd+F focuses search — both scoped to the TOP window via the SDK
-  // seams, so a background PDF window never fires them and they never steal
-  // the keystroke from another app. Registered here (inside EditorProvider) so
-  // Save can reach the editor's write-back-and-reload path. `ignoreTextEntry:
-  // false` on Find so it still works while a field (the search box itself, the
-  // page jump) is focused.
   useSaveHotkey(() => void saveToDisk());
   useTopWindowKeydown(
     (e) => {
@@ -111,7 +87,6 @@ export function TopBar({ onOpenClick, formatToggle, more }: TopBarProps): JSX.El
           Save
         </Button>
       </Tooltip>
-      {/* On a phone Export a copy sits in More. */}
       <Tooltip content="Export a copy (download)">
         <Button
           variant="ghost"
@@ -127,7 +102,6 @@ export function TopBar({ onOpenClick, formatToggle, more }: TopBarProps): JSX.El
 
       <div className="min-w-0 flex-1" />
 
-      {/* Search: a field on a desktop; on a phone an icon that opens into the field while focused. */}
       <div
         className={
           "border-outline bg-surface-container-lowest rounded-control focus-within:ring-primary flex h-[32px] w-[220px] min-w-0 shrink items-center gap-[6px] border px-[8px] focus-within:ring-2 " +
@@ -173,12 +147,10 @@ export function TopBar({ onOpenClick, formatToggle, more }: TopBarProps): JSX.El
   );
 }
 
-/** The status band at the foot: the page, the true zoom and both fit modes. */
 export function StatusBand(): JSX.Element {
   const { render, currentPage, pageCount, goToPage, scale, fitMode, zoomIn, zoomOut, setFitMode } = useReader();
   const opened = render !== null;
   const [pageInput, setPageInput] = useState(() => String(currentPage));
-  // The page box follows navigation (the React-endorsed "adjust state on prop change" pattern).
   const [syncedPage, setSyncedPage] = useState(currentPage);
   if (currentPage !== syncedPage) {
     setSyncedPage(currentPage);

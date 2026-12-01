@@ -1,25 +1,15 @@
-/**
- * The curves every geometric operation works on: a line segment, a
- * counter-clockwise circular arc and a full circle. Entities break down into
- * these (a polyline into one per vertex), and trim, extend, offset, fillet and
- * the snaps are written once against them. Everything here is exact; nothing
- * is tessellated.
- */
 import { EPS, TAU, add, angleOf, cross, dist, dot, len, mul, norm, normAngle, perp, polar, sub, type Vec } from "./vec";
 
 export type LineSeg = { kind: "line"; a: Vec; b: Vec };
-/** Counter-clockwise from `start` to `end` (radians). */
 export type ArcSeg = { kind: "arc"; c: Vec; r: number; start: number; end: number };
 export type CircleSeg = { kind: "circle"; c: Vec; r: number };
 export type Seg = LineSeg | ArcSeg | CircleSeg;
 
-/** The counter-clockwise sweep from start to end, in (0, 2π]. */
 export function sweepOf(start: number, end: number): number {
   const s = normAngle(end - start);
   return s < 1e-12 ? TAU : s;
 }
 
-/** True when angle `a` lies on the CCW sweep from start to end (tolerance in radians). */
 export function angleOnArc(a: number, start: number, end: number, tol = 1e-9): boolean {
   const sweep = sweepOf(start, end);
   const rel = normAngle(a - start);
@@ -30,7 +20,6 @@ export const arcStart = (s: ArcSeg): Vec => polar(s.c, s.r, s.start);
 export const arcEnd = (s: ArcSeg): Vec => polar(s.c, s.r, s.end);
 export const arcMid = (s: ArcSeg): Vec => polar(s.c, s.r, s.start + sweepOf(s.start, s.end) / 2);
 
-/** The start point of a line or an arc; a circle has none. */
 export function segStart(s: Seg): Vec | null {
   return s.kind === "line" ? s.a : s.kind === "arc" ? arcStart(s) : null;
 }
@@ -44,17 +33,12 @@ export function segLength(s: Seg): number {
   return s.r * sweepOf(s.start, s.end);
 }
 
-/** Unit tangent in the direction of travel at the start (or end) of a line or arc. */
 export function tangentAt(s: LineSeg | ArcSeg, which: "start" | "end"): Vec {
   if (s.kind === "line") return norm(sub(s.b, s.a));
   const a = which === "start" ? s.start : s.end;
   return { x: -Math.sin(a), y: Math.cos(a) };
 }
 
-/**
- * A polyline segment from `p1` to `p2` with DXF bulge `b` (tan of a quarter of
- * the included angle; positive is counter-clockwise) as a line or an arc.
- */
 export function bulgeSeg(p1: Vec, p2: Vec, b: number): LineSeg | ArcSeg {
   const d = dist(p1, p2);
   if (Math.abs(b) < 1e-12 || d < EPS) return { kind: "line", a: p1, b: p2 };
@@ -69,13 +53,11 @@ export function bulgeSeg(p1: Vec, p2: Vec, b: number): LineSeg | ArcSeg {
     : { kind: "arc", c, r, start: normAngle(a2), end: normAngle(a1) };
 }
 
-/** The bulge of an arc travelled from `from` to the other end (`reversed` = clockwise). */
 export function arcBulge(s: ArcSeg, reversed: boolean): number {
   const b = Math.tan(sweepOf(s.start, s.end) / 4);
   return reversed ? -b : b;
 }
 
-/** The arc through three points, or null when they are collinear. */
 export function arcThrough(p1: Vec, p2: Vec, p3: Vec): ArcSeg | null {
   const c = circumcenter(p1, p2, p3);
   if (!c) return null;
@@ -104,7 +86,7 @@ export function circumcenter(p1: Vec, p2: Vec, p3: Vec): Vec | null {
 export type Closest = {
   point: Vec;
   dist: number;
-  /** 0..1 along the segment (lines and arcs), an angle for circles. */ t: number;
+  t: number;
 };
 
 export function closestOnSeg(s: Seg, p: Vec): Closest {
@@ -130,7 +112,6 @@ export function closestOnSeg(s: Seg, p: Vec): Closest {
   return dist(ps, p) <= dist(pe, p) ? { point: ps, dist: dist(ps, p), t: 0 } : { point: pe, dist: dist(pe, p), t: 1 };
 }
 
-/** 0..1 along an arc for the angle `a` (assumed on the arc). */
 export function arcParam(s: ArcSeg, a: number): number {
   const sweep = sweepOf(s.start, s.end);
   const rel = normAngle(a - s.start);
@@ -142,7 +123,6 @@ export function pointAtParam(s: LineSeg | ArcSeg, t: number): Vec {
   return polar(s.c, s.r, s.start + sweepOf(s.start, s.end) * t);
 }
 
-/** Param of a point known to lie on the (possibly extended) segment. Lines: unbounded t; arcs: angle-based t. */
 export function paramOf(s: LineSeg | ArcSeg, p: Vec): number {
   if (s.kind === "line") {
     const d = sub(s.b, s.a);
@@ -152,7 +132,6 @@ export function paramOf(s: LineSeg | ArcSeg, p: Vec): number {
   return arcParam(s, angleOf(sub(p, s.c)));
 }
 
-/** The part of a line or arc between params t0 < t1. */
 export function subSeg(s: LineSeg | ArcSeg, t0: number, t1: number): LineSeg | ArcSeg {
   if (s.kind === "line") return { kind: "line", a: pointAtParam(s, t0), b: pointAtParam(s, t1) };
   const sweep = sweepOf(s.start, s.end);
@@ -165,9 +144,6 @@ export function subSeg(s: LineSeg | ArcSeg, t0: number, t1: number): LineSeg | A
   };
 }
 
-// ── Intersections ────────────────────────────────────────────────────────────
-
-/** Where two infinite lines cross, or null when parallel. */
 export function lineLine(a1: Vec, b1: Vec, a2: Vec, b2: Vec): Vec | null {
   const d1 = sub(b1, a1);
   const d2 = sub(b2, a2);
@@ -177,7 +153,6 @@ export function lineLine(a1: Vec, b1: Vec, a2: Vec, b2: Vec): Vec | null {
   return { x: a1.x + d1.x * t, y: a1.y + d1.y * t };
 }
 
-/** Where an infinite line meets a circle (0, 1 or 2 points). */
 export function lineCircle(a: Vec, b: Vec, c: Vec, r: number): Vec[] {
   const d = sub(b, a);
   const l = len(d);
@@ -214,7 +189,6 @@ export function circleCircle(c1: Vec, r1: number, c2: Vec, r2: number): Vec[] {
   ];
 }
 
-/** Is `p` (known to lie on the segment's line or circle) within the segment? */
 export function onSeg(s: Seg, p: Vec, tol = 1e-9): boolean {
   if (s.kind === "circle") return true;
   if (s.kind === "line") {
@@ -227,12 +201,10 @@ export function onSeg(s: Seg, p: Vec, tol = 1e-9): boolean {
 }
 
 export type IntersectOptions = {
-  /** Treat the first segment as its whole line or circle. */
   extendA?: boolean;
   extendB?: boolean;
 };
 
-/** Intersection points of two segments. */
 export function intersect(a: Seg, b: Seg, opts: IntersectOptions = {}): Vec[] {
   let pts: Vec[];
   if (a.kind === "line" && b.kind === "line") {
@@ -255,7 +227,6 @@ function segScale(a: Seg, b: Seg): number {
   return Math.max(1, ...vals.map(Math.abs));
 }
 
-/** Foot of the perpendicular from `p` to the segment's line or circle, if it lies on the segment. */
 export function perpendicularFoot(s: Seg, p: Vec): Vec | null {
   if (s.kind === "line") {
     const d = sub(s.b, s.a);
@@ -275,7 +246,6 @@ export function perpendicularFoot(s: Seg, p: Vec): Vec | null {
   return polar(s.c, s.r, a);
 }
 
-/** Axis-aligned bounds of a segment. */
 export function segBounds(s: Seg): { minX: number; minY: number; maxX: number; maxY: number } {
   if (s.kind === "line") {
     return {

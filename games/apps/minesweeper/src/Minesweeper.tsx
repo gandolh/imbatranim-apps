@@ -9,11 +9,6 @@ function boardFor(difficulty: Difficulty): Board {
   return createBoard(p.width, p.height, p.mines);
 }
 
-/**
- * The board is pure (./model); this component owns only the session: which
- * difficulty, the running clock, focus for keyboard play, and pushing the
- * result into the stats store once per game.
- */
 export function Minesweeper() {
   const [difficulty, setDifficulty] = useState<Difficulty>("beginner");
   const [board, setBoard] = useState<Board>(() => boardFor("beginner"));
@@ -35,8 +30,6 @@ export function Minesweeper() {
     [difficulty],
   );
 
-  // The clock runs from the first reveal to the end of the game. Timestamp
-  // arithmetic, not a counter — a throttled background tab must not slow it.
   useEffect(() => {
     if (board.state !== "playing" || !board.minesPlaced) return;
     const id = setInterval(() => {
@@ -47,15 +40,12 @@ export function Minesweeper() {
     return () => clearInterval(id);
   }, [board.state, board.minesPlaced]);
 
-  // Record each finished game exactly once.
   useEffect(() => {
     if (board.state === "playing" || recordedRef.current) return;
     recordedRef.current = true;
     recordResult(board.state === "won" ? "win" : "loss", difficulty, seconds);
   }, [board.state, difficulty, seconds, recordResult]);
 
-  // The clock starts when the first reveal places the mines — observed via
-  // state (an effect may read the clock; a render-created handler may not).
   useEffect(() => {
     if (board.minesPlaced && startRef.current === null) startRef.current = Date.now();
   }, [board.minesPlaced]);
@@ -63,7 +53,6 @@ export function Minesweeper() {
   const handleReveal = (index: number) => {
     setBoard((b) => {
       const cell = b.cells[index];
-      // Clicking a revealed number chords; clicking a covered cell reveals.
       return cell.revealed ? chord(b, index) : reveal(b, index);
     });
   };
@@ -72,8 +61,6 @@ export function Minesweeper() {
     setBoard((b) => toggleMark(b, index));
   };
 
-  // Keyboard play: arrows move focus across the grid, Enter/Space reveal
-  // (buttons do that natively), F marks. Roving focus over real <button>s.
   const moveFocus = (from: number, dx: number, dy: number) => {
     const x = (from % board.width) + dx;
     const y = Math.floor(from / board.width) + dy;
@@ -82,9 +69,6 @@ export function Minesweeper() {
     target?.focus();
   };
 
-  // useRegisteredHotkeys captures handlers once per key set — keep the real
-  // action in a ref so F2 starts a game at the CURRENT difficulty, not the
-  // one from the first render (the useSaveHotkey pattern).
   const newGameRef = useRef(newGame);
   useEffect(() => {
     newGameRef.current = newGame;

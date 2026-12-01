@@ -2,16 +2,10 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { Difficulty } from "../../apps/minesweeper/src/model";
 
-/**
- * Win/loss records and best times. User config in the house key
- * style, shared by both games — interrupted games are session state and die
- * with the window; only finished results persist.
- */
 type GamesStats = {
   minesweeper: {
     wins: number;
     losses: number;
-    /** Best completion time in seconds, per difficulty. */
     best: Partial<Record<Difficulty, number>>;
   };
   solitaire: {

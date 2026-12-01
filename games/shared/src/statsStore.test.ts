@@ -2,8 +2,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { useGamesStats } from "./statsStore";
 
-// The key the built-in games wrote to: keeping it is what brings the best times
-// back when Games is installed after the built-ins are gone.
 const KEY = "imbatranimos:games";
 
 beforeEach(() => {

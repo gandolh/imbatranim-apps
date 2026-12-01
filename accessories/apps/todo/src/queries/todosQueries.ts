@@ -12,23 +12,12 @@ import * as ops from "../store/todoOps";
 import type { Scope } from "../store/todoOps";
 import type { Todo, TodoInput, TodoList, TodoPatch } from "../types";
 
-/**
- * Todo's state, read from its files and shared by its window and its
- * background service. The hooks keep the names and shapes the window has
- * always called (`data`, `isPending`, `mutate`), so the window is unchanged.
- */
 export const todoStore = createDataStore<TodoState>(todoFiles);
 
-/** Todos as this page holds them, for the reminder watcher (no subscription). */
 export function peekTodos(): Todo[] {
   return todoStore.get()?.todos ?? [];
 }
 
-/**
- * Report a failed write. The window already shows the files as they are
- * again, so the sentence says the change is gone rather than leaving the row
- * to spring back unexplained.
- */
 function reportFailure(system: SystemHandle, actionName: string): void {
   system.notify({
     title: `Could not ${actionName}`,
@@ -37,7 +26,6 @@ function reportFailure(system: SystemHandle, actionName: string): void {
   });
 }
 
-/** Said once when the files can't be read at all. */
 function reportUnreadable(system: SystemHandle, err: unknown): void {
   system.notify({
     title: "Could not read your tasks",
@@ -66,7 +54,6 @@ export function useListsQuery(): { data: TodoList[] | undefined } {
   return { data: data?.lists };
 }
 
-/** One change as a window calls it, reporting its own failure. */
 function useChange<V, R>(
   change: (state: TodoState, vars: V) => { next: TodoState; result: R },
   failure: string,
@@ -78,7 +65,6 @@ function useChange<V, R>(
         (vars: V) => todoStore.change(dataOf(system), (state) => change(state, vars)),
         () => reportFailure(system, failure),
       ),
-    // `change` and `failure` are fixed per hook below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [system],
   );

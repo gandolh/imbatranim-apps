@@ -2,13 +2,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/**
- * verified.json: the apps from a URL the OS installs with no warning. Each
- * entry names a public GitHub repository, the app's folder in it when it isn't
- * at the top, the one commit that was reviewed, and a short note. The OS copies
- * the file at a pinned commit of this repository (its `npm run verified:sync`)
- * and refuses a copy that breaks these rules, so they are checked here first.
- */
 type Entry = Record<string, unknown>;
 
 const file = JSON.parse(readFileSync(join(import.meta.dirname, "..", "verified.json"), "utf8")) as unknown;

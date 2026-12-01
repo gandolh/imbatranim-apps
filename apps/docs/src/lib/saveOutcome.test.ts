@@ -7,8 +7,6 @@ describe("shouldClearDirty", () => {
   });
 
   it("keeps the document dirty when the upload failed", () => {
-    // The whole point: a rejected write leaves the document
-    // differing from disk, so the marker stays and the close guard stays armed.
     expect(shouldClearDirty({ uploaded: false, editCountBefore: 4, editCountAfter: 4 })).toBe(false);
   });
 
@@ -17,12 +15,10 @@ describe("shouldClearDirty", () => {
   });
 
   it("keeps it dirty when an edit landed while the save was in flight", () => {
-    // Export happens before upload, so those edits are not in the bytes sent.
     expect(shouldClearDirty({ uploaded: true, editCountBefore: 4, editCountAfter: 5 })).toBe(false);
   });
 
   it("is not fooled by a counter that only ever goes up", () => {
-    // Guards against someone "simplifying" this to `editCountAfter <= before`.
     expect(shouldClearDirty({ uploaded: true, editCountBefore: 5, editCountAfter: 4 })).toBe(false);
   });
 });

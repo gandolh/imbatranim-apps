@@ -12,7 +12,6 @@ import { LOOKS, closeWindows, openDesktop, openFromStart, setLook, settle } from
  */
 const LONG_URL = `https://example.invalid/${"a-very-long-path-segment-".repeat(10)}end`;
 
-/** The nearest scrolling ancestor of an element: the ScrollArea's viewport. */
 async function viewportOf(row: Locator) {
   const handle = await row.evaluateHandle((el) => {
     for (let n = el.parentElement; n; n = n.parentElement) {
@@ -33,7 +32,6 @@ test("a long saved entry does not scroll the REST sidebar sideways", async ({ pa
   await closeWindows(page);
   const win = await openFromStart(page, "REST Client", /REST/);
   const phone = (page.viewportSize()?.width ?? 1280) <= 600;
-  // A phone opens on its list; the request is a view of its own.
   if (phone)
     await win
       .getByRole("button", { name: /^Request/ })
@@ -50,8 +48,6 @@ test("a long saved entry does not scroll the REST sidebar sideways", async ({ pa
   try {
     await expect(row).toBeVisible();
     const viewport = await viewportOf(row);
-    // Tab from the sidebar's first stop until focus reaches the long entry
-    // (each saved entry is two stops: the entry and its Delete button).
     await sidebar.getByRole("button").first().focus();
     const stops = await sidebar.getByRole("button").count();
     for (let i = 0; i < stops && !(await row.evaluate((el) => el === document.activeElement)); i++) {
@@ -66,8 +62,6 @@ test("a long saved entry does not scroll the REST sidebar sideways", async ({ pa
     expect(m.scrollLeft, `the viewport stays at the left (${JSON.stringify(m)})`).toBe(0);
     expect(m.scrollWidth, `the content fits the column (${JSON.stringify(m)})`).toBeLessThanOrEqual(m.clientWidth);
   } finally {
-    // Leave the container's saved requests as they were: delete this entry,
-    // which a save appends after any the account already has.
     if ((await row.count()) > 0) await row.locator("xpath=..").locator("button[title='Delete']").dispatchEvent("click");
     await closeWindows(page);
   }

@@ -13,10 +13,6 @@ function titleShape(): ShapeModel {
   return slide.shapes.find((s) => s.text && s.text.paragraphs.some((p) => p.runs.length))!;
 }
 
-/**
- * jsdom has no layout, so the browser's computed styles are stood in for by
- * reading the inline styles the editor (and execCommand) write.
- */
 const measure = (el: Element) => {
   let weight = 400;
   let italic = false;

@@ -1,8 +1,3 @@
-/**
- * PDF export with pdf-lib: the drawing fitted on an A3 sheet (landscape or
- * portrait by its shape) with a 10 mm margin, on white paper. Lines are PDF
- * paths, arcs cubic Béziers (PDF has no arc), text Helvetica.
- */
 import {
   PDFDocument,
   StandardFonts,
@@ -37,7 +32,6 @@ const MARGIN = 10 * MM;
 
 type Map2 = (p: Vec) => Vec;
 
-/** Cubic Bézier control points for an arc from angle a0 sweeping s (|s| ≤ 90°). */
 function arcBeziers(c: Vec, r: number, a0: number, sweep: number): [Vec, Vec, Vec][] {
   const n = Math.max(1, Math.ceil(Math.abs(sweep) / (Math.PI / 2)));
   const step = sweep / n;
@@ -125,13 +119,11 @@ function emitPoly(ops: PDFOperator[], pts: readonly Vec[], closed: boolean, M: M
 
 const toRgb = (c: number) => rgb(((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255);
 
-/** Characters Helvetica (WinAnsi) can show; others become '?'. */
 function printable(font: PDFFont, text: string): string {
   const set = new Set(font.getCharacterSet());
   return [...text.replace("⌀", "Ø")].map((ch) => (set.has(ch.codePointAt(0) ?? 0) ? ch : "?")).join("");
 }
 
-/** The drawing as a one-page PDF. */
 export async function exportPdf(doc: CadDocument, title = "Drawing"): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   pdf.setTitle(title);

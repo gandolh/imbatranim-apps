@@ -5,20 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NotesPane } from "./NotesPane";
 import { normalizeNotes } from "./notesText";
 
-/**
- * The notes box keeps what is typed while its own commits come back from the
- * deck. Found in the 2026-10-27 walk in the OS: after a pause wrote the notes, the next key
- * was thrown away, so "ab", a pause, then " cd" left "abcd".
- */
-
 let container: HTMLDivElement;
 let root: Root;
 const commits: string[] = [];
 
-/**
- * The editor's side: a commit is written to the deck and comes back
- * normalized. `undoTo` stands for the deck changing for another reason.
- */
 function Harness({ initial, undoTo }: { initial: string; undoTo?: string }) {
   const [text, setText] = useState(initial);
   const [seenUndo, setSeenUndo] = useState(undoTo);
@@ -40,7 +30,6 @@ function Harness({ initial, undoTo }: { initial: string; undoTo?: string }) {
 
 const area = () => container.querySelector("textarea")!;
 
-/** Type one key at the end, as the browser does: the value changes, then input fires. */
 function typeKey(key: string) {
   const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
   act(() => {

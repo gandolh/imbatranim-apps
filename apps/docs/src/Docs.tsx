@@ -26,19 +26,11 @@ import type { DocMatch } from "./engine/superdoc";
 
 const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
-/** The bars' controls: 32 px on a desktop, the 44 px target on a phone, with the accent ring. */
 const BAR =
   "h-[32px] max-[600px]:h-target rounded-control border-transparent text-control text-on-surface hover:border-transparent hover:bg-surface-container-high active:bg-surface-container-highest focus-visible:ring-primary focus-visible:ring-2 focus-visible:ring-inset";
-/** Pressed: the soft accent with an accent edge. */
 const PRESSED =
   "data-[pressed]:border-primary data-[pressed]:bg-primary-container data-[pressed]:text-on-primary-container data-[pressed]:focus-visible:ring-on-primary-container";
 
-/**
- * SuperDoc's toolbar reads these custom properties (its stylesheet's own
- * names), so it takes the desktop's surfaces, ink and accent in both modes.
- * Every one it reads for the bar and its dropdowns is set, so no default
- * white or grey is left beside a dark one.
- */
 const SUPERDOC_TOOLBAR = {
   "--sd-ui-font-family": "var(--k-font-ui)",
   "--sd-ui-bg": "var(--k-surface-container-low)",
@@ -65,12 +57,8 @@ const SUPERDOC_TOOLBAR = {
 
 export function Docs({ windowId }: { windowId: string }) {
   const system = useSystem();
-  // One-shot open intent, drained by the shared hook (StrictMode-safe).
   const source = useOpenIntent();
 
-  // Lets the app open a file on its own instead of dead-ending on
-  // "open one from Files". The pick latches into the same store
-  // useOpenIntent reads, so the existing load path runs unchanged.
   const { openFile } = useFileDialog();
   const pickFile = () => void openFile({ extensions: ["docx"] });
   const editorWrapRef = useRef<HTMLDivElement>(null);
@@ -80,44 +68,27 @@ export function Docs({ windowId }: { windowId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
-  // The version of the file this document was read from: a save
-  // sends it, so a file changed on disk since asks instead of being overwritten.
   const diskVersionRef = useRef<string | null>(null);
-  // Bumped by "Reload from disk" to run the load again on the same file.
   const [reloadKey, setReloadKey] = useState(0);
   const { ask: askConflict, dialog: conflictDialog } = useFileConflict();
   const [findOpen, setFindOpen] = useState(false);
   const [findText, setFindText] = useState("");
-  // Matches are opaque engine tokens; kept in a ref because they are not rendered
-  // and a new search replaces them wholesale.
   const matchesRef = useRef<DocMatch[]>([]);
   const [matchCount, setMatchCount] = useState(0);
   const [matchIndex, setMatchIndex] = useState(0);
-  // The 1-based index stepMatch moves from. A ref beside the state, because
-  // going to a match is a side effect, and a state updater may run twice.
   const matchIndexRef = useRef(0);
   const [counts, setCounts] = useState({ words: 0, characters: 0, charactersNoSpaces: 0 });
   const phone = usePhone();
   const [zoom, setZoom] = useState(100);
 
   const docName = source ? fileName(source.path, "document.docx") : "";
-  // Refuse what the engine cannot read, before it is asked to try. Computed from
-  // the path alone, so it is known before a single byte is fetched.
   const refusal = source ? unsupportedReason(source.path) : null;
 
-  // Say so once, in the notification centre as well as in the window — the same
-  // reason every other failure here does. `notify` writes to an external store
-  // rather than this component's state, which is what an effect is for.
   useEffect(() => {
     if (!refusal || !source) return;
     reportFileRefusal(system, refusal, { name: docName });
   }, [system, refusal, source, docName]);
 
-  // Boot SuperDoc and load the docx. Each run mounts into FRESH host nodes
-  // (not the persistent wrappers) so React StrictMode's mount→cleanup→mount and
-  // any future remount never leave two SuperDoc instances fighting over the same
-  // DOM — the discarded instance's nodes are removed whole on cleanup, and the
-  // surviving instance owns its own untouched nodes (so export reads live edits).
   useEffect(() => {
     if (!source || refusal) return;
     const editorWrap = editorWrapRef.current;
@@ -142,13 +113,9 @@ export function Docs({ windowId }: { windowId: string }) {
         const { bytes, version } = await system.fs.readWithVersion(source.root, source.path);
         if (cancelled) return;
         diskVersionRef.current = version;
-        // Guarantee the parts SuperDoc's exporter needs, so Save actually
-        // re-serializes edits instead of silently re-emitting the original.
         const normalized = await normalizeDocx(bytes);
         if (cancelled) return;
         if (!normalized.readable) {
-          // Not a zip at all — a renamed file, or a truncated download. Refuse
-          // it here rather than letting the engine fail like a broken app.
           setError(
             reportFileRefusal(system, "This file is not a readable .docx package.", {
               name: docName,
@@ -158,8 +125,6 @@ export function Docs({ windowId }: { windowId: string }) {
           return;
         }
         if (normalized.repaired.length > 0) {
-          // Worth knowing when a save is investigated later, not worth a toast:
-          // the repair is exactly what makes the save correct.
           // eslint-disable-next-line no-console -- the only trace of a repair, kept out of the user's way on purpose
           console.info("[docs] repaired missing docx parts", normalized.repaired);
         }
@@ -174,10 +139,6 @@ export function Docs({ windowId }: { windowId: string }) {
             if (cancelled) return;
             setLoading(false);
             setDirty(false);
-            // Count once the document is actually loaded. Doing it when the
-            // engine object is constructed is too early — `getHTML()` has
-            // nothing to give yet, and the toolbar read "0 words" over a
-            // document with nineteen, which is worse than no counter at all.
             const ready = engineRef.current;
             if (ready) setCounts(countText(htmlToText(ready.html())));
           },
@@ -214,18 +175,12 @@ export function Docs({ windowId }: { windowId: string }) {
     };
   }, [system, source, refusal, windowId, docName, reloadKey]);
 
-  // ── Word count ──────────────────────────────────────────────────────────────
-  // Recomputed on demand rather than on every keystroke: reading the whole
-  // document's HTML is cheap but not free, and a live counter that re-serializes
-  // the document per character typed is the kind of thing that makes an editor
-  // feel heavy for a number nobody is watching that closely.
   const refreshCounts = useCallback(() => {
     const engine = engineRef.current;
     if (!engine) return;
     setCounts(countText(htmlToText(engine.html())));
   }, []);
 
-  // ── Find ────────────────────────────────────────────────────────────────────
   const runSearch = useCallback((text: string) => {
     const engine = engineRef.current;
     setFindText(text);
@@ -241,8 +196,6 @@ export function Docs({ windowId }: { windowId: string }) {
     matchIndexRef.current = matches.length > 0 ? 1 : 0;
     setMatchCount(matches.length);
     setMatchIndex(matchIndexRef.current);
-    // Selects the first match and scrolls to it; the engine keeps focus in
-    // this box, so the next key typed lands here, not in the document.
     if (matches.length > 0) engine.goToMatch(matches[0]);
   }, []);
 
@@ -250,8 +203,6 @@ export function Docs({ windowId }: { windowId: string }) {
     const engine = engineRef.current;
     const matches = matchesRef.current;
     if (!engine || matches.length === 0) return;
-    // 1-based, wrapping — a find bar that stops at the last hit makes the user
-    // retype the query to go round again.
     const next = ((matchIndexRef.current - 1 + direction + matches.length) % matches.length) + 1;
     matchIndexRef.current = next;
     engine.goToMatch(matches[next - 1]);
@@ -263,12 +214,6 @@ export function Docs({ windowId }: { windowId: string }) {
     refreshCounts();
   }, [refreshCounts]);
 
-  // Ctrl/Cmd+F opens the find bar. Scoped to the TOP window via the SDK seam so
-  // it never fires for a background Docs window or steals the keystroke from
-  // another app; preventDefault so the browser's own find does not take it — the
-  // OS's find is the one that can reach inside the editor's document model.
-  // `ignoreTextEntry: false` because the document surface is contentEditable, so
-  // the user is always "typing" — dropping the key there would kill the shortcut.
   useTopWindowKeydown(
     (e) => {
       if (!source || refusal) return;
@@ -283,9 +228,6 @@ export function Docs({ windowId }: { windowId: string }) {
   const handleSave = useCallback(async () => {
     const engine = engineRef.current;
     if (!engine || !source || saving) return;
-    // Record the edit counter before exporting. If the user edits while the
-    // export+upload is in flight the counter advances, so we must NOT clear
-    // dirty on resolve — those edits aren't in the bytes we uploaded.
     const savedAtEditCount = engine.editCount();
     setSaving(true);
     setError(null);
@@ -298,8 +240,6 @@ export function Docs({ windowId }: { windowId: string }) {
         diskVersionRef.current,
         askConflict,
       );
-      // Cancel writes nothing and leaves `dirty` armed. Reload discards these
-      // edits and reads the disk copy again; SuperDoc can't undo a reload.
       if (result.outcome === "cancel") return;
       if (result.outcome === "reload") {
         setReloadKey((k) => k + 1);
@@ -316,19 +256,14 @@ export function Docs({ windowId }: { windowId: string }) {
         setDirty(false);
       }
     } catch (err) {
-      // `dirty` is deliberately untouched: the bytes did not land, so the
-      // document still differs from disk and the close guard must stay armed.
       setError(reportFileFailure(system, "save", err, { noun: "document", name: docName }));
     } finally {
       setSaving(false);
     }
   }, [system, source, saving, docName, askConflict]);
 
-  // Ctrl/Cmd+S saves — but only for the top-most window.
   useSaveHotkey(handleSave);
 
-  // Reflect filename + dirty marker in the window title; closing with unsaved
-  // changes asks Save / Don't Save / Cancel through the themed dialog.
   const unsavedDialog = useUnsavedGuard(dirty, docName, handleSave);
 
   if (source && refusal) {
@@ -368,7 +303,6 @@ export function Docs({ windowId }: { windowId: string }) {
 
   return (
     <div className="bg-surface-container-low flex h-full flex-col">
-      {/* The app bar: Save and Find. The title band names the file. */}
       <div
         role="toolbar"
         aria-label="File"
@@ -410,10 +344,6 @@ export function Docs({ windowId }: { windowId: string }) {
       </div>
 
       {findOpen && (
-        // `data-editor-ui-surface` is SuperDoc's declarative "this is editor UI":
-        // its selection overlay keeps painting the selected match while focus
-        // sits in this bar (it clears it once neither the editor nor such a
-        // surface has focus), and its input bridge leaves the bar's keys alone.
         <div
           data-editor-ui-surface=""
           className="border-outline-variant bg-surface-container h-appbar max-[600px]:h-appbar-phone flex shrink-0 items-center gap-[4px] border-b px-[8px]"
@@ -470,15 +400,12 @@ export function Docs({ windowId }: { windowId: string }) {
         </div>
       )}
 
-      {/* SuperDoc's own formatting toolbar mounts into a fresh child here. */}
-      {/* SuperDoc reads its toolbar's colours from its own --sd-ui-* properties, so the desktop's tokens reach it. */}
       <div
         ref={toolbarWrapRef}
         style={SUPERDOC_TOOLBAR}
         className="border-outline-variant bg-surface-container-low shrink-0 border-b"
       />
 
-      {/* Document surface — SuperDoc mounts into a fresh child of this wrapper: a true sheet, centred on the desk. */}
       <div className="bg-desk relative min-h-0 flex-1 overflow-auto pt-[12px]">
         <div ref={editorWrapRef} className="min-h-full [&_.superdoc\_\_layers]:mx-auto" />
         {loading && (
@@ -489,7 +416,6 @@ export function Docs({ windowId }: { windowId: string }) {
         )}
       </div>
 
-      {/* The status band: the word count, and on a phone the page's true scale. */}
       <div
         role="status"
         className="border-outline-variant bg-surface-container h-statusbar max-[600px]:h-statusbar-phone flex shrink-0 items-center gap-[8px] border-t px-[8px]"

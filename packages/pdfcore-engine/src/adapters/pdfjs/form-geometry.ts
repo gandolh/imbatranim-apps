@@ -1,35 +1,11 @@
 import type { PdfBytes, Rect } from "../../api/types.js";
 import { withPdfjsDoc } from "./document.js";
 
-/**
- * The geometry of a single form-field widget: the 1-based page it sits on and
- * its rectangle in PDF user space (`[x1,y1,x2,y2]`, origin bottom-left).
- */
 export interface WidgetGeometry {
-  /** 1-based page index the widget is on. */
   page: number;
-  /** Widget rectangle in PDF user space. */
   rect: Rect;
 }
 
-/**
- * Read widget geometry for every AcroForm field via pdf.js `getAnnotations()`.
- *
- * pdf.js is the geometry source (not pdf-lib) because a browser consumer aligns
- * form overlays against the same pdf.js viewport the Render layer uses, so the
- * rectangles agree without a second coordinate model. Each widget annotation
- * carries `fieldName` and a `rect` already in PDF user space (`[x1,y1,x2,y2]`);
- * we normalise the corners to lower-left → upper-right so callers get a
- * canonical {@link Rect} regardless of how the source ordered them.
- *
- * A field may own several widgets (e.g. a radio group has one per option), so
- * the map values are arrays in page/appearance order. The Forms adapter merges
- * the FIRST widget's page + rect into `FieldInfo` (documented there).
- *
- * @param bytes current PDF bytes (the Forms adapter serialises the working
- *   pdf-lib document to obtain these so geometry reflects unsaved edits).
- * @returns field name → its widget geometries, in document order.
- */
 export async function readFormGeometry(
   bytes: PdfBytes,
 ): Promise<Map<string, WidgetGeometry[]>> {
@@ -60,7 +36,6 @@ export async function readFormGeometry(
   });
 }
 
-/** Coerce a pdf.js `rect` ([x1,y1,x2,y2]) into a canonical lower-left→upper-right {@link Rect}. */
 function normalizeRect(rect: number[] | undefined): Rect | undefined {
   if (!rect || rect.length < 4) return undefined;
   const [a, b, c, d] = rect as [number, number, number, number];

@@ -1,7 +1,3 @@
-/**
- * What each entity kind is, geometrically: the segments snaps and edits work
- * on, its bounds, how a similarity map moves it, and its grips.
- */
 import {
   IDENTITY,
   apply,
@@ -68,7 +64,6 @@ export function pointsBounds(pts: readonly Vec[]): Bounds {
   return { minX, minY, maxX, maxY };
 }
 
-/** The segments of a polyline, one per vertex (closing segment included when closed). */
 export function polylineSegs(e: Pick<PolylineEntity, "vertices" | "closed">): (LineSeg | ArcSeg)[] {
   const v = e.vertices;
   const out: (LineSeg | ArcSeg)[] = [];
@@ -89,7 +84,6 @@ export function ellipsePoint(e: Pick<EllipseEntity, "c" | "major" | "ratio">, t:
   return { x: e.c.x + e.major.x * cs + minor.x * sn, y: e.c.y + e.major.y * cs + minor.y * sn };
 }
 
-/** An ellipse as a polyline of `n` chords per full turn (snaps and hit tests only). */
 export function ellipsePoints(e: EllipseEntity, perTurn = 96): Vec[] {
   const sweep = sweepOf(e.start, e.end);
   const n = Math.max(8, Math.ceil((perTurn * sweep) / TAU));
@@ -98,7 +92,6 @@ export function ellipsePoints(e: EllipseEntity, perTurn = 96): Vec[] {
   return pts;
 }
 
-/** Block coordinates → world, for an INSERT. */
 export function insertTransform(
   e: { position: Vec; sx: number; sy: number; rotation: number },
   block: Block | undefined,
@@ -111,7 +104,6 @@ export function insertTransform(
   );
 }
 
-/** A segment under an affine map; circles and arcs only stay exact under similarity maps. */
 export function mapSeg(s: Seg, m: Affine): Seg[] {
   if (s.kind === "line") return [{ kind: "line", a: apply(m, s.a), b: apply(m, s.b) }];
   if (isSimilarity(m)) {
@@ -120,7 +112,6 @@ export function mapSeg(s: Seg, m: Affine): Seg[] {
     if (s.kind === "circle") return [{ kind: "circle", c, r }];
     const rot = rotationOf(m);
     if (determinant(m) < 0) {
-      // A reflection runs the arc the other way round.
       const ps = apply(m, arcStart(s));
       const pe = apply(m, arcEnd(s));
       return [
@@ -150,10 +141,6 @@ export function mapSeg(s: Seg, m: Affine): Seg[] {
 
 const MAX_BLOCK_DEPTH = 8;
 
-/**
- * The exact segments of an entity in world coordinates. Text has none; an
- * INSERT contributes its block's segments, transformed.
- */
 export function entitySegs(e: Entity, blocks: BlockLookup, depth = 0): Seg[] {
   switch (e.kind) {
     case "line":
@@ -196,7 +183,6 @@ export function entitySegs(e: Entity, blocks: BlockLookup, depth = 0): Seg[] {
   }
 }
 
-/** World-space outline points of text, for bounds and hit tests. */
 export function textCorners(e: Entity): Vec[] | null {
   if (e.kind === "text") return textLayout(e).flatMap(lineBox);
   if (e.kind === "mtext") return mtextLayout(e).flatMap(lineBox);
@@ -260,17 +246,8 @@ export function entityBounds(e: Entity, blocks: BlockLookup, depth = 0): Bounds 
   }
 }
 
-// ── Transforms ───────────────────────────────────────────────────────────────
-
-/** Can MOVE, COPY, ROTATE, SCALE and MIRROR change this entity? */
 export const isTransformable = (e: Entity): boolean => e.kind !== "foreign";
 
-/**
- * An entity under a similarity map (translation, rotation, uniform scale,
- * reflection). Returns null for an entity that cannot be transformed.
- * Text keeps reading left to right under a reflection (AutoCAD's MIRRTEXT 0):
- * its insertion point is reflected, its direction is not.
- */
 export function transformEntity<E extends Entity>(e: E, m: Affine): E | null {
   const s = scaleOf(m);
   const rot = rotationOf(m);
@@ -322,7 +299,6 @@ export function transformEntity<E extends Entity>(e: E, m: Affine): E | null {
     case "insert": {
       const attribs = e.attribs.map((a) => transformEntity(a, m) ?? a);
       if (flip) {
-        // Reflection = rotation of a reflected (sx negated) block.
         return {
           ...e,
           position: apply(m, e.position),
@@ -348,9 +324,7 @@ export function transformEntity<E extends Entity>(e: E, m: Affine): E | null {
 
 export { IDENTITY, scaling, rotation, translation };
 
-// ── Grips ────────────────────────────────────────────────────────────────────
-
-export type Grip = { point: Vec; /** What dragging it does. */ role: "stretch" | "move" | "radius" };
+export type Grip = { point: Vec; role: "stretch" | "move" | "radius" };
 
 export function entityGrips(e: Entity): Grip[] {
   switch (e.kind) {
@@ -392,7 +366,6 @@ export function entityGrips(e: Entity): Grip[] {
   }
 }
 
-/** The entity after grip `index` is dragged from its spot to `to`. */
 export function applyGrip<E extends Entity>(e: E, index: number, to: Vec): E | null {
   const grip = entityGrips(e)[index];
   if (!grip) return null;

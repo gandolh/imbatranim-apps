@@ -1,6 +1,5 @@
 import { expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 
-/** The desktop's appearance dotfile key (imbatranimOS's appearance store). */
 export const APPEARANCE_KEY = "imbatranimos:appearance";
 
 export type Look = { theme: "apricot" | "classic"; mode: "light" | "dark" };
@@ -12,7 +11,6 @@ export const LOOKS = {
   "classic-dark": { theme: "classic", mode: "dark" },
 } satisfies Record<string, Look>;
 
-/** Saves a theme and mode for the dev account, with the default accents. Load the page after it. */
 export async function setLook(api: APIRequestContext, look: Look): Promise<void> {
   const state = {
     theme: look.theme,
@@ -26,24 +24,18 @@ export async function setLook(api: APIRequestContext, look: Look): Promise<void>
   expect(res.ok(), "the appearance was saved").toBe(true);
 }
 
-/** The desktop, signed in, with the taskbar drawn and the fonts loaded. */
 export async function openDesktop(page: Page): Promise<void> {
   await page.goto("/");
   await expect(page.getByTestId("taskbar")).toBeVisible();
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
 }
 
-/** Every window's close button, pressed. A window with unsaved changes would ask; the specs change nothing. */
 export async function closeWindows(page: Page): Promise<void> {
   for (const close of await page.locator("[data-window-id] button[title='Close']").all()) {
     if (await close.isVisible()) await close.dispatchEvent("click");
   }
 }
 
-/**
- * Opens a file or an app through Start's search, the way a person would, and
- * returns its window. `title` is the text the window's title band shows.
- */
 export async function openFromStart(page: Page, query: string, title: string | RegExp = query): Promise<Locator> {
   await page.getByRole("button", { name: "Start", exact: true }).click();
   const menu = page.getByRole("menu", { name: "Start menu" });
@@ -57,24 +49,16 @@ export async function openFromStart(page: Page, query: string, title: string | R
   return win;
 }
 
-/** Waits two frames and a short pause, so a canvas (CAD, a PDF page, a slide) has painted. */
 export async function settle(page: Page, ms = 600): Promise<void> {
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   await page.waitForTimeout(ms);
 }
 
-/**
- * The focus ring of the focused element: its width, and its contrast against
- * the surface it is drawn on. A Tailwind ring is a box-shadow with a spread
- * and no blur; an outline counts too. A ring with alpha (`ring-primary/40`)
- * is blended over that surface first, as the eye sees it.
- */
 export async function focusRing(page: Page): Promise<{ width: number; contrast: number; label: string }> {
   return page.evaluate(() => {
     const el = document.activeElement as HTMLElement | null;
     if (!el || el === document.body) return { width: 0, contrast: 0, label: "(nothing)" };
     const label = (el.getAttribute("aria-label") ?? el.textContent ?? el.tagName).trim().slice(0, 40);
-    // Any CSS colour (rgb, oklab, color(srgb …)) to [r, g, b, a], through a canvas.
     const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
     const rgba = (c: string): [number, number, number, number] => {
       if (!ctx || !c || c === "transparent") return [0, 0, 0, 0];
@@ -102,9 +86,7 @@ export async function focusRing(page: Page): Promise<{ width: number; contrast: 
     if (cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) > (ring?.width ?? 0)) {
       ring = { width: parseFloat(cs.outlineWidth), color: cs.outlineColor, inset: parseFloat(cs.outlineOffset) < 0 };
     }
-    // A field's ring can sit on its wrapper (focus-within): look a few levels up.
     let host: HTMLElement = el;
-    // The widest wins: a native field's thin outline under its wrapper's ring.
     for (let n = el.parentElement, i = 0; n && i < 3 && (!ring || ring.width < 2); n = n.parentElement, i++) {
       const up = shadowRing(getComputedStyle(n).boxShadow);
       if (up && up.width > (ring?.width ?? 0)) {
@@ -112,7 +94,6 @@ export async function focusRing(page: Page): Promise<{ width: number; contrast: 
         host = n;
       }
     }
-    // A scroll area's viewport rings through the aria-hidden layer the kit draws after it.
     if (!ring || ring.width < 2) {
       for (let n = el.nextElementSibling as HTMLElement | null; n; n = n.nextElementSibling as HTMLElement | null) {
         const layer = n.getAttribute("aria-hidden") === "true" ? shadowRing(getComputedStyle(n).boxShadow) : null;
@@ -148,11 +129,6 @@ export async function focusRing(page: Page): Promise<{ width: number; contrast: 
   });
 }
 
-/**
- * Opens a file from the container's home in its default app: Start's search
- * finds it and shows its folder in the File Manager, and a double click opens
- * it. Returns the app's window, whose title band names the file.
- */
 export async function openFile(page: Page, name: string): Promise<Locator> {
   const files = await openFromStart(page, name, "File Manager");
   await files.getByText(name, { exact: true }).first().dblclick();
@@ -163,12 +139,10 @@ export async function openFile(page: Page, name: string): Promise<Locator> {
     .last();
   await expect(win).toBeVisible({ timeout: 30_000 });
   await expect(win.getByText("Loading…")).toHaveCount(0, { timeout: 30_000 });
-  // The app's window opens over the File Manager's close button.
   await files.locator("button[title='Close']").first().dispatchEvent("click");
   return win;
 }
 
-/** The desktop paints the look the account was given: checked before every shot and measurement. */
 export async function expectLook(page: Page, look: Look): Promise<void> {
   await expect(page.locator("html")).toHaveAttribute("data-os-theme", look.theme);
   await expect(page.locator("html")).toHaveAttribute("data-theme", look.mode);
@@ -176,24 +150,13 @@ export async function expectLook(page: Page, look: Look): Promise<void> {
 
 export type FocusStop = { label: string; width: number; contrast: number; part: "app" | "vendor" | "os" };
 
-/**
- * Tabs through a window from its title band and reads the ring on every stop.
- * A stop inside `vendor` (SuperDoc's or Univer's own parts), or one that keeps
- * Tab for itself (an editor, a grid), is listed and then stepped past to the
- * next focusable thing in the window, so Tab never types into a document. The
- * window's title buttons are the desktop's and are listed as `os`. Ends when
- * focus leaves the window, comes back round, or after `max` stops.
- */
 export async function walkFocus(page: Page, win: Locator, vendor?: string, max = 80): Promise<FocusStop[]> {
   const stops: FocusStop[] = [];
   const seen = new Set<string>();
   let jumped = false;
   const close = win.locator("button[title='Close']").first();
-  // Focus set by script counts as a keyboard focus (focusVisible), as a Tab's would.
   if (await close.count()) await close.evaluate((el) => (el as HTMLElement).focus({ focusVisible: true }));
   else {
-    // A popover or a dialog without a title band: start on its first stop, after
-    // a key, so a popup that hands focus on by script keeps it a keyboard one.
     await page.keyboard.press("Shift");
     await win.evaluate((r) =>
       r
@@ -205,13 +168,11 @@ export async function walkFocus(page: Page, win: Locator, vendor?: string, max =
     jumped = true;
   }
   for (let i = 0; i < max; i++) {
-    // After a step past a stop, the stop it landed on is read before the next Tab.
     const before = jumped
       ? null
       : await page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.walk);
     if (!jumped) await page.keyboard.press("Tab");
     jumped = false;
-    // A popover that closes when focus leaves it ends the walk: its root is gone.
     if (!(await win.isVisible())) break;
     const where = await win
       .evaluate(
@@ -220,13 +181,11 @@ export async function walkFocus(page: Page, win: Locator, vendor?: string, max =
           if (!el || !w.contains(el)) return { inside: false, key: "", vendor: false, os: false, editor: false };
           return {
             inside: true,
-            // A number of its own, so two stops that look alike are still told apart.
             key: (el.dataset.walk ??= String(document.querySelectorAll("[data-walk]").length + 1)),
             vendor: !!(sel && el.closest(sel)),
             os:
               !!el.closest("[data-window-titlebar], [data-window-chrome]") ||
               el.matches(
-                // The window's title buttons, and the kit dialog's own Close.
                 "button[title='Close'], button[title='Minimize'], button[title='Maximize'], button[title='Restore'], [role='dialog'] button[aria-label='Close']",
               ),
             editor: el.isContentEditable || el.getAttribute("role") === "application",
@@ -237,13 +196,11 @@ export async function walkFocus(page: Page, win: Locator, vendor?: string, max =
       )
       .catch(() => ({ inside: false, key: "", vendor: false, os: false, editor: false }));
     if (!where.inside) break;
-    // Tab kept on the same stop (an editor, a grid): step past it below rather than end.
     const stuck = where.key === before;
     if (!stuck && seen.has(where.key)) break;
     seen.add(where.key);
     if (!stuck) stops.push({ ...(await focusRing(page)), part: where.vendor ? "vendor" : where.os ? "os" : "app" });
     if (where.vendor || where.editor || stuck) {
-      // Step past it without a Tab: the next focusable thing after it, outside the vendor part.
       const moved = await win
         .evaluate(
           (w, sel) => {
@@ -254,14 +211,12 @@ export async function walkFocus(page: Page, win: Locator, vendor?: string, max =
                 "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1']):not([data-base-ui-focus-guard])",
               ),
             ].filter(
-              // Past a vendor part, nothing inside it; past a container (a popup), its own stops count.
               (e) =>
                 e.getClientRects().length > 0 &&
                 (root === cur || !root.contains(e)) &&
                 e !== cur &&
                 !(sel && e.closest(sel)),
             );
-            // The first one after it that really takes focus.
             for (const next of all.filter((e) => root.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING)) {
               next.focus({ focusVisible: true });
               if (document.activeElement === next) return true;
@@ -279,12 +234,6 @@ export async function walkFocus(page: Page, win: Locator, vendor?: string, max =
   return stops;
 }
 
-/**
- * Records every running animation and transition, frame by frame, from page
- * load: `document.getAnimations()` at rest is empty whatever the code does, so
- * the sampler watches the window open, load and each panel open. Read it with
- * `motionSeen`, clear it with `motionReset`.
- */
 export async function recordMotion(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const seen = new Map<string, string>();
@@ -314,11 +263,6 @@ export async function motionReset(page: Page): Promise<void> {
   await page.evaluate(() => (window as unknown as { __motion: Map<string, string> }).__motion.clear());
 }
 
-/**
- * On a phone: no sideways scroll, the window filling the screen above the
- * taskbar, and no control of the app left outside its window (one inside a
- * scroller or a clipped vendor bar is reachable and doesn't count).
- */
 export async function phoneFit(win: Locator) {
   return win.evaluate((w) => {
     const iw = window.innerWidth;
@@ -350,18 +294,6 @@ export async function phoneFit(win: Locator) {
   });
 }
 
-/**
- * On a phone: the controls a box cuts off, in the window and in any open
- * dialog or menu (the kit portals both out of the window). A control counts when
- * its rect reaches outside an ancestor whose `overflow` isn't `visible`, or
- * outside the screen. A box that scrolls down reaches what it hides below, so
- * inside one only its sides count; a strip that scrolls sideways counts, as a
- * person sees its last control cut. An absolutely or fixed placed control
- * escapes the boxes its containing block sits outside of. Hidden inputs (Base
- * UI's, a visually hidden field) and empty boxes are skipped. Each finding is
- * `<control> | <the box that cuts it>`, and starts `vendor: ` when the control
- * sits inside `vendor` (SuperDoc's or Univer's own parts).
- */
 export async function clippedControls(win: Locator, vendor?: string): Promise<string[]> {
   return win.evaluate((w, sel) => {
     const CONTROLS =
@@ -392,7 +324,6 @@ export async function clippedControls(win: Locator, vendor?: string): Promise<st
         if (own.clip !== "auto" || own.clipPath !== "none") continue;
         let fixed = own.position === "fixed";
         let absolute = own.position === "absolute";
-        // Inside a box that scrolls down, what lies below is reached by scrolling.
         let scrollsDown = false;
         let cut: string | null = null;
         for (let n = el.parentElement; n; n = n.parentElement) {

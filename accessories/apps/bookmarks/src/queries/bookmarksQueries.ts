@@ -12,17 +12,8 @@ import * as ops from "../store/bookmarkOps";
 import type { BookmarkGroup, CreateGroupInput, CreateLinkInput, UpdateGroupInput, UpdateLinkInput } from "../types";
 import type { ParsedFolder } from "../netscape";
 
-/**
- * Bookmarks' folders, read from its file and shared by its window and its
- * command source. The hooks keep the names and shapes the window has always
- * called (`data`, `isPending`, `mutate`), so the window is unchanged.
- */
 export const bookmarkStore = createDataStore<BookmarkGroup[]>(bookmarkFiles);
 
-/**
- * Report a failed write. Every change says so when it fails: a refused move
- * that did nothing visible would read as the app ignoring the click.
- */
 function reportFailure(system: SystemHandle, actionName: string): void {
   system.notify({
     title: `Could not ${actionName}`,
@@ -31,7 +22,6 @@ function reportFailure(system: SystemHandle, actionName: string): void {
   });
 }
 
-/** Read the state without subscribing — for duplicate checks and export. */
 export function peekGroups(): BookmarkGroup[] {
   return bookmarkStore.get() ?? [];
 }
@@ -53,10 +43,6 @@ export function useBookmarkGroupsQuery(): {
   return { data: groups, isPending };
 }
 
-/**
- * Whether this machine's Browser app is set up: its proxy origin,
- * or null. Asked once per window; a machine does not grow a port mid-visit.
- */
 export function useBrowserAvailable(): boolean {
   const system = useSystem();
   const [origin, setOrigin] = useState<string | null>(null);
@@ -75,7 +61,6 @@ export function useBrowserAvailable(): boolean {
   return Boolean(origin);
 }
 
-/** One change as a window calls it, reporting its own failure. */
 function useChange<V, R>(
   change: (groups: BookmarkGroup[], vars: V) => { next: BookmarkGroup[]; result: R },
   onError: (system: SystemHandle) => void,
@@ -87,7 +72,6 @@ function useChange<V, R>(
         (vars: V) => bookmarkStore.change(dataOf(system), (groups) => change(groups, vars)),
         () => onError(system),
       ),
-    // `change` and `onError` are fixed per hook below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [system],
   );
@@ -128,8 +112,6 @@ export function useDeleteLinkMutation() {
 export function useImportMutation() {
   return useChange(
     (g, { folders, parentId }: { folders: ParsedFolder[]; parentId?: number }) => ops.importTree(g, folders, parentId),
-    // The import is one write, so a failure means nothing was added — say so,
-    // because "nothing happened" is otherwise indistinguishable from "nothing to do".
     (system) =>
       system.notify({
         title: "Import failed",

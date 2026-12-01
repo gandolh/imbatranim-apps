@@ -3,13 +3,6 @@ import { LOOKS, closeWindows, expectLook, openDesktop, openFile, setLook, settle
 import { report } from "./report.ts";
 import { SCREENS } from "./screens.ts";
 
-/**
- * The controller's ruling 8 sizes at 1280 (the 958 px window), 1024, 768, 390
- * and 360: the slide idle and with the format panel open, the PDF page and
- * its readout, Docs' page and its readout, and the thumbnails. Read with
- * REPORT_DIR set; it asserts only that each part is on screen. One window is
- * open at a time, so the parts are found on the page.
- */
 test.use({ deviceScaleFactor: 1 });
 
 const size = (el: Locator) =>
@@ -22,7 +15,6 @@ const size = (el: Locator) =>
     { timeout: 10_000 },
   );
 
-/** The largest 16:9 box inside a thumbnail button: the slide's picture. */
 const thumb = (el: Locator) =>
   el.evaluate(
     (b) => {

@@ -28,7 +28,6 @@ describe("the deck store", () => {
     const { token } = store.snapshot();
     store.act("Move", () => setShapeBox(store.deck, part, id, { ...box, x: 5, rot: 0, flipH: false, flipV: false }));
     store.markSaved(token);
-    // The move came after the bytes that were saved.
     expect(store.dirty).toBe(true);
     store.undo();
     expect(store.dirty).toBe(false);

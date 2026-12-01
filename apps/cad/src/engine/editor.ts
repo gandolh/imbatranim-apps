@@ -1,9 +1,3 @@
-/**
- * The editor: one open drawing with its view, selection, drafting toggles
- * and the running command. It has no DOM and no React: the UI forwards
- * typed text, pointer events and keys, and draws from what it exposes; the
- * tests drive it the same way.
- */
 import { translation } from "./geom/affine";
 import type { Seg } from "./geom/seg";
 import { angleFrom, dist, norm, polar, sub, toDegrees, type Vec } from "./geom/vec";
@@ -31,12 +25,9 @@ import { Renderer } from "./render/renderer";
 import { SpatialIndex } from "./render/spatial";
 import { View } from "./view";
 
-/** Pick box and snap aperture, CSS pixels (half-size). */
 export const PICKBOX = 5;
-/** Objects this close to the nearest one (CSS px) count as a tie an `entity` prompt's `prefer` breaks. */
 export const PICK_TIE = 1.5;
 export const APERTURE = 8;
-/** Grips are this many pixels across. */
 export const GRIP_SIZE = 8;
 const DRAG_THRESHOLD = 4;
 const HISTORY_LIMIT = 300;
@@ -47,11 +38,9 @@ export type Toggles = {
   polar: boolean;
   osnap: boolean;
   snapModes: SnapMode[];
-  /** Polar tracking increment, degrees. */
   polarIncrement: number;
 };
 
-/** What the UI shows outside the canvas; a new object whenever any of it changes. */
 export type EditorState = {
   version: number;
   prompt: string;
@@ -60,7 +49,6 @@ export type EditorState = {
   history: string[];
   toggles: Toggles;
   selectionCount: number;
-  /** The selected objects' layer: a name, '' when they differ, null with nothing selected. */
   selectionLayer: string | null;
   currentLayer: string;
   layers: Layer[];
@@ -68,16 +56,13 @@ export type EditorState = {
   canUndo: boolean;
   canRedo: boolean;
   docVersion: number;
-  /** The prompt wants free text (Space is a character, not Enter). */
   wantsText: boolean;
 };
 
 export type Change = "state" | "scene" | "overlay";
 
-/** What the overlay canvas draws, in world coordinates. */
 export type OverlayModel = {
   cursor: Vec | null;
-  /** Show the crosshair (a point is being picked) or the pick box (objects are). */
   cursorMode: "crosshair" | "pickbox" | "both";
   snap: SnapHit | null;
   polar: (PolarHit & { base: Vec }) | null;
@@ -89,7 +74,6 @@ export type OverlayModel = {
   hover: string | null;
   grips: { point: Vec; hot: boolean }[];
   window: { a: Vec; b: Vec; crossing: boolean } | null;
-  /** A line of text near the cursor: polar or snap readout. */
   tooltip: string | null;
 };
 
@@ -97,9 +81,7 @@ type Active = {
   def: CommandDef;
   gen: CommandGen;
   prompt: Prompt;
-  /** Objects gathered by a select prompt so far. */
   picked: Set<string>;
-  /** A distance or angle prompt without a base: the first of its two clicks. */
   firstClick: Vec | null;
 };
 
@@ -175,7 +157,6 @@ export class Editor {
     });
   }
 
-  /** What LAYER opens (the UI's dialog). Returns the unregister function. */
   handleLayerDialog(handler: () => void): () => void {
     this.layerDialogHandler = handler;
     return () => {
@@ -202,8 +183,6 @@ export class Editor {
     for (const l of this.listeners) l(c);
     if (c === "scene") for (const l of this.listeners) l("overlay");
   }
-
-  // ── State for the UI ───────────────────────────────────────────────────────
 
   get state(): EditorState {
     if (this.stateCache) return this.stateCache;
@@ -253,8 +232,6 @@ export class Editor {
     this.changed("state");
   }
 
-  // ── Commands ───────────────────────────────────────────────────────────────
-
   private context(): CommandContext {
     return {
       doc: this.doc,
@@ -286,7 +263,6 @@ export class Editor {
     };
   }
 
-  /** Start a command by name or alias. A running command is cancelled first, as toolbar buttons do. */
   run(name: string): boolean {
     const def = findCommand(name);
     if (!def) {
@@ -332,7 +308,6 @@ export class Editor {
     a.picked = new Set();
     a.firstClick = null;
     if (a.prompt.kind === "select" && this.selection.size > 0) {
-      // Objects picked before the command count as its selection (noun-verb).
       for (const h of this.selection) a.picked.add(h);
     }
     this.windowSel = null;
@@ -353,7 +328,6 @@ export class Editor {
     this.changed("overlay");
   }
 
-  /** Esc: cancel the command (what it already drew stays), or clear the selection. */
   cancel(): void {
     if (this.active) {
       this.message("*Cancel*");
@@ -382,7 +356,6 @@ export class Editor {
     this.message(p ? `${p.message} ${text}` : text);
   }
 
-  /** A line typed into the command line (Enter or Space). */
   submit(raw: string): void {
     const text = raw.trim();
     const a = this.active;
@@ -412,7 +385,6 @@ export class Editor {
           this.echo(text);
           return this.advance({ kind: "number", value: parseFloat(text) });
         }
-        // `@` is relative to the prompt's own base (the previous vertex), else the last point entered.
         const t = parsePointInput(text, units, p.base ?? this.lastPoint);
         if (!t) return this.invalid("Point or option keyword required.");
         if (t.kind === "direct") {
@@ -473,7 +445,6 @@ export class Editor {
     this.message(why);
   }
 
-  /** Enter (or Space) on an empty command line. */
   enter(): void {
     const a = this.active;
     if (!a) return this.submit("");
@@ -514,8 +485,6 @@ export class Editor {
     this.lastPoint = p;
     this.advance({ kind: "point", p });
   }
-
-  // ── Pointer ────────────────────────────────────────────────────────────────
 
   private aperture(px = APERTURE): number {
     return px / this.view.scale;
@@ -612,16 +581,13 @@ export class Editor {
     this.changed("overlay");
   }
 
-  /** button: 0 left, 1 middle, 2 right. */
   pointerDown(screen: Vec, button: number, mods: { shift?: boolean } = {}): void {
-    // Bring the cursor here first (a press is not a drag).
     this.pointerMove(screen, 0);
     if (button === 1 || (button === 0 && this.active?.prompt.kind === "pan")) {
       this.panDrag = screen;
       return;
     }
     if (button === 2) {
-      // Right-click is Enter, as in AutoCAD.
       this.enter();
       return;
     }
@@ -691,7 +657,6 @@ export class Editor {
   }
 
   private idleClick(screen: Vec, world: Vec, shift: boolean): void {
-    // A grip of a selected object: start editing it.
     const g = this.gripAt(screen);
     if (g) return this.startGrip(g.handle, g.index, g.point);
     this.selectClick(screen, world, shift, this.selection);
@@ -747,12 +712,10 @@ export class Editor {
     return l.on && !l.frozen && !l.locked && !(e.kind === "foreign" && e.paperSpace);
   }
 
-  /** The object under the cursor (nearest within the pick box), or null. */
   pick(screen: Vec): string | null {
     return nearest(this.pickCandidates(screen))?.e.handle ?? null;
   }
 
-  /** Every selectable object within the pick box, with its distance (world units), in index order. */
   private pickCandidates(screen: Vec): PickCandidate[] {
     const p = this.view.toWorld(screen);
     const h = PICKBOX / this.view.scale;
@@ -771,15 +734,6 @@ export class Editor {
     return out;
   }
 
-  /**
-   * The answer to an `entity` prompt: the objects in the pick box its filter
-   * accepts, nearest first, and among those about as near as the nearest
-   * (within {@link PICK_TIE} px), the one its `prefer` ranks lowest. The
-   * nearest keeps the pick unless another ranks lower by more than the tie, so
-   * two parallel walls far from their ends still go to the nearer one. With
-   * nothing accepted, says why the nearest refused object was, or that there
-   * was nothing there.
-   */
   private pickFor(
     screen: Vec,
     world: Vec,
@@ -824,7 +778,6 @@ export class Editor {
     return s;
   }
 
-  /** Visible entities touching a box (`includeLocked` for snapping, which works on locked layers). */
   entitiesIn(box: Bounds, includeLocked = false): Entity[] {
     const out: Entity[] = [];
     const all = !Number.isFinite(box.minX) || !Number.isFinite(box.maxX);
@@ -839,8 +792,6 @@ export class Editor {
     }
     return out;
   }
-
-  // ── Grips ──────────────────────────────────────────────────────────────────
 
   private gripAt(screen: Vec): { handle: string; index: number; point: Vec } | null {
     if (this.selection.size === 0 || this.selection.size > 500) return null;
@@ -864,7 +815,6 @@ export class Editor {
     const owner = this.doc.entities.get(handle);
     const role = owner ? entityGrips(owner)[index]?.role : undefined;
     const def: CommandDef = { name: "GRIP", aliases: [], label: "Grip edit", run: () => gen() };
-    // Every selected object with a grip on this spot stretches with it (a shared corner moves as one).
     const stretched = (to: Vec): Entity[] => {
       const out: Entity[] = [];
       for (const h of selected) {
@@ -911,13 +861,10 @@ export class Editor {
     this.startCommand(def, gen());
   }
 
-  // ── View ───────────────────────────────────────────────────────────────────
-
   private fitted = false;
 
   resize(width: number, height: number): void {
     this.view.resize(width, height);
-    // The first real size fits the drawing; a window not laid out yet (0×0) does not count.
     if (!this.fitted && width > 50 && height > 50) {
       this.fitted = true;
       this.zoomExtents(false);
@@ -975,8 +922,6 @@ export class Editor {
     this.changed("scene");
   }
 
-  // ── Toggles and direct actions ─────────────────────────────────────────────
-
   setToggles(patch: Partial<Toggles>): void {
     this.toggles = { ...this.toggles, ...patch };
     if (patch.ortho) this.toggles.polar = false;
@@ -994,7 +939,6 @@ export class Editor {
     this.changed("overlay");
   }
 
-  /** Delete key: erase the selection (one undo step). */
   eraseSelection(): void {
     if (this.active || this.selection.size === 0) return;
     const list = [...this.selection];
@@ -1002,10 +946,6 @@ export class Editor {
     this.message(`Erased ${list.length} object${list.length === 1 ? "" : "s"}.`);
   }
 
-  /**
-   * The layer dropdown: with objects selected, move them to the layer (one
-   * undo step); with none, make it current.
-   */
   chooseLayer(name: string): void {
     if (!this.doc.layers.has(name)) return;
     if (this.selection.size > 0 && !this.active) {
@@ -1036,9 +976,6 @@ export class Editor {
     this.changed("overlay");
   }
 
-  // ── Overlay ────────────────────────────────────────────────────────────────
-
-  /** A short readout of where the cursor is. */
   cursorText(): string {
     const p = this.cursorWorld;
     return p ? formatPoint(p, this.doc.units) : "";
@@ -1107,7 +1044,6 @@ export { COMMANDS };
 
 type PickCandidate = { e: Entity; d: number };
 
-/** The nearest candidate; on a tie the later one, as the pick always did. */
 function nearest(cs: readonly PickCandidate[]): PickCandidate | null {
   let best: PickCandidate | null = null;
   for (const c of cs) if (!best || c.d <= best.d) best = c;

@@ -1,15 +1,3 @@
-/**
- * The render model: what a slide looks like, resolved from its XML through
- * the layout, master, theme and presentation defaults. The view draws this;
- * the editor reads boxes and text from it and writes back to the XML.
- *
- * Inheritance follows ECMA-376 Part 1 §19.3.1 / §21.1.2: a placeholder takes
- * its frame, geometry, fills and text styles from the matching layout
- * placeholder, which takes them from the master's; text levels stack the
- * presentation's default style, the master's title/body/other style, the
- * master and layout placeholders' list styles, the shape's own, then the
- * paragraph and the run.
- */
 import {
   BLACK,
   colorChild,
@@ -42,8 +30,6 @@ import {
 } from "./shapes.ts";
 import type { XmlElement } from "./xml.ts";
 
-// ── Types ────────────────────────────────────────────────────────────────────
-
 export type Fill =
   | { kind: "none" }
   | { kind: "solid"; color: Rgba }
@@ -53,7 +39,6 @@ export type Fill =
 
 export type Line = {
   fill: Fill;
-  /** EMU. */
   width: number;
   dash: string;
   head: string | null;
@@ -71,7 +56,6 @@ export type RunStyle = {
   strike: boolean;
   color: Rgba;
   font: string;
-  /** Percent, +30000 for superscript. */
   baseline: number;
   caps: "none" | "all" | "small";
   highlight: Rgba | null;
@@ -99,7 +83,6 @@ export type Bullet =
 export type Paragraph = {
   runs: Run[];
   align: "l" | "ctr" | "r" | "just" | "dist";
-  /** EMU. */
   marL: number;
   indent: number;
   level: number;
@@ -107,7 +90,6 @@ export type Paragraph = {
   spaceBefore: Spacing;
   spaceAfter: Spacing;
   bullet: Bullet | null;
-  /** Run style an empty paragraph (and typed text) gets. */
   endStyle: RunStyle;
   rtl: boolean;
   el: XmlElement | null;
@@ -117,24 +99,20 @@ export type TextBody = {
   paragraphs: Paragraph[];
   anchor: "t" | "ctr" | "b";
   anchorCtr: boolean;
-  /** EMU. */
   insets: { l: number; t: number; r: number; b: number };
   wrap: boolean;
   vert: string;
-  /** 1 = no shrink. */
   fontScale: number;
   lineReduction: number;
   body: XmlElement | null;
 };
 
 export type ShapeModel = {
-  /** Unique in a rendered slide: origin and id. */
   key: string;
   id: string;
   name: string;
   origin: "master" | "layout" | "slide";
   kind: "shape" | "picture" | "group" | "table" | "chart" | "object" | "unknown";
-  /** EMU, in the parent's coordinate space. */
   box: Xfrm;
   geometry: Geometry;
   fill: Fill;
@@ -146,15 +124,11 @@ export type ShapeModel = {
     label: string;
   } | null;
   children: ShapeModel[];
-  /** A group's child coordinate space. */
   childSpace: { x: number; y: number; cx: number; cy: number } | null;
   table: TableModel | null;
   placeholder: Placeholder | null;
-  /** An empty placeholder: drawn only in the editor, with its prompt. */
   prompt: string | null;
-  /** True for `cxnSp` and line presets: no fill, selected by their line. */
   isLine: boolean;
-  /** The outer XML element (slide shapes only; the editor writes through it). */
   el: XmlElement | null;
 };
 
@@ -181,8 +155,6 @@ export type SlideModel = {
   hidden: boolean;
 };
 
-// ── Media ────────────────────────────────────────────────────────────────────
-
 const MIME: Record<string, string> = {
   png: "image/png",
   jpg: "image/jpeg",
@@ -204,11 +176,6 @@ function base64(bytes: Uint8Array): string {
   return btoa(s);
 }
 
-/**
- * Images as `data:` URLs. Not `blob:`: exporting a slide as PNG inlines every
- * image by fetching it, and the desktop's CSP (`connect-src 'self'`) refuses a
- * fetch of a blob: URL. Cached per part.
- */
 export class MediaCache {
   private cache = new Map<string, string | null>();
   private readonly deck: { pkg: Deck["pkg"] };
@@ -230,8 +197,6 @@ export class MediaCache {
     this.cache.delete(part);
   }
 }
-
-// ── Theme ────────────────────────────────────────────────────────────────────
 
 export type ThemeModel = {
   scheme: Record<string, string>;
@@ -261,8 +226,6 @@ export function readTheme(root: XmlElement | null): ThemeModel {
   };
 }
 
-// ── Context ──────────────────────────────────────────────────────────────────
-
 type Layer = { part: string; root: XmlElement; tree: XmlElement | null };
 
 export type SlideContext = {
@@ -274,7 +237,6 @@ export type SlideContext = {
   theme: ThemeModel;
   colors: ColorContext;
   number: number;
-  /** Notes pages draw with the notes master's notesStyle. */
   notes?: boolean;
 };
 
@@ -284,7 +246,6 @@ function layer(deck: Deck, part: string | null): Layer | null {
   return root ? { part, root, tree: spTree(root) } : null;
 }
 
-/** The context every shape of a slide resolves against. */
 export function slideContext(deck: Deck, slidePart: string, number: number, media: MediaCache): SlideContext {
   const slide = layer(deck, slidePart) as Layer;
   const layoutPart = slide.root.is(NS.p, "sld") ? deck.layoutOf(slidePart) : null;
@@ -317,17 +278,13 @@ export function slideContext(deck: Deck, slidePart: string, number: number, medi
   };
 }
 
-// ── Fills and lines ──────────────────────────────────────────────────────────
-
 const FILL_TAGS = ["noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill"];
 
-/** The fill element among a properties element's children. */
 function fillElement(props: XmlElement | null): XmlElement | null {
   if (!props) return null;
   return props.elements().find((c) => c.ns === NS.a && FILL_TAGS.includes(c.local)) ?? null;
 }
 
-/** Resolve a fill element. `part` resolves image relationships. */
 export function readFill(el: XmlElement | null, ctx: SlideContext, part: string, colors = ctx.colors): Fill | null {
   if (!el) return null;
   switch (el.local) {
@@ -395,7 +352,6 @@ function readLine(ln: XmlElement | null, ctx: SlideContext, part: string, colors
   return out;
 }
 
-/** A style matrix reference (`a:fillRef idx="2"`) → the theme's fill with phClr bound. */
 function styleFill(ref: XmlElement | null, ctx: SlideContext, part: string): Fill | null {
   if (!ref) return null;
   const idx = Number(ref.attr("idx"));
@@ -413,8 +369,6 @@ function styleLine(ref: XmlElement | null, ctx: SlideContext, part: string): Par
   const phClr = resolveColor(colorChild(ref), ctx.colors);
   return readLine(ctx.theme.lineStyles[idx - 1] ?? null, ctx, part, { ...ctx.colors, phClr });
 }
-
-// ── Text ─────────────────────────────────────────────────────────────────────
 
 type ParaProps = {
   attrs: Record<string, string>;
@@ -488,12 +442,10 @@ function mergePPr(into: ParaProps, pPr: XmlElement | null): ParaProps {
   return out;
 }
 
-/** Text style sources of a shape, lowest priority first, per level (0–8). */
 type TextSources = {
   levels: XmlElement[][];
   bodyPr: XmlElement[];
   fontRef: XmlElement | null;
-  /** Table style text (`a:tcTxStyle`), applied over the levels. */
   tableText?: XmlElement[];
 };
 
@@ -511,8 +463,6 @@ function masterStyleFor(ctx: SlideContext, ph: Placeholder | null): XmlElement |
   const styles = ctx.master?.root.child(NS.p, "txStyles");
   if (ctx.notes) return ctx.master?.root.child(NS.p, "notesStyle") ?? null;
   if (!styles) return null;
-  // A shape that is not a placeholder takes the presentation's default text
-  // style only (PowerPoint and LibreOffice agree; otherStyle is not stacked on it).
   if (!ph) return null;
   if (ph.type === "title" || ph.type === "ctrTitle") return styles.child(NS.p, "titleStyle");
   if (ph.type === "dt" || ph.type === "ftr" || ph.type === "sldNum") return styles.child(NS.p, "otherStyle");
@@ -526,7 +476,6 @@ function txBodyOf(el: XmlElement | null): XmlElement | null {
 
 type Inherited = { el: XmlElement; part: string };
 
-/** The shapes a placeholder on `origin` inherits from, master first. */
 function inheritedShapes(ctx: SlideContext, origin: ShapeModel["origin"], ph: Placeholder | null): Inherited[] {
   if (!ph) return [];
   const out: Inherited[] = [];
@@ -680,7 +629,6 @@ function alpha(n: number): string {
   return s;
 }
 
-/** `arabicPeriod`, `romanUcParenR`, `alphaLcParenBoth`, … → label for `n`. */
 export function autoNumberLabel(type: string, n: number): string {
   const m = /^(arabic|romanUc|romanLc|alphaUc|alphaLc)(.*)$/.exec(type) ?? [type, "arabic", "Period"];
   const kind = m[1];
@@ -724,7 +672,6 @@ function buildTextBody(
   ctx: SlideContext,
   fieldText: (type: string, cached: string) => string,
 ): TextBody {
-  // Body properties: inherited first, the shape's own last.
   const bodyAttrs: Record<string, string> = {};
   let autofit: XmlElement | null = null;
   for (const bp of sources.bodyPr) {
@@ -739,7 +686,6 @@ function buildTextBody(
   const fontScale = autofit?.local === "normAutofit" ? (Number(autofit.attr("fontScale")) || 100000) / 100000 : 1;
   const lineReduction = autofit?.local === "normAutofit" ? (Number(autofit.attr("lnSpcReduction")) || 0) / 100000 : 0;
 
-  // The shape's style fontRef sets a base font and colour for its runs.
   let base = defaultRunStyle(ctx);
   const levelProps = sources.levels.map((list) => list.reduce(mergePPr, emptyProps()));
   const paragraphs: Paragraph[] = [];
@@ -762,7 +708,6 @@ function buildTextBody(
       const c = resolveColor(colorChild(fr), ctx.colors);
       if (c) style = { ...style, color: c };
     }
-    // The paragraph's own defRPr (rare) and any extra table-style run properties.
     const own = pPr?.child(NS.a, "defRPr") ?? null;
     if (own) style = applyRPr(style, own, ctx);
     for (const tx of sources.tableText ?? []) style = applyTableText(style, tx, ctx);
@@ -797,7 +742,6 @@ function buildTextBody(
     const endStyle = applyRPr(style, p.child(NS.a, "endParaRPr"), ctx);
     const hasText = runs.some((r) => (r.kind === "text" || r.kind === "field") && r.text !== "");
 
-    // Bullets.
     let bullet: Bullet | null = null;
     const bu = props.buType;
     for (let l = level + 1; l < 9; l++) {
@@ -878,8 +822,6 @@ function buildTextBody(
   };
 }
 
-// ── Shapes ───────────────────────────────────────────────────────────────────
-
 const PROMPTS: Record<string, string> = {
   title: "Click to add title",
   ctrTitle: "Click to add title",
@@ -929,7 +871,6 @@ function isLinePreset(g: Geometry | null): boolean {
   );
 }
 
-/** Build one shape (and its children). `part` is the part the element lives in. */
 export function buildShape(
   outer: XmlElement,
   ctx: SlideContext,
@@ -946,7 +887,6 @@ export function buildShape(
   const chain = inheritedShapes(ctx, origin, ph);
   const props = propsOf(el);
 
-  // Frame: own, else inherited.
   let box: Xfrm | null = null;
   const own = xfrmElement(el);
   if (own && own.child(NS.a, "off") && own.child(NS.a, "ext")) box = readXfrm(own);
@@ -957,7 +897,6 @@ export function buildShape(
   }
   if (!box) box = { x: 0, y: 0, cx: 0, cy: 0, rot: 0, flipH: false, flipV: false };
 
-  // Geometry, fill and line: own spPr, else the inherited placeholder's, else the p:style.
   let geometry = geometryOf(props);
   let fill = readFill(fillElement(props), ctx, part);
   let line: Partial<Line> | null = readLine(props?.child(NS.a, "ln") ?? null, ctx, part);
@@ -1008,7 +947,6 @@ export function buildShape(
     const body = txBodyOf(el);
     if (body || ph) {
       const sources = textSources(ctx, el, origin, ph);
-      // A dsp shape (SmartArt drawing) keeps its text box in dsp:txXfrm; the frame is close enough.
       model.text = buildTextBody(body, sources, ctx, fieldTextFor(ctx));
     }
     if (ph && origin === "slide" && !hasVisibleText(model.text)) {
@@ -1047,7 +985,7 @@ export function buildShape(
     for (const child of childShapes(el)) {
       const m = buildShape(child, ctx, origin, part, gf);
       if (m) {
-        m.el = null; // children are edited through their group in v1
+        m.el = null;
         model.children.push(m);
       }
     }
@@ -1080,7 +1018,6 @@ function buildFrame(model: ShapeModel, el: XmlElement, ctx: SlideContext, origin
     return;
   }
   if (uri.endsWith("/diagram")) {
-    // SmartArt: draw the cached drawing the data part points to.
     const relIds = data?.child(NS.dgm, "relIds");
     const dm = relIds?.attrNS(NS.r, "dm");
     const dataPart = dm ? ctx.deck.pkg.target(part, dm) : null;
@@ -1106,7 +1043,6 @@ function buildFrame(model: ShapeModel, el: XmlElement, ctx: SlideContext, origin
     model.image = { src: null, crop: { l: 0, t: 0, r: 0, b: 0 }, label: "SmartArt" };
     return;
   }
-  // OLE objects and anything else: the preview picture when the frame carries one.
   const pics = data?.descendants(NS.p, "pic") ?? [];
   const pic = pics[pics.length - 1];
   if (pic) {
@@ -1124,8 +1060,6 @@ function buildFrame(model: ShapeModel, el: XmlElement, ctx: SlideContext, origin
     label: uri.endsWith("/ole") ? "Embedded object" : "Object",
   };
 }
-
-// ── Tables ───────────────────────────────────────────────────────────────────
 
 function buildTable(tbl: XmlElement, ctx: SlideContext, part: string): TableModel {
   const cols = (tbl.child(NS.a, "tblGrid")?.childrenOf(NS.a, "gridCol") ?? []).map((g) => Number(g.attr("w")) || 0);
@@ -1211,7 +1145,6 @@ function buildTable(tbl: XmlElement, ctx: SlideContext, part: string): TableMode
         const ln = readLine(tcPr?.child(NS.a, tag) ?? null, ctx, part);
         if (ln) borders[k] = { ...(borders[k] ?? {}), ...ln };
       }
-      // Cell text: the table style's text colour/weight, then the cell's own runs.
       const sources: TextSources = {
         levels: Array.from({ length: 9 }, () => []),
         bodyPr: [],
@@ -1263,7 +1196,6 @@ function buildTable(tbl: XmlElement, ctx: SlideContext, part: string): TableMode
   return { cols, rows };
 }
 
-/** A table style's `a:tcTxStyle`: `b`/`i` as on/off, a colour child, a fontRef. */
 function applyTableText(style: RunStyle, tx: XmlElement, ctx: SlideContext): RunStyle {
   const s = { ...style };
   const b = tx.attr("b");
@@ -1283,8 +1215,6 @@ function applyTableText(style: RunStyle, tx: XmlElement, ctx: SlideContext): Run
   return s;
 }
 
-// ── Backgrounds ──────────────────────────────────────────────────────────────
-
 function backgroundOf(root: XmlElement, ctx: SlideContext, part: string): Fill | null {
   const bg = root.path([NS.p, "cSld"], [NS.p, "bg"]);
   if (!bg) return null;
@@ -1295,11 +1225,8 @@ function backgroundOf(root: XmlElement, ctx: SlideContext, part: string): Fill |
   return null;
 }
 
-// ── Slides ───────────────────────────────────────────────────────────────────
-
 const shows = (root: XmlElement) => root.attr("showMasterSp") !== "0" && root.attr("showMasterSp") !== "false";
 
-/** The whole render model of a slide (or a notes page). */
 export function buildSlide(deck: Deck, slidePart: string, number: number, media: MediaCache): SlideModel {
   const ctx = slideContext(deck, slidePart, number, media);
   const size = ctx.notes ? notesSize(deck) : deck.size();
@@ -1340,12 +1267,10 @@ function notesSize(deck: Deck): { cx: number; cy: number } {
   return { cx: Number(sz?.attr("cx")) || 6858000, cy: Number(sz?.attr("cy")) || 9144000 };
 }
 
-/** Find the model of a slide shape by its id (top level only). */
 export function findModel(slide: SlideModel, id: string): ShapeModel | null {
   return slide.shapes.find((s) => s.origin === "slide" && s.id === id) ?? null;
 }
 
-/** Relationship helper for images inserted by the editor. */
 export function imagePartOf(deck: Deck, part: string, embed: string): string | null {
   const rel = deck.pkg.relationships(part).find((r) => r.id === embed);
   if (!rel || rel.external || rel.type !== REL.image) return null;

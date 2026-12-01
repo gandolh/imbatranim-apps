@@ -2,21 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { UnsavedChangesDialog } from "@imbatranim/ui";
 
-/** A deferred document load: fetch + adopt, run only once the user agrees. */
 export type ReplaceLoad = () => Promise<void>;
 
-/**
- * The one gate in front of every path that replaces the open document:
- * the Open PDF picker, an open intent from Files, and a drop.
- *
- * All three ended in `adopt()`, which disposes the previous document and clears
- * `dirty`, so an annotated PDF was silently replaced. The close guard
- * (`useUnsavedGuard`) only protects closing the window. A clean document loads
- * straight away; a dirty one asks with the kit's Save / Don't Save / Cancel.
- *
- * A request made while the question is up replaces the pending load: the newest
- * file the user asked for is the one they mean.
- */
 export function useReplaceGate(
   dirty: boolean,
   name: string,
@@ -38,10 +25,6 @@ export function useReplaceGate(
     setPending(() => load);
   }, []);
 
-  // The Save verdict is the committed `dirty`, not the save promise: `saveToDisk`
-  // reports its own failure and leaves `dirty` set, and its state updates have
-  // not rendered yet when it resolves. The effect only hands the committed value
-  // to the waiting handler (the `useUnsavedGuard` precedent).
   const verdictRef = useRef<((stillDirty: boolean) => void) | null>(null);
   const [verdictTick, setVerdictTick] = useState(0);
   useEffect(() => {
@@ -65,7 +48,6 @@ export function useReplaceGate(
     });
     setSaving(false);
     setPending(null);
-    // A failed save keeps the current document, still dirty, on screen.
     if (!stillDirty && load) await load();
   }, [pending, save]);
 

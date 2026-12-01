@@ -1,15 +1,9 @@
-/**
- * Picking: what is under the cursor, and what a selection window takes.
- * A window (dragged left to right) takes what lies wholly inside it; a
- * crossing window (right to left) also takes what it touches.
- */
 import { closestOnSeg, intersect, type Seg } from "../geom/seg";
 import type { Vec } from "../geom/vec";
 import type { Bounds, BlockLookup } from "../model/geometry";
 import { entitySegs, textCorners } from "../model/geometry";
 import type { Entity } from "../model/types";
 
-/** Distance from a point to what is drawn for an entity (0 inside text). */
 export function entityDistance(e: Entity, p: Vec, blocks: BlockLookup): number {
   const corners = textCorners(e);
   if (corners) {
@@ -43,7 +37,6 @@ export const boundsInside = (b: Bounds, r: Bounds): boolean =>
 
 const pointIn = (p: Vec, r: Bounds) => p.x >= r.minX && p.x <= r.maxX && p.y >= r.minY && p.y <= r.maxY;
 
-/** Does what is drawn for the entity touch the rectangle? */
 export function touchesRect(e: Entity, r: Bounds, blocks: BlockLookup): boolean {
   const corners = textCorners(e);
   const edges: Seg[] = [

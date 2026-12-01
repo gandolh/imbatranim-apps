@@ -2,14 +2,6 @@ import { describe, expect, it } from "vitest";
 import { FileConflictError, type SystemData, type SystemHttp } from "@imbatranim/ui";
 import { DATA_FILE, loadData, saveData, type CollectionsSystem } from "./collectionsApi";
 
-/*
- * The doc lives in the app's data folder. Only a missing doc may be read as
- * "start empty"; everything else reaches the caller as a failure, or the next
- * whole-file save replaces data nobody saw. The doc from before the folder
- * moves in once, and its original goes only after the copy reads back the
- * same.
- */
-
 const LEGACY = ".config/rest-client/collections.json";
 
 const httpError = (status: number) =>
@@ -17,7 +9,6 @@ const httpError = (status: number) =>
     response: { status },
   });
 
-/** A data folder and a home, in memory, behind `system.data` and the files routes. */
 function world() {
   const folder = new Map<string, string>();
   const home = new Map<string, string>();
@@ -26,7 +17,6 @@ function world() {
     write?: unknown;
     legacyStatus?: number;
     deleteLegacy?: boolean;
-    /** Runs between the move's write and its read-back: another window saving. */
     afterWrite?: () => void;
   } = {};
   const writes: { path: string; content: string; expected: string | null | undefined }[] = [];
@@ -229,7 +219,6 @@ describe("the move from ~/.config/rest-client", () => {
     const old = doc(["https://kept.test"]);
     w.home.set(LEGACY, old);
     w.folder.set("collections.json", old);
-    // As if the other window wrote between this one's read and its write.
     const read = w.system.data!.read;
     let first = true;
     w.system.data!.read = async (path, opts) => {

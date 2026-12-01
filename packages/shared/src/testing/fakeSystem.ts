@@ -10,56 +10,31 @@ import {
 } from "@imbatranim/ui";
 import type { NativeHostContext } from "../kitApp";
 
-/**
- * A complete, in-memory `SystemHandle` for unit tests: what the desktop's
- * scoped handle does, minus the desktop. Files live in a map keyed by
- * `root:path`; intents, notifications, titles and recents are recorded so a
- * test can assert on them.
- */
 export type FakeSystemOptions = {
   appId?: string;
-  /** Null makes a windowless handle (a service or widget). */
   windowId?: string | null;
-  /** Initial files, by `root:path` (`'home:notes/a.txt'`). Strings are stored as UTF-8. */
   files?: Record<string, string | Uint8Array | ArrayBuffer>;
-  /** The launch intent, delivered to the first `onIntent` subscriber (`{ root, openPath }` for a file). */
   intent?: unknown;
   theme?: "dark" | "light";
   accent?: string;
-  /** `system.server`, for an app that asks for its suite's server. Absent by default, as on a desktop from before it. */
   server?: SystemServer;
-  /** Initial files of the app's own folders (`system.data`), by `kind:path` (`'data:todos.json'`). */
   appData?: Record<string, string>;
 };
 
 export type FakeSystem = {
   system: SystemHandle;
-  /** The current bytes of every file, by `root:path`. */
   files: Map<string, Uint8Array>;
-  /** Every fs call, in order, as `method root:path`. */
   fsCalls: string[];
-  /** The app's own folders' files (`system.data`), by `kind:path`. */
   appData: Map<string, string>;
   notifications: { title: string; body?: string; level?: string }[];
   titles: string[];
   recents: string[];
   openedApps: { appId: string; payload: unknown }[];
-  /**
-   * The options of every Open and Save dialog asked for, in order, so a test
-   * can check where a dialog starts (`startIn`) and what it suggests. Recorded
-   * by the fake's own `pickOpen`/`pickSave`; a test that replaces those
-   * records nothing here, so answer through `answerOpen`/`answerSave` instead.
-   */
   dialogs: ({ kind: "open"; options: PickOpenOptions } | { kind: "save"; options: PickSaveOptions })[];
-  /** What the next Open dialogs answer (null cancels, the default). */
   answerOpen(answer: (options: PickOpenOptions) => FileChoice | null): void;
-  /** What the next Save dialogs answer (null cancels, the default). */
   answerSave(answer: (options: PickSaveOptions) => FileChoice | null): void;
-  /** Re-deliver an intent to the window, as File Manager does for an open window. */
   deliverIntent(payload: unknown): void;
-  /** Fire a compositor event. */
   emit<E extends SystemEvent>(event: E, payload: SystemEventMap[E]): void;
-  /** The registered close guard, if any. */
   closeGuard(): (() => boolean | Promise<boolean>) | null;
 };
 
@@ -301,7 +276,6 @@ export function createFakeSystem(options: FakeSystemOptions = {}): FakeSystem {
   };
 }
 
-/** A `host` prop as the desktop builds it for a static suite. */
 export function fakeHost(overrides: Partial<NativeHostContext> = {}): NativeHostContext {
   return {
     appId: "office-test",

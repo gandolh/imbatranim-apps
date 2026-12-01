@@ -8,13 +8,11 @@ describe("normaliseUrl — when two bookmarks are the same", () => {
 
   it("ignores host case but not path case", () => {
     expect(sameUrl("https://EXAMPLE.com/a", "https://example.com/a")).toBe(true);
-    // Most servers serve /A and /a as different pages, so these are two bookmarks.
     expect(sameUrl("https://example.com/A", "https://example.com/a")).toBe(false);
   });
 
   it("drops www., which is the deliberate heuristic", () => {
     expect(sameUrl("https://www.example.com/x", "https://example.com/x")).toBe(true);
-    // But not a host that merely starts with those letters.
     expect(sameUrl("https://wwwx.example.com", "https://x.example.com")).toBe(false);
   });
 
@@ -34,8 +32,6 @@ describe("normaliseUrl — when two bookmarks are the same", () => {
 
   it("keeps the query exactly — different parameters are different pages", () => {
     expect(sameUrl("https://example.com/p?id=1", "https://example.com/p?id=2")).toBe(false);
-    // And parameter order is not normalised: guessing would be worse than a duplicate
-    // prompt the user can dismiss.
     expect(sameUrl("https://example.com/p?a=1&b=2", "https://example.com/p?b=2&a=1")).toBe(false);
   });
 
@@ -63,8 +59,6 @@ describe("completeUrl — what a person actually types", () => {
   });
 
   it("never invents a scheme for something dangerous", () => {
-    // The point: completion must not be able to turn a rejected URL into an accepted
-    // one. These keep their scheme and the backend keeps refusing them.
     expect(completeUrl("javascript:alert(1)")).toBe("javascript:alert(1)");
     expect(completeUrl("data:text/html,x")).toBe("data:text/html,x");
     expect(completeUrl("file:///etc/passwd")).toBe("file:///etc/passwd");

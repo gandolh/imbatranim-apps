@@ -17,12 +17,6 @@ import {
 } from "../index.node.js";
 import type { PdfBytes } from "../api/types.js";
 
-/**
- * Regression coverage for the 2026-08-06 audit fixes (T0-2 / T0-5 / T1-10 /
- * T1-11 / T1-12 and the Tier-4 batch). Each block maps to one finding.
- */
-
-/** A doc whose N pages have distinct sizes and distinct drawn text. */
 async function makeSizedPages(
   specs: { size: [number, number]; text: string }[],
 ): Promise<PdfBytes> {
@@ -55,9 +49,7 @@ describe("T0-2 — stale page cache after removePage corrupts documents", () => 
         { size: [600, 600], text: "P4" },
       ]),
     );
-    doc.pages.delete(2); // remove the 400×400 page
-    // Before the fix, removePage decremented the count but left the page cache
-    // stale, so these two disagreed (3 vs 4).
+    doc.pages.delete(2);
     expect(doc.pageCount()).toBe(3);
     expect(doc.pageSizes()).toHaveLength(3);
     expect(doc.pageSizes().map((s) => s.width)).toEqual([300, 500, 600]);
@@ -73,14 +65,12 @@ describe("T0-2 — stale page cache after removePage corrupts documents", () => 
       ]),
     );
 
-    doc.pages.delete(2); // → [ONE(300), THREE(500), FOUR(600)]
+    doc.pages.delete(2);
     expect(doc.pageSizes().map((s) => s.width)).toEqual([300, 500, 600]);
 
-    doc.pages.reorder(0, 2); // move ONE to the end → [THREE, FOUR, ONE]
+    doc.pages.reorder(0, 2);
     expect(doc.pageSizes().map((s) => s.width)).toEqual([500, 600, 300]);
 
-    // Annotate what is NOW page 1 (THREE): the cache must reflect the new order
-    // so the mark attaches to the right page and not the resurrected/dropped one.
     doc.annotate.add({
       type: "rect",
       page: 1,
@@ -98,7 +88,6 @@ describe("T0-2 — stale page cache after removePage corrupts documents", () => 
 
     const reopened = await loadPdf(saved);
     expect(reopened.pageCount()).toBe(3);
-    // The annotation landed on page 1 (THREE) and nowhere else.
     expect(reopened.annotate.list(1).length).toBe(1);
     expect(reopened.annotate.list(2).length).toBe(0);
     expect(reopened.annotate.list(3).length).toBe(0);
@@ -123,7 +112,6 @@ describe("T0-5 — annotation text must not corrupt the file", () => {
     });
     const saved = await doc.save();
 
-    // The file must still parse (unbalanced/unescaped literals would break it).
     const reopened = await loadPdf(saved);
     const texts = reopened.annotate
       .list()
@@ -138,7 +126,6 @@ describe("T0-5 — annotation text must not corrupt the file", () => {
 
 describe("T1-10 — editing a seeded annotation keeps its other keys", () => {
   it("preserves an unrecognized /NM key and drops the orphaned /Popup", async () => {
-    // 1. Emit a real highlight with the engine.
     const seed = await loadPdf(
       await makeSizedPages([{ size: [400, 400], text: "x" }]),
     );
@@ -150,8 +137,6 @@ describe("T1-10 — editing a seeded annotation keeps its other keys", () => {
     });
     const emitted = await seed.save();
 
-    // 2. Graft third-party keys onto it: a /NM the engine does not model, plus a
-    //    /Popup that points back at the annotation.
     const lib = await PDFDocument.load(emitted);
     const annots = lib.getPage(0).node.Annots()!;
     const annotDict = lib.context.lookup(annots.get(0), PDFDict);
@@ -166,14 +151,11 @@ describe("T1-10 — editing a seeded annotation keeps its other keys", () => {
     annotDict.set(PDFName.of("Popup"), popupRef);
     const withExtras = await lib.save();
 
-    // 3. Load via the engine, edit the annotation, save.
     const doc = await loadPdf(withExtras);
     const id = doc.annotate.list()[0]!.id;
     doc.annotate.update(id, { contents: "edited" });
     const saved = await doc.save();
 
-    // 4. The /NM must have survived onto the re-emitted object; the orphaned
-    //    /Popup must be gone.
     const check = await PDFDocument.load(saved);
     const checkAnnots = check.getPage(0).node.Annots()!;
     let found: PDFDict | undefined;
@@ -215,7 +197,6 @@ describe("T1-11 — load does not rewrite metadata; signatures are surfaced", ()
     expect(
       loaded.warnings().some((w) => w instanceof SignatureInvalidationWarning),
     ).toBe(true);
-    // A clean document has no such warning.
     const clean = await loadPdf(
       await makeSizedPages([{ size: [100, 100], text: "x" }]),
     );
@@ -251,7 +232,6 @@ describe("T1-12 — package exports route Node vs browser", () => {
     const dot = pkg.exports["."];
     expect(dot.node.default).toBe("./src/index.node.ts");
     expect(dot.browser.default).toBe("./src/index.browser.ts");
-    // The bare "." default must still be the browser entry (the Vite app).
     expect(dot.default.default).toBe("./src/index.browser.ts");
     expect(pkg.exports["./node"].default).toBe("./src/index.node.ts");
     expect(pkg.exports["./browser"].default).toBe("./src/index.browser.ts");
@@ -265,7 +245,6 @@ describe("forms — reads never mutate; save never re-encodes every field", () =
     expect(doc.forms.list()).toEqual([]);
     expect(doc.forms.get("anything")).toBeUndefined();
 
-    // Saving after merely reading the (empty) form must not synthesise one.
     const saved = await doc.save();
     const lib = await PDFDocument.load(saved);
     expect(lib.catalog.lookupMaybe(PDFName.of("AcroForm"), PDFDict)).toBe(
@@ -293,8 +272,6 @@ describe("T2-10 — pdf.js read caches are disposable", () => {
     const doc = await loadPdf(bytes);
     const before = await doc.text.plain();
     expect(before).toContain("HELLO");
-    // Two disposes in a row must not throw (idempotent), and a read afterward
-    // must still work (the adapter re-parses lazily from the current bytes).
     doc.dispose();
     doc.dispose();
     const after = await doc.text.plain();

@@ -1,19 +1,10 @@
-/**
- * Klondike Solitaire rules as pure functions over an immutable game.
- *
- * Every mutation returns a new `Game`; the UI keeps an undo stack of the
- * states it passed through. Nothing here touches the DOM, timers or storage.
- */
-
 export type Suit = "S" | "H" | "D" | "C";
-/** 1 = ace … 13 = king. */
 export type Rank = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13;
 
 export type Card = {
   suit: Suit;
   rank: Rank;
   faceUp: boolean;
-  /** Stable identity for React keys and move tracking, e.g. "S12". */
   id: string;
 };
 
@@ -22,13 +13,10 @@ export type DrawCount = 1 | 3;
 export type Game = {
   stock: Card[];
   waste: Card[];
-  /** Four piles, ace → king, one per suit as they land. */
   foundations: [Card[], Card[], Card[], Card[]];
-  /** Seven columns. */
   tableau: Card[][];
   drawCount: DrawCount;
   moves: number;
-  /** Passes through the stock so a UI could someday limit draw-1 redeals. */
   redeals: number;
 };
 
@@ -75,7 +63,6 @@ export function newGame(drawCount: DrawCount, rng: () => number = Math.random): 
   };
 }
 
-/** Draw 1 or 3 to the waste; an empty stock recycles the waste face-down. */
 export function draw(game: Game): Game {
   if (game.stock.length === 0) {
     if (game.waste.length === 0) return game;
@@ -110,7 +97,6 @@ export function canPlaceOnTableau(card: Card, column: Card[]): boolean {
   return isRed(top.suit) !== isRed(card.suit) && card.rank === top.rank - 1;
 }
 
-/** Flip a column's new tail face-up after cards left it. */
 function flipTail(column: Card[]): Card[] {
   if (column.length === 0) return column;
   const top = column[column.length - 1];
@@ -122,7 +108,6 @@ function replaceColumn(tableau: Card[][], index: number, next: Card[]): Card[][]
   return tableau.map((col, i) => (i === index ? next : col));
 }
 
-/** The top waste card to a foundation, or null if illegal. */
 export function wasteToFoundation(game: Game, foundationIndex: number): Game | null {
   const card = game.waste[game.waste.length - 1];
   if (!card || !canPlaceOnFoundation(card, game.foundations[foundationIndex])) return null;
@@ -130,7 +115,6 @@ export function wasteToFoundation(game: Game, foundationIndex: number): Game | n
   return { ...game, waste: game.waste.slice(0, -1), foundations, moves: game.moves + 1 };
 }
 
-/** The top waste card to a tableau column, or null if illegal. */
 export function wasteToTableau(game: Game, columnIndex: number): Game | null {
   const card = game.waste[game.waste.length - 1];
   if (!card || !canPlaceOnTableau(card, game.tableau[columnIndex])) return null;
@@ -138,11 +122,6 @@ export function wasteToTableau(game: Game, columnIndex: number): Game | null {
   return { ...game, waste: game.waste.slice(0, -1), tableau, moves: game.moves + 1 };
 }
 
-/**
- * A face-up run starting at `cardIndex` from one column onto another, or null.
- * The run itself is already ordered by construction; only its head must fit
- * the destination.
- */
 export function tableauToTableau(game: Game, fromColumn: number, cardIndex: number, toColumn: number): Game | null {
   if (fromColumn === toColumn) return null;
   const from = game.tableau[fromColumn];
@@ -154,7 +133,6 @@ export function tableauToTableau(game: Game, fromColumn: number, cardIndex: numb
   return { ...game, tableau, moves: game.moves + 1 };
 }
 
-/** A column's top card to a foundation, or null. */
 export function tableauToFoundation(game: Game, columnIndex: number, foundationIndex: number): Game | null {
   const column = game.tableau[columnIndex];
   const card = column[column.length - 1];
@@ -165,7 +143,6 @@ export function tableauToFoundation(game: Game, columnIndex: number, foundationI
   return { ...game, foundations, tableau, moves: game.moves + 1 };
 }
 
-/** A foundation's top card back to a tableau column (digging), or null. */
 export function foundationToTableau(game: Game, foundationIndex: number, columnIndex: number): Game | null {
   const foundation = game.foundations[foundationIndex];
   const card = foundation[foundation.length - 1];
@@ -177,11 +154,6 @@ export function foundationToTableau(game: Game, foundationIndex: number, columnI
   return { ...game, foundations, tableau, moves: game.moves + 1 };
 }
 
-/**
- * Click-to-place: the best legal home for the card at a location — a
- * foundation first (it is always progress for a top card), then tableau
- * columns left to right. Returns the moved game or null.
- */
 export function autoPlace(
   game: Game,
   source: { kind: "waste" } | { kind: "tableau"; column: number; cardIndex: number },
@@ -216,17 +188,12 @@ export function isWon(game: Game): boolean {
   return game.foundations.every((f) => f.length === 13);
 }
 
-/**
- * Auto-finish is offered only when it is provably just bookkeeping: nothing
- * hidden anywhere (stock, waste and every tableau card face-up).
- */
 export function canAutoFinish(game: Game): boolean {
   if (isWon(game)) return false;
   if (game.stock.length > 0 || game.waste.length > 0) return false;
   return game.tableau.every((col) => col.every((c) => c.faceUp));
 }
 
-/** One auto-finish step: the lowest-ranked playable top card to its foundation. */
 export function autoFinishStep(game: Game): Game | null {
   let best: { game: Game; rank: number } | null = null;
   for (let c = 0; c < 7; c++) {

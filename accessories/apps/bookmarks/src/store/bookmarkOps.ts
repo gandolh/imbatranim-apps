@@ -9,16 +9,8 @@ import type {
 } from "../types";
 import { isBookmarkUrl, MAX_URL_LENGTH } from "./bookmarkUrl";
 
-/**
- * What Bookmarks does to its folders, as pure functions: the rules the OS's
- * `bookmarks` module kept when they lived in its database, now applied in
- * the app before its file is written. The state is every folder, flat, each
- * with its own links, in position order.
- */
-
 export const MAX_NAME = 200;
 export const MAX_TITLE = 300;
-/** Breadth cap for one import: far above any real browser's export. */
 export const MAX_SIBLINGS = 500;
 
 type Groups = BookmarkGroup[];
@@ -27,7 +19,6 @@ type Change<R> = { next: Groups; result: R };
 const byPosition = (a: { position: number; id: number }, b: { position: number; id: number }) =>
   a.position - b.position || a.id - b.id;
 
-/** Folders and their links in position order, as the window reads them. */
 export function ordered(groups: Groups): Groups {
   return [...groups].sort(byPosition).map((g) => ({ ...g, links: [...g.links].sort(byPosition) }));
 }
@@ -62,10 +53,6 @@ const nextId = (rows: { id: number }[]) => rows.reduce((max, r) => Math.max(max,
 const nextPosition = (rows: { position: number }[]) => rows.reduce((max, r) => Math.max(max, r.position), 0) + 1;
 const childrenOf = (groups: Groups, parentId: number | null) => groups.filter((g) => g.parentId === parentId);
 
-/**
- * A folder and every descendant. Bounded by a seen-set: the cycle guard
- * makes a loop impossible, but a hand-edited file must not spin the app.
- */
 function subtreeIds(groups: Groups, rootId: number): Set<number> {
   const ids = new Set<number>();
   const queue = [rootId];
@@ -78,7 +65,6 @@ function subtreeIds(groups: Groups, rootId: number): Set<number> {
   return ids;
 }
 
-/** Refuse a move that would make a folder its own ancestor: walk up from the new parent. */
 function refuseCycle(groups: Groups, id: number, parentId: number): void {
   let cursor: number | null = parentId;
   const seen = new Set<number>();
@@ -116,15 +102,12 @@ export function updateGroup(groups: Groups, id: number, input: UpdateGroupInput)
       requireGroup(groups, parentId);
       refuseCycle(groups, id, parentId);
     }
-    // A new parent means a place among its children; the old siblings' gap
-    // changes no order.
     updated.parentId = parentId;
     updated.position = nextPosition(childrenOf(groups, parentId).filter((g) => g.id !== id));
   }
   return { next: groups.map((g) => (g.id === id ? updated : g)), result: updated };
 }
 
-/** Delete a folder, its subfolders and every link in them. */
 export function deleteGroup(groups: Groups, id: number): Change<void> {
   requireGroup(groups, id);
   const gone = subtreeIds(groups, id);
@@ -173,10 +156,6 @@ export function deleteLink(groups: Groups, id: number): Change<void> {
   };
 }
 
-/**
- * Add a parsed Netscape tree under `parentId` (the top level when absent),
- * all of it or none: one rejected URL refuses the whole import.
- */
 export function importTree(
   groups: Groups,
   folders: ParsedFolder[],

@@ -5,14 +5,11 @@ import { SlideView } from "../view/SlideView";
 import { BASE_WIDTH, slideHeight } from "../view/slideMetrics";
 
 type Props = {
-  /** A column beside the slide (a desktop), or two columns under it (a phone). */
   layout: "column" | "grid";
-  /** The navigator's width in a column, which grows with the window's height. */
   width: number;
   count: number;
   current: number;
   model: (index: number) => SlideModel | null;
-  /** Bumps whenever the deck changes, so thumbnails redraw. */
   version: number;
   onSelect: (index: number) => void;
   onMove: (from: number, to: number) => void;
@@ -20,12 +17,6 @@ type Props = {
   onContextMenu: (x: number, y: number, index: number) => void;
 };
 
-/**
- * The slide rail: a live thumbnail per slide (the same renderer as the
- * stage, scaled down), drag to reorder, right-click for the slide menu.
- * Keys while a thumbnail has focus: arrows move between slides,
- * Ctrl+arrows move the slide, Delete removes it.
- */
 export function Rail({
   layout,
   width,
@@ -39,15 +30,12 @@ export function Rail({
   onContextMenu,
 }: Props) {
   const grid = layout === "grid";
-  /** A thumbnail fills its column, less the numeral's 16 px and the 4 px gap beside it. */
   const thumbWidth = grid ? 0 : Math.max(40, width - 33);
   const listRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ from: number; startY: number; active: boolean } | null>(null);
-  /** The click that ends a drag is not a selection. */
   const justDragged = useRef(false);
   const [dropAt, setDropAt] = useState<number | null>(null);
 
-  // Keep the current slide in view.
   useEffect(() => {
     const el = listRef.current?.querySelector<HTMLElement>(`[data-index="${current}"]`);
     el?.scrollIntoView?.({ block: "nearest" });
@@ -142,7 +130,6 @@ export function Rail({
                 if (!d?.active) return;
                 justDragged.current = true;
                 const at = indexAt(e.clientY);
-                // Dropping below itself shifts the target by the slide's own slot.
                 const to = at > d.from ? at - 1 : at;
                 if (to !== d.from) onMove(d.from, Math.max(0, Math.min(count - 1, to)));
               }}
@@ -185,7 +172,6 @@ export function Rail({
   );
 }
 
-/** One thumbnail, drawn only once it scrolls into view (a long deck stays cheap). */
 function Thumb({ index, model, version }: { index: number; model: (i: number) => SlideModel | null; version: number }) {
   const ref = useRef<HTMLDivElement>(null);
   const [size, attachSize] = useElementSize();

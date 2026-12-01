@@ -3,7 +3,6 @@ import { createFakeSystem } from "@imbatranim-office/shared/testing";
 import type { SystemData } from "@imbatranim/ui";
 import { createDataStore, type DataStoreFiles } from "./dataStore";
 
-/** A counter kept in one file, `n.json`. */
 const counterFiles: DataStoreFiles<number> = {
   async load(data) {
     const file = await data.read("n.json");
@@ -25,7 +24,7 @@ describe("a data store", () => {
     const store = createDataStore(counterFiles);
     const data = system.data as SystemData;
     const saved = store.change(data, add(1));
-    expect(store.get()).toBeUndefined(); // the first change reads the files first
+    expect(store.get()).toBeUndefined();
     expect(await saved).toBe(2);
     expect(store.get()).toBe(2);
     expect(appData.get("data:n.json")).toBe("2");
@@ -44,7 +43,6 @@ describe("a data store", () => {
     const store = createDataStore(counterFiles);
     const data = system.data as SystemData;
     await store.refresh(data);
-    // Another tab saves after this one read.
     await data.write("n.json", "10");
     expect(await store.change(data, add(1))).toBe(11);
     expect(appData.get("data:n.json")).toBe("11");
@@ -97,7 +95,6 @@ describe("a data store", () => {
       result: null,
     }));
     expect([...appData.keys()]).toEqual(["data:b"]);
-    // Only the version it read: another tab's save since would stay.
     expect(removes).toEqual([["a", { expected: "d1" }]]);
   });
 });

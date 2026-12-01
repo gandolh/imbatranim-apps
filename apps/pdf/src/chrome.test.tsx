@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-// The kit controls the PDF chrome is built from: tool and fit radios, the side panel's tabs, and the signature dialog.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -38,7 +37,6 @@ const click = (el: Element) =>
     (el as HTMLElement).click();
     await tick();
   });
-/** An arrow key moves focus, and focus on a radio or an automatic tab chooses it a tick later. */
 const key = (el: Element, k: string) =>
   act(async () => {
     el.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
@@ -53,7 +51,6 @@ const pressOutside = () =>
   });
 
 function editorFor(over: Partial<EditorController>): EditorController {
-  // The context's own no-op default, then what the test names.
   let base: EditorController | undefined;
   function Grab() {
     base = useEditor();

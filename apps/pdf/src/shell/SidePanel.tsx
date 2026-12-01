@@ -1,20 +1,3 @@
-/**
- * The left panel: the Thumbnails, Outline and Forms tabs, each named in full,
- * icon over label. 200 px wide on a desktop (`w-pdf-navigator`); on a phone
- * the same tabs fill the Pages sheet.
- *
- * The frame (this module: its width and the tab row) is on screen from the
- * first frame, so the page's fitted width does not change when the panel
- * fills in. The panels are lazy chunks, mounted once the first page is drawn
- * (`painted`): the thumbnail rail painting its canvases before the page is what
- * made norPDF's first page slower than PDF Viewer's.
- *
- * ── PART B SEAM ────────────────────────────────────────────────────────────
- * `extraTabs` appends tabs to the rail — Part B passes its **Forms** panel here
- * as `{ id: 'forms', label: 'Forms', icon: <lucide component>, render: () =>
- * <FormsPanel/> }`. The active tab id is the controller's `panelTab`, so Part B
- * can switch to its tab programmatically via `setPanelTab('forms')`.
- */
 import { Suspense } from "react";
 import type { ComponentType, JSX, ReactNode } from "react";
 import { LayoutGrid, List } from "lucide-react";
@@ -31,9 +14,7 @@ export interface SidePanelTab {
 }
 
 export interface SidePanelProps {
-  /** PART B appends tabs (e.g. Forms) here. */
   extraTabs?: SidePanelTab[];
-  /** Drawn inside the phone's Pages sheet: full width, no edge. */
   inSheet?: boolean;
 }
 

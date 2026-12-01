@@ -1,10 +1,3 @@
-/**
- * DXF → the drawing model. dxf-viewer's parser reads the entities; the raw
- * pass in tags.ts keeps what it drops. Each raw entity record is matched to
- * the parser's entity with the same handle (type and occurrence in files
- * without handles), so an entity the parser skipped (LEADER, ACAD_TABLE)
- * still arrives, as a foreign entity with its own group codes.
- */
 import DxfParser, { type ParsedEntity, type ParsedPoint } from "dxf-viewer/src/parser/DxfParser.js";
 import { bulgeSeg } from "../geom/seg";
 import { normAngle, toRadians, type Vec } from "../geom/vec";
@@ -25,9 +18,7 @@ import { unitsFromHeader } from "../model/units";
 import { decodeDxf, rawSections, tagNumber, tagPoints, tagValue, tokenize, type RawEntity } from "./tags";
 
 export type ReadReport = {
-  /** Entities read into model space, by DXF type. */
   counts: Record<string, number>;
-  /** Of those, the ones kept as foreign (drawn, written back, not editable), by type. */
   foreign: Record<string, number>;
   version: string | null;
 };
@@ -41,7 +32,6 @@ const pt = (v: unknown): Vec => {
   return { x: num(p?.x), y: num(p?.y) };
 };
 
-/** Extrusion (0,0,-1) flips an entity's object coordinates: x → -x in world. */
 function isFlipped(tags: readonly Tag[]): boolean {
   const z = tagNumber(tags, 230);
   return z !== undefined && z < 0;
@@ -126,7 +116,6 @@ function hatchPreview(p: ParsedEntity): PreviewPrim[] {
         const ccw = e.isCcw === undefined || e.isCcw === 1 || e.isCcw === true;
         const s = num(e.startAngle);
         const en = num(e.endAngle);
-        // Clockwise edges store their angles mirrored.
         pts.push(...(ccw ? arcPoints(c, r, s, en, false) : arcPoints(c, r, -en, -s, true)));
       } else if (type === 3) {
         const c = pt(e.start);
@@ -164,7 +153,6 @@ function arcPoints(c: Vec, r: number, start: number, end: number, reversed: bool
   return reversed ? pts.reverse() : pts;
 }
 
-/** A uniform B-spline/fit-point curve preview: the control polygon, smoothed by de Boor where knots allow. */
 function splinePreview(p: ParsedEntity): PreviewPrim[] {
   const cps = ((p.controlPoints as ParsedPoint[] | undefined) ?? []).map(pt);
   const fits = ((p.fitPoints as ParsedPoint[] | undefined) ?? []).map(pt);
@@ -215,7 +203,6 @@ function foreignPreview(type: string, p: ParsedEntity | undefined, raw: RawEntit
         x: tagNumber(raw.tags, c) ?? 0,
         y: tagNumber(raw.tags, c + 10) ?? 0,
       }));
-      // SOLID's third and fourth corners are swapped relative to the outline.
       const outline = type === "3DFACE" ? pts : [pts[0], pts[1], pts[3], pts[2]];
       return [{ kind: "poly", pts: outline, closed: true, fill: type !== "3DFACE" }];
     }
@@ -224,7 +211,6 @@ function foreignPreview(type: string, p: ParsedEntity | undefined, raw: RawEntit
       return pts.length > 1 ? [{ kind: "poly", pts, closed: false }] : [];
     }
     case "POLYLINE": {
-      // 3D polylines and meshes: their vertices, flattened, for the eye only.
       const pts = raw.children
         .filter((c) => c.type === "VERTEX")
         .map((v) => ({ x: tagNumber(v.tags, 10) ?? 0, y: tagNumber(v.tags, 20) ?? 0 }));
@@ -235,7 +221,6 @@ function foreignPreview(type: string, p: ParsedEntity | undefined, raw: RawEntit
   }
 }
 
-/** Every tag of a raw record, children (VERTEX, ATTRIB, SEQEND) included, re-headed with their `0 TYPE`. */
 function flatTags(raw: RawEntity): Tag[] {
   const out: Tag[] = [...raw.tags];
   for (const child of raw.children) {
@@ -275,7 +260,6 @@ function convert(p: ParsedEntity | undefined, raw: RawEntity, ctx: Ctx, inBlock:
     }
     case "ARC": {
       const c = pt(p.center);
-      // dxf-viewer returns radians.
       const s = num(p.startAngle);
       const e = num(p.endAngle);
       if (flipped)
@@ -322,9 +306,7 @@ function convert(p: ParsedEntity | undefined, raw: RawEntity, ctx: Ctx, inBlock:
       };
     }
     case "INSERT": {
-      // Arrays of inserts (MINSERT) stay foreign.
       if (num(p.columnCount, 1) > 1 || num(p.rowCount, 1) > 1 || flipped) return foreign();
-      // The parser lists ATTRIBs as entities of their own, right after their INSERT.
       const attribs: AttribText[] = [];
       for (const rawAttrib of raw.children.filter((c) => c.type === "ATTRIB")) {
         const a = ctx.attribs.shift();
@@ -371,12 +353,6 @@ function convert(p: ParsedEntity | undefined, raw: RawEntity, ctx: Ctx, inBlock:
   }
 }
 
-/**
- * Pair raw records with parsed entities: by handle where the file has
- * handles (a record whose handle the parser did not return stays foreign, so
- * its own group codes are what gets written back), by type and occurrence in
- * files without them.
- */
 function pairUp(raws: RawEntity[], parsed: ParsedEntity[]): (ParsedEntity | undefined)[] {
   const byHandle = new Map<string, ParsedEntity>();
   const byType = new Map<string, ParsedEntity[]>();
@@ -403,7 +379,6 @@ const SPACE_BLOCK = /^\*(model|paper)_space/i;
 export function readDxf(bytes: Uint8Array): ReadResult {
   const text = decodeDxf(bytes);
   const result = new DxfParser().parseSync(text);
-  // A minimal DXF may hold an ENTITIES section and nothing else.
   const parsed = {
     tables: result?.tables ?? {},
     blocks: result?.blocks ?? {},
@@ -418,7 +393,6 @@ export function readDxf(bytes: Uint8Array): ReadResult {
   const acadVersion = raw.header.get("$ACADVER");
   report.version = acadVersion ? (tagValue(acadVersion, 1)?.trim() ?? null) : null;
 
-  // Entities without a handle (R12 files written without $HANDLING) get one above every handle in the file.
   let handleSeed = parseInt(tagValue(raw.header.get("$HANDSEED") ?? [], 5)?.trim() ?? "0", 16) || 0;
   const bump = (list: RawEntity[]) => {
     for (const r of list) {
@@ -431,7 +405,6 @@ export function readDxf(bytes: Uint8Array): ReadResult {
   const seedDoc = { newHandle: () => (handleSeed++).toString(16).toUpperCase() };
   const attribQueue = (list: ParsedEntity[] | undefined) => (list ?? []).filter((e) => e.type === "ATTRIB");
 
-  // Layers: the parser's, plus linetype, lock and lineweight from the raw records.
   const layers: Layer[] = [];
   for (const [name, rec] of raw.layers) {
     const pl = parsed.tables.layer?.layers[name];
@@ -482,7 +455,6 @@ export function readDxf(bytes: Uint8Array): ReadResult {
     if (e.kind === "foreign") report.foreign[r.type] = (report.foreign[r.type] ?? 0) + 1;
   });
 
-  // Entities may name a layer the table lacks; DXF readers create it.
   const known = new Set(layers.map((l) => l.name));
   for (const e of entities) {
     if (!known.has(e.layer)) {

@@ -1,17 +1,9 @@
-/**
- * Text layout shared by the renderer, hit testing and the exports: MTEXT
- * formatting codes reduced to plain lines, DXF special characters, and the
- * anchor a TEXT or MTEXT hangs from. Widths are estimates (0.6 of the height
- * per character); the drawing has no font metrics.
- */
 import type { Vec } from "../geom/vec";
 import type { MTextEntity, TextEntity } from "./types";
 
 export const CHAR_WIDTH = 0.6;
-/** AutoCAD's default MTEXT line spacing, as a multiple of the text height. */
 export const LINE_SPACING = 5 / 3;
 
-/** `%%c` diameter, `%%d` degree, `%%p` plus-minus, `%%%` percent; `%%u`/`%%o` (underline/overline toggles) dropped. */
 export function dxfSpecialChars(s: string): string {
   return s.replace(/%%([cdpuo%]|\d{3})/gi, (_m, code: string) => {
     const c = code.toLowerCase();
@@ -24,18 +16,14 @@ export function dxfSpecialChars(s: string): string {
   });
 }
 
-/** An MTEXT value as plain lines: paragraph breaks kept, formatting dropped. */
 export function mtextLines(value: string): string[] {
   let s = value;
-  // Stacked fractions \S1/2; → 1/2 (also ^ and # stack separators).
   s = s.replace(/\\S([^;]*?)[\^#/]([^;]*?);/g, "$1/$2");
-  // Codes with an argument up to ';': font, height, width, tracking, oblique, colour, alignment, paragraph.
   s = s.replace(/\\[FfHhWwTtQqCcAapP][^;\\]*;/g, (m) => (m === "\\P;" ? "\n" : ""));
   s = s.replace(/\\P/g, "\n").replace(/\\X/g, "\n");
   s = s.replace(/\\~/g, " ");
   s = s.replace(/\\[LlOoKkNn]/g, "");
   s = s.replace(/\\U\+([0-9a-fA-F]{4})/g, (_m, hex: string) => String.fromCharCode(parseInt(hex, 16)));
-  // Escaped braces and backslashes survive; bare grouping braces go.
   s = s.replace(/\\\\/g, "\uE000").replace(/\\\{/g, "\uE001").replace(/\\\}/g, "\uE002");
   s = s.replace(/[{}]/g, "");
   s = s
@@ -46,7 +34,6 @@ export function mtextLines(value: string): string[] {
   return dxfSpecialChars(s).split("\n");
 }
 
-/** Wrap lines to a width, by estimated character width. */
 export function wrapLines(lines: string[], width: number, height: number): string[] {
   if (width <= 0) return lines;
   const maxChars = Math.max(1, Math.floor(width / (height * CHAR_WIDTH)));
@@ -69,12 +56,9 @@ export function wrapLines(lines: string[], width: number, height: number): strin
   return out;
 }
 
-/** A laid-out run of text: one baseline-anchored line, in its own rotated frame. */
 export type TextLine = {
   text: string;
-  /** Where the line's anchor sits, world coordinates. */
   at: Vec;
-  /** Canvas-style alignment of the line about `at`. */
   align: "left" | "center" | "right";
   baseline: "alphabetic" | "bottom" | "middle" | "top";
   height: number;
@@ -121,7 +105,6 @@ export function mtextLayout(e: MTextEntity): TextLine[] {
   const cs = Math.cos(e.rotation);
   const sn = Math.sin(e.rotation);
   return lines.map((text, i) => {
-    // Baseline height of line i above the attachment point, in the text's own frame.
     const y = row === 0 ? -e.height - step * i : row === 1 ? total / 2 - e.height - step * i : step * (n - 1 - i);
     return {
       text,
@@ -135,7 +118,6 @@ export function mtextLayout(e: MTextEntity): TextLine[] {
   });
 }
 
-/** The four corners of a text line's box, world coordinates. */
 export function lineBox(l: TextLine): Vec[] {
   const w = l.text.length * l.height * CHAR_WIDTH * l.widthFactor;
   const x0 = l.align === "left" ? 0 : l.align === "center" ? -w / 2 : -w;

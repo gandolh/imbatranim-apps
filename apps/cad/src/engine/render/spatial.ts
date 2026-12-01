@@ -1,8 +1,3 @@
-/**
- * An R-tree over the entities' bounds (rbush), kept in step with the
- * document. Rendering culls with it, and hit tests and snaps ask it for the
- * few entities near the cursor instead of walking the whole drawing.
- */
 import RBush from "rbush";
 import type { Bounds } from "../model/geometry";
 import { entityBounds, isEmptyBounds } from "../model/geometry";
@@ -67,7 +62,6 @@ export class SpatialIndex {
     this.items.delete(handle);
   }
 
-  /** Handles whose bounds touch the box. */
   search(box: Bounds): string[] {
     return this.tree.search(box).map((i) => i.handle);
   }
@@ -76,7 +70,6 @@ export class SpatialIndex {
     return this.items.get(handle);
   }
 
-  /** The bounds of everything (model space), or null for an empty drawing. */
   extents(): Bounds | null {
     if (this.items.size === 0) return null;
     let minX = Infinity;

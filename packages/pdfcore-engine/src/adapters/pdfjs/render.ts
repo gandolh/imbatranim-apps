@@ -10,16 +10,6 @@ import type {
 } from "../../api/types.js";
 import { loadPdfjsTask } from "./document.js";
 
-/**
- * `pdfjs-dist`-backed Render adapter. Isomorphic core: in the browser `target`
- * is a real `HTMLCanvasElement`; in Node it is a `@napi-rs/canvas` canvas — any
- * object exposing `getContext("2d")` + width/height works.
- *
- * Worker ownership: the pdf.js worker is configured by the platform layer
- * *before* this adapter is constructed — the **browser** path owns
- * `GlobalWorkerOptions.workerSrc` (see `worker.browser.ts`) so consumers never
- * re-wire it; the Node path uses `worker.node.ts`.
- */
 export class PdfjsRender implements Render {
   readonly #bytes: PdfBytes;
   #task: PDFDocumentLoadingTask | undefined;
@@ -58,8 +48,6 @@ export class PdfjsRender implements Render {
     target.height = Math.ceil(viewport.height);
 
     await pdfPage.render({
-      // pdf.js accepts canvas + 2d-context-shaped objects; our RenderTarget is
-      // structurally a canvas (browser HTMLCanvasElement or Node napi canvas).
       canvas: target as never,
       canvasContext: ctx as never,
       viewport,
@@ -78,7 +66,6 @@ export class PdfjsRender implements Render {
     const pdfPage = await doc.getPage(page);
     const scale = opts?.scale ?? 1;
     const vp = pdfPage.getViewport({ scale, rotation: opts?.rotation });
-    // Unrotated intrinsic size (rotation 0, scale 1).
     const base = pdfPage.getViewport({ scale: 1, rotation: 0 });
     return {
       width: vp.width,
@@ -90,7 +77,6 @@ export class PdfjsRender implements Render {
     };
   }
 
-  /** Release the pdf.js document + its worker-side memory. Idempotent. */
   dispose(): void {
     void this.#task?.destroy();
     this.#task = undefined;

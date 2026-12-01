@@ -3,17 +3,10 @@ import { DWG_TO_DXF_PATH, MAX_DWG_BYTES, dwgVersion, type DwgFailure } from "@im
 import type { Converter } from "./convert.ts";
 
 export interface DwgOptions {
-  /** The conversion; a test passes a fake. */
   convert: Converter;
-  /** How long a socket may stay open without sending its file. */
   idleMs: number;
 }
 
-/**
- * `DWG_TO_DXF_PATH` is a WebSocket: the desktop proxies a service app's HTTP for GET and HEAD only,
- * and its WebSockets both ways. The frames are a protocol, in `@imbatranim-office/shared/dwg`, not
- * a JSON reply, so the route declares no response schema.
- */
 export const dwgRoutes: FastifyPluginAsync<DwgOptions> = async (app, { convert, idleMs }) => {
   app.get(DWG_TO_DXF_PATH, { websocket: true }, (socket) => {
     const fail = (failure: DwgFailure) => {

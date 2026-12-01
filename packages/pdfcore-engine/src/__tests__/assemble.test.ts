@@ -4,11 +4,6 @@ import { PdfDoc } from "../api/PdfDoc.js";
 import { PdfEngineError } from "../api/errors.js";
 import type { PdfBytes } from "../api/types.js";
 
-/**
- * Build an N-page fixture where each page carries a unique text marker
- * (`${label}-p${n}`), so merge/split order and content can be verified by
- * extracting text rather than trusting byte layout.
- */
 async function makeFixture(
   label: string,
   pageCount: number,
@@ -42,8 +37,8 @@ async function markersOf(bytes: PdfBytes): Promise<string[]> {
 }
 
 describe("Assemble (pdf-lib adapter)", () => {
-  let a: PdfBytes; // 2 pages: A-p1, A-p2
-  let b: PdfBytes; // 3 pages: B-p1, B-p2, B-p3
+  let a: PdfBytes;
+  let b: PdfBytes;
 
   beforeAll(async () => {
     a = await makeFixture("A", 2);
@@ -91,7 +86,7 @@ describe("Assemble (pdf-lib adapter)", () => {
 
   it("split by explicit ranges produces matching page counts/content", async () => {
     const doc = await PdfDoc.load(a);
-    await doc.assemble.merge(b); // 5 pages total: A-p1,A-p2,B-p1,B-p2,B-p3
+    await doc.assemble.merge(b);
 
     const parts = await doc.assemble.split({
       ranges: [

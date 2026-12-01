@@ -49,7 +49,6 @@ const SHORTCUTS = [
   },
 ];
 
-/** The CAD window: toolbar, drawing area, command line, status bar. */
 export function CadApp() {
   const file = useCadFile();
   const { editor } = file;
@@ -75,7 +74,6 @@ export function CadApp() {
     <div
       className="bg-surface-container-lowest text-on-surface font-ui text-body flex h-full min-h-0 flex-col"
       onKeyDown={(e) => {
-        // Keys pressed with focus elsewhere in the window (a toolbar button) still reach the command line.
         const target = e.target as HTMLElement;
         if (target.closest('[role="dialog"]') || target.tagName === "INPUT") return;
         if (e.key === "Escape") {

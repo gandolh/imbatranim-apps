@@ -7,9 +7,7 @@ describe("readerPlatform", () => {
     const first = new PageRender(opened);
     const platform = readerPlatform(first);
     expect(platform.name).toBe("browser");
-    // doc.render over the opened bytes is the document already drawn: no second parse.
     expect(platform.createRender(opened)).toBe(first);
-    // After a save the engine holds new bytes: the reader must re-read them (the cache contract).
     const saved = new Uint8Array([1, 2, 3]);
     const next = platform.createRender(saved);
     expect(next).not.toBe(first);

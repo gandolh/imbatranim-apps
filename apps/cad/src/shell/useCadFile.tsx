@@ -1,19 +1,3 @@
-/**
- * CAD's file spine, the way the OS's built-in editors do it, in one place so
- * it can be shared with the other office apps later:
- *
- * - the window's file comes from `useOpenIntent` (File Manager, recents, Open)
- * - it is read with `readWithVersion`; the version goes back with a save
- *   (`saveOverRead`), so a file changed on disk since asks first
- *   (`useFileConflict`: Overwrite, Reload from disk, Cancel)
- * - Save as goes through the OS's save dialog, opened in the drawing's folder,
- *   and the window then edits the new file
- * - Ctrl+S saves the top window (`useSaveHotkey`); the title carries the
- *   dirty mark and closing asks Save / Don't Save / Cancel (`useUnsavedGuard`)
- * - a `.dwg` is converted to DXF by the suite's server (./dwg.ts) and is
- *   never written: Save offers the `.dxf` of the same name in its folder,
- *   through the save dialog, and the window then edits that file
- */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   fileName,
@@ -41,15 +25,11 @@ export type FileTarget = { root: string; path: string };
 
 export type CadFile = {
   editor: Editor;
-  /** The file name shown in the title ("Drawing1.dxf" before a first save). */
   name: string;
   target: FileTarget | null;
   loading: boolean;
-  /** The suite's server is starting, for the window's first DWG. */
   startingServer: boolean;
-  /** A DWG is being converted by the suite's server. */
   converting: boolean;
-  /** Why the file could not be opened (shown in the window), or null. */
   error: string | null;
   dirty: boolean;
   saving: boolean;
@@ -59,7 +39,6 @@ export type CadFile = {
   open(): Promise<void>;
   newDrawing(): Promise<void>;
   exportAs(kind: ExportKind): Promise<void>;
-  /** Render once, anywhere: the unsaved-changes, conflict and confirm dialogs. */
   dialogs: ReactNode;
 };
 
@@ -75,7 +54,6 @@ const KIND_WORDS: Record<string, [string, string]> = {
   MULTILEADER: ["multileader", "multileaders"],
 };
 
-/** "7 dimensions, 5 hatches and 1 leader". */
 export function describeKinds(counts: Record<string, number>): string {
   const parts = Object.entries(counts).map(([type, n]) => {
     const words = KIND_WORDS[type] ?? [type, type];
@@ -101,7 +79,6 @@ function writeNote(report: WriteReport): string | null {
 const withDxf = (path: string) => (/\.dxf$/i.test(path) ? path : `${path}.dxf`);
 const stem = (name: string) => name.replace(/\.[^.]+$/, "");
 
-/** The note a converted DWG opens with. */
 function dwgNote(dwg: Uint8Array, name: string): string {
   const version = dwgVersion(dwg);
   const from = version ? ` (${dwgRelease(version)})` : "";
@@ -110,11 +87,6 @@ function dwgNote(dwg: Uint8Array, name: string): string {
 
 export function useCadFile(): CadFile {
   const system = useSystem();
-  /**
-   * The suite's server converts DWG. The window asks the desktop for it the
-   * first time a DWG needs it, and only then, so a DXF never waits for it;
-   * the window holds it from then until it closes.
-   */
   const serverRef = useRef<string | null>(null);
   const [startingServer, setStartingServer] = useState(false);
   const launched = useOpenIntent();
@@ -129,11 +101,9 @@ export function useCadFile(): CadFile {
   const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState<ExportKind | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
-  /** The document version on disk; dirty while the open document differs. */
   const [savedVersion, setSavedVersion] = useState(0);
   const [docVersion, setDocVersion] = useState(0);
   const diskVersionRef = useRef<string | null>(null);
-  /** "Reload from disk" reads the file the window edits now, which Save as may have changed. */
   const reloadFromRef = useRef<FileTarget | null>(null);
 
   useEffect(
@@ -147,7 +117,6 @@ export function useCadFile(): CadFile {
   const name = target ? fileName(target.path, UNTITLED) : UNTITLED;
   const dirty = docVersion !== savedVersion;
 
-  // The window's file: load it whenever File Manager hands over another one.
   useEffect(() => {
     const from = reloadFromRef.current;
     reloadFromRef.current = null;
@@ -167,7 +136,6 @@ export function useCadFile(): CadFile {
     setLoading(true);
     setError(null);
     const read = system.fs.readWithVersion(source.root, source.path);
-    /** The server's address, asked for once per window; a refusal can be retried. */
     const askServer = async (size: number): Promise<string> => {
       if (serverRef.current) return serverRef.current;
       if (!system.server) throw new DwgOpenError("no-server", size);
@@ -193,11 +161,9 @@ export function useCadFile(): CadFile {
           try {
             data = await convertDwg(ws, bytes);
           } catch (err) {
-            // A server that stopped answering is asked for again next time.
             if (err instanceof DwgOpenError && err.kind === "unreachable") serverRef.current = null;
             throw err;
           }
-          // A DWG is never saved over, so there is no version to save against.
           return { data, version: null, note: dwgNote(new Uint8Array(bytes), label) };
         })
       : read.then(({ bytes, version }) => ({ data: new Uint8Array(bytes), version, note: null }));
@@ -232,7 +198,6 @@ export function useCadFile(): CadFile {
         if (cancelled) return;
         setConverting(false);
         if (err instanceof DwgOpenError) {
-          // Not a bug to log: the server is down, or the file is one it cannot read.
           const sentence = dwgFailureSentence(err, label);
           system.notify({ level: "error", title: "Could not open", body: sentence });
           setError(sentence);
@@ -268,12 +233,6 @@ export function useCadFile(): CadFile {
     [system, editor, askConflict],
   );
 
-  /**
-   * Save as, through the OS's dialog, opened beside the drawing (a new drawing
-   * opens it where it always has). CAD writes DXF only, so a drawing opened
-   * from a DWG suggests the `.dxf` of the same name, in the DWG's folder, and
-   * the DWG stays as it is.
-   */
   const saveAs = useCallback(async () => {
     const fromDwg = target !== null && isDwgPath(target.path);
     const choice = await saveFile({
@@ -286,7 +245,6 @@ export function useCadFile(): CadFile {
     const to = { root: choice.root, path: withDxf(choice.path) };
     setSaving(true);
     try {
-      // A new file: nothing to compare against.
       if (await writeTo(to, undefined)) {
         setTarget(to);
         if (to.path !== choice.path) system.fs.recordRecent(to.root, to.path);
@@ -300,13 +258,11 @@ export function useCadFile(): CadFile {
 
   const save = useCallback(async () => {
     if (saving) return;
-    // CAD can't write DWG, so a drawing opened from one saves through Save as.
     if (!target || isDwgPath(target.path)) return saveAs();
     setSaving(true);
     try {
       await writeTo(target, diskVersionRef.current);
     } catch (err) {
-      // Dirty stays: the bytes did not land, so the close guard keeps the work.
       setError(reportFileFailure(system, "save", err, { noun: "drawing", name }));
     } finally {
       setSaving(false);
@@ -325,7 +281,6 @@ export function useCadFile(): CadFile {
 
   const open = useCallback(async () => {
     if (!(await discardOk())) return;
-    // A desktop from before on-demand servers can't start one to convert DWG.
     await openFile({ title: "Open drawing", extensions: system.server ? ["dxf", "dwg"] : ["dxf"] });
   }, [discardOk, openFile, system]);
 

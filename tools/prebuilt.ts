@@ -1,12 +1,3 @@
-/**
- * npm run prebuilt -- <group> [--out <dir>] [--tag <release tag>]
- *
- * Builds <group> (office, games, accessories or developer) at HEAD exactly as the OS's marketplace would (the
- * install and build its descriptor template names), in a temporary worktree so nothing uncommitted reaches it,
- * and writes the output as the archive the OS installs instead of building (imbatranimOS's `build.prebuilt`,
- * 2026-11-24). Prints the archive's SHA-256 and the `prebuilt` block for the OS's catalog descriptor. Publishing
- * is the owner's: the archive goes up as a release asset under the URL the block names. Nothing is committed.
- */
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

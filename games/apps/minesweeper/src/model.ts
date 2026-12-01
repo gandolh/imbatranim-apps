@@ -1,11 +1,3 @@
-/**
- * Minesweeper rules as pure functions over an immutable board.
- *
- * The UI is a thin shell: every decision that can go wrong — a mine under the
- * first click, a flood reveal that leaks through a diagonal, a chord that
- * fires with the wrong flag count — lives here, testable without a DOM.
- */
-
 export type Difficulty = "beginner" | "intermediate" | "expert";
 
 export const PRESETS: Record<Difficulty, { width: number; height: number; mines: number }> = {
@@ -20,7 +12,6 @@ export type Cell = {
   mine: boolean;
   revealed: boolean;
   mark: Mark;
-  /** Mines in the 8 neighbours; meaningless until mines are placed. */
   adjacent: number;
 };
 
@@ -28,12 +19,9 @@ export type Board = {
   width: number;
   height: number;
   mines: number;
-  /** Row-major. */
   cells: Cell[];
-  /** Mines are placed on the first reveal so that click is always safe. */
   minesPlaced: boolean;
   state: "playing" | "won" | "lost";
-  /** The mine that ended it, for the UI to mark. */
   lostAt: number | null;
 };
 
@@ -70,11 +58,6 @@ export function neighbors(board: Board, index: number): number[] {
   return out;
 }
 
-/**
- * Place mines everywhere except the first-clicked cell and (when the board
- * has room) its neighbours — the first click should not just survive, it
- * should usually open an area. `rng` is injected so tests are deterministic.
- */
 export function placeMines(board: Board, safeIndex: number, rng: () => number = Math.random): Board {
   const total = board.width * board.height;
   const protectedSet = new Set<number>([safeIndex]);
@@ -83,7 +66,6 @@ export function placeMines(board: Board, safeIndex: number, rng: () => number = 
   }
   const candidates: number[] = [];
   for (let i = 0; i < total; i++) if (!protectedSet.has(i)) candidates.push(i);
-  // Fisher–Yates over the candidates; the first `mines` become mines.
   for (let i = candidates.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
     [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
@@ -109,11 +91,6 @@ function withWinCheck(board: Board): Board {
   return board;
 }
 
-/**
- * Reveal a cell. Places mines on the first reveal (first-click-safe), floods
- * out from zero-adjacent cells, loses on a mine. Flagged cells are inert —
- * a flag exists to make the cell unclickable.
- */
 export function reveal(board: Board, index: number, rng: () => number = Math.random): Board {
   if (board.state !== "playing") return board;
   let b = board.minesPlaced ? board : placeMines(board, index, rng);
@@ -141,7 +118,6 @@ export function reveal(board: Board, index: number, rng: () => number = Math.ran
   return withWinCheck(b);
 }
 
-/** none → flag → question → none, matching the classic right-click cycle. */
 export function toggleMark(board: Board, index: number): Board {
   if (board.state !== "playing") return board;
   const cell = board.cells[index];
@@ -151,11 +127,6 @@ export function toggleMark(board: Board, index: number): Board {
   return { ...board, cells };
 }
 
-/**
- * Chord: clicking a revealed number whose neighbours carry exactly that many
- * flags reveals the remaining unflagged neighbours. A wrong flag makes this
- * lose — that is the game's rule, not a bug.
- */
 export function chord(board: Board, index: number, rng: () => number = Math.random): Board {
   if (board.state !== "playing") return board;
   const cell = board.cells[index];
@@ -173,7 +144,6 @@ export function chord(board: Board, index: number, rng: () => number = Math.rand
   return b;
 }
 
-/** Mines minus flags — the classic counter, allowed to go negative. */
 export function minesRemaining(board: Board): number {
   const flags = board.cells.filter((c) => c.mark === "flag").length;
   return board.mines - flags;

@@ -5,7 +5,6 @@ import type { Converter } from "./convert.ts";
 
 type Answer = { text?: string; binary?: Uint8Array; code: number };
 
-/** Send one message, collect the answer and the close code, as CAD does. */
 function exchange(url: string, message?: Uint8Array<ArrayBuffer> | string): Promise<Answer> {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(url);
@@ -65,9 +64,7 @@ describe("the DWG to DXF socket", () => {
       big.set(dwg());
       return big;
     };
-    // One byte over: the route says so.
     expect(JSON.parse((await exchange(url, over(1))).text!)).toEqual({ error: "too-large" });
-    // More: ws closes the socket (1009) before the message is buffered whole.
     expect((await exchange(url, over(2))).code).toBe(1009);
     expect(converted).toBe(0);
   });
@@ -79,7 +76,6 @@ describe("the DWG to DXF socket", () => {
   });
 
   it("still answers on a socket held open longer than the HTTP request timeout", async () => {
-    // A WebSocket leaves Node's HTTP timeouts once it upgrades; a slow conversion has its own limit.
     const app = await buildTestApp({
       server: { requestTimeout: 100 },
       convert: async (b) => {

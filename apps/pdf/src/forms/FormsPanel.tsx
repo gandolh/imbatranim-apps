@@ -1,16 +1,3 @@
-/**
- * Forms panel (side-panel tab) — lists detected AcroForm fields and edits them
- * inline. Reads `doc.forms.list()` (which reflects staged edits: a pending value
- * wins over the on-disk one), writes with `doc.forms.set(name, value)`, and can
- * flatten. Signature fields route to the Sign pad via the editor.
- *
- * Set values persist through `doc.save()`; "Apply to page" (a `save→reload`
- * raster sync) makes the filled widgets show in the rendered canvas, and is run
- * automatically after a flatten.
- *
- * Rebuilt in the OS design language: SDK `Input` / `Checkbox` / `Select` for the
- * editors, `Button` for the actions, Tailwind token utilities for layout.
- */
 import { useCallback, useState } from "react";
 import type { JSX } from "react";
 import type { FieldInfo, FieldValue } from "@pdfcore/engine";
@@ -31,7 +18,6 @@ export function FormsPanel(): JSX.Element {
 
   if (!doc) return <div className="text-on-surface-variant text-control p-3">Loading…</div>;
 
-  // Re-read on every render; `tick`/`renderEpoch` force it after an edit.
   void tick;
   void renderEpoch;
   let fields: FieldInfo[];
@@ -50,8 +36,6 @@ export function FormsPanel(): JSX.Element {
   const setValue = (name: string, value: FieldValue) => {
     try {
       doc.forms.set(name, value);
-      // A form value changed but is not yet written to disk — mark unsaved so
-      // the close guard and Save button reflect it.
       markDirty();
       setError(null);
     } catch (err) {
@@ -60,8 +44,6 @@ export function FormsPanel(): JSX.Element {
     bump();
   };
 
-  // "Apply to page" — bake the current values into the raster. `syncRaster` can
-  // reject; surface it instead of leaving an unhandled rejection with no feedback (M6).
   const applyToPage = () => {
     void syncRaster().catch((err) => system.notify({ level: "error", title: "Apply failed", body: msgOf(err) }));
   };

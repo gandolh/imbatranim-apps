@@ -1,16 +1,3 @@
-/**
- * Holds all PART B editor state and the annotation mutation actions, and
- * provides them via {@link EditorContext}. Mounted inside Pdf, wrapping the
- * app body, so the annotate toolbar, the per-page overlay, the forms panel and
- * the organize view all share one controller.
- *
- * Re-render contract (from the PART A handoff):
- *  • adding an annotation is an overlay-only preview → `bumpRenderEpoch()`;
- *  • making it (or a form value / page order) show in the rasterised canvas
- *    needs `doc.save()` then `reloadDocument()` — that is {@link syncRaster}.
- * We keep session-added ids in `addedIds` and render only those in the overlay,
- * so a mark never appears twice (once baked, once overlaid).
- */
 import { useCallback, useMemo, useState } from "react";
 import type { JSX, ReactNode } from "react";
 import type { AnnotationSpec, Color, SignatureMark } from "@pdfcore/engine";
@@ -19,11 +6,10 @@ import { useReader } from "../app/context";
 import { EditorContext } from "./context";
 import type { AnnotateTool, EditorController } from "./types";
 
-const DEFAULT_COLOR: Color = { r: 0.95, g: 0.72, b: 0.2 }; // saffron marker
+const DEFAULT_COLOR: Color = { r: 0.95, g: 0.72, b: 0.2 };
 
 const msgOf = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
-/** Download bytes as a `.pdf` — the fallback when a document has no OS home. */
 function downloadBytes(bytes: Uint8Array, name: string): void {
   const buf = bytes.slice().buffer;
   const blob = new Blob([buf], { type: "application/pdf" });
@@ -64,13 +50,8 @@ export function EditorProvider({ children }: { children: ReactNode }): JSX.Eleme
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  // Session-added, not-yet-baked annotation ids. Held as plain state and mutated
-  // with functional updates (consecutive synchronous adds accumulate correctly),
-  // so no render-phase ref writes are needed.
   const [addedIds, setAddedIds] = useState<Set<string>>(new Set());
 
-  // Reset all session state when a different document is opened — the
-  // "adjust state on prop change during render" pattern (not an effect).
   const [lastDoc, setLastDoc] = useState(doc);
   if (doc !== lastDoc) {
     setLastDoc(doc);
@@ -89,10 +70,7 @@ export function EditorProvider({ children }: { children: ReactNode }): JSX.Eleme
     (spec: AnnotationSpec): string => {
       if (!doc) return "";
       const id = doc.annotate.add(spec);
-      // Overlay-only preview: the mark renders in the SVG overlay, driven by the
-      // addedIds change — no raster re-key (which would flash the canvas).
       setAddedIds((prev) => new Set(prev).add(id));
-      // An unsaved edit — arm the close guard and the Save button.
       markDirty();
       return id;
     },
@@ -105,40 +83,21 @@ export function EditorProvider({ children }: { children: ReactNode }): JSX.Eleme
     try {
       await doc.save();
       await reloadDocument();
-      // Everything is baked into the fresh raster now.
       setAddedIds(new Set());
-      // Baked in memory, but not yet written to disk — still a dirty document.
       markDirty();
     } finally {
       setBusy(false);
     }
   }, [doc, reloadDocument, markDirty]);
 
-  /**
-   * The primary Save. Serialise the document, run the SAME reload+clear path
-   * `syncRaster` uses so the overlay and the baked raster stay in sync (the
-   * cache contract: `save()` drops the engine's read caches), then WRITE IT
-   * BACK to the OS file it came from (T1-1 + T1-2). A file that changed on disk
-   * since it was read asks Overwrite / Reload from disk / Cancel first (the
-   * kit's `saveOverRead`). Falls back to a download for a
-   * document with no OS home.
-   *
-   * Nothing unsaved, nothing written: Ctrl+S on an untouched document leaves
-   * the file byte for byte as it was (pdf-lib would otherwise rewrite it).
-   */
   const saveToDisk = useCallback(async () => {
     if (!doc || !dirty) return;
     setBusy(true);
     const editsBefore = editCount();
     try {
       const bytes = await doc.save();
-      // Re-read from the saved bytes and drop the overlay marks — they are baked
-      // into the raster now, so leaving them in `addedIds` would double-render
-      // each mark (baked + overlay) and send its delete down the overlay-only
-      // branch. This is exactly what `syncRaster` does after a bake.
       await reloadDocument();
       setAddedIds(new Set());
-      // An edit made while the bytes were on their way is not in them.
       const settled = () => {
         if (editCount() === editsBefore) markSaved();
       };
@@ -159,8 +118,6 @@ export function EditorProvider({ children }: { children: ReactNode }): JSX.Eleme
         saveTarget.version,
         askConflict,
       );
-      // Cancel writes nothing and leaves `dirty` armed. Reload discards these
-      // edits and opens the copy on disk.
       if (result.outcome === "cancel") return;
       if (result.outcome === "reload") {
         await openFromOs(saveTarget);
@@ -174,8 +131,6 @@ export function EditorProvider({ children }: { children: ReactNode }): JSX.Eleme
         body: `“${docName}” written back to disk.`,
       });
     } catch (err) {
-      // `dirty` is deliberately left armed: the bytes did not land, so the
-      // document still differs from disk and the close guard must stay on.
       system.notify({ level: "error", title: "Save failed", body: msgOf(err) });
     } finally {
       setBusy(false);
@@ -194,12 +149,6 @@ export function EditorProvider({ children }: { children: ReactNode }): JSX.Eleme
     system,
   ]);
 
-  /**
-   * Download the document as it stands. With nothing unsaved that is the bytes
-   * it was opened (or last saved) with; otherwise a `save()` (and the reload
-   * the cache contract asks for) bakes the edits into the copy. The file on
-   * disk is not touched and the document stays dirty.
-   */
   const exportCopy = useCallback(async () => {
     if (!doc) return;
     try {
@@ -225,17 +174,12 @@ export function EditorProvider({ children }: { children: ReactNode }): JSX.Eleme
       doc.annotate.delete(id);
       setSelectedId((cur) => (cur === id ? null : cur));
       if (addedIds.has(id)) {
-        // Session mark, overlay-only — drop it; the overlay refreshes on the
-        // addedIds change.
         setAddedIds((prev) => {
           const next = new Set(prev);
           next.delete(id);
           return next;
         });
       } else {
-        // Already baked into the raster — re-rasterise without it. `syncRaster`
-        // can reject (save/reload failure); surface it rather than let it become
-        // an unhandled rejection with no user feedback (M6).
         try {
           await syncRaster();
         } catch (err) {
@@ -260,13 +204,11 @@ export function EditorProvider({ children }: { children: ReactNode }): JSX.Eleme
     (mark: SignatureMark) => {
       setSignDialogOpen(false);
       if (signFieldName && doc) {
-        // Fill a specific AcroForm signature field, then bake it into the raster.
         doc.sign.fillSignatureField(signFieldName, mark);
         setSignFieldName(null);
         void syncRaster().catch((err) => system.notify({ level: "error", title: "Sign failed", body: msgOf(err) }));
         return;
       }
-      // Arm the Sign tool: the next drag on a page places the mark.
       setSignMark(mark);
       setTool("sign");
     },

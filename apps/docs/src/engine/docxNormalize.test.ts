@@ -2,17 +2,6 @@ import { describe, expect, it } from "vitest";
 import { strToU8, strFromU8, unzipSync, zipSync } from "fflate";
 import { normalizeDocx } from "./docxNormalize";
 
-/**
- * Fixtures for the brief-62 coverage audit.
- *
- * The defect this module exists for is not hypothetical: SuperDoc's exporter
- * dereferences three parts without a null-guard, and when one is missing the
- * export throws and `SuperDoc.export()` falls back to the ORIGINAL bytes — so a
- * save silently discards every edit. There is one fixture per part, so a
- * regression in any of the three is caught rather than discovered by a user
- * whose afternoon of edits did not save.
- */
-
 const CONTENT_TYPES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`;
 
@@ -32,7 +21,6 @@ const ALL_PARTS = {
   "docProps/custom.xml": '<?xml version="1.0"?><Properties xmlns="x"/>',
 } as const;
 
-/** A docx zip containing every part except those named in `without`. */
 function docx(without: string[] = [], overrides: Record<string, string> = {}): ArrayBuffer {
   const files: Record<string, Uint8Array> = {};
   for (const [name, xml] of Object.entries({ ...ALL_PARTS, ...overrides })) {
@@ -40,7 +28,6 @@ function docx(without: string[] = [], overrides: Record<string, string> = {}): A
     files[name] = strToU8(xml);
   }
   const zipped = zipSync(files);
-  // A standalone ArrayBuffer, matching what fetchFileBytes hands the app.
   return zipped.buffer.slice(zipped.byteOffset, zipped.byteOffset + zipped.byteLength) as ArrayBuffer;
 }
 
@@ -53,8 +40,6 @@ describe("normalizeDocx — a complete document", () => {
     const result = await normalizeDocx(input);
     expect(result.readable).toBe(true);
     expect(result.repaired).toEqual([]);
-    // Identity, not just equality. An open→save with no edits must not rewrite
-    // the package as a side effect of having been opened.
     expect(result.bytes).toEqual(new Uint8Array(input));
     expect(result.bytes.byteLength).toBe(input.byteLength);
   });
@@ -71,8 +56,6 @@ describe("normalizeDocx — one missing part per fixture", () => {
     const result = await normalizeDocx(docx(["word/styles.xml"]));
     expect(result.repaired).toEqual(["word/styles.xml"]);
     expect(partsOf(result.bytes)).toContain("word/styles.xml");
-    // SuperDoc's importer hangs on an EMPTY <w:styles/>, so the stand-in must
-    // carry docDefaults and Word's default styles — not just be present.
     const styles = textOf(result.bytes, "word/styles.xml");
     expect(styles).toContain("docDefaults");
     expect(styles).toContain('w:styleId="Normal"');
@@ -90,8 +73,6 @@ describe("normalizeDocx — one missing part per fixture", () => {
     expect(result.repaired).toEqual(["docProps/custom.xml"]);
     expect(partsOf(result.bytes)).toContain("docProps/custom.xml");
     expect(textOf(result.bytes, "[Content_Types].xml")).toContain("/docProps/custom.xml");
-    // custom.xml is referenced from _rels/.rels, NOT document.xml.rels — getting
-    // that wrong produces a package Word opens but SuperDoc still cannot export.
     expect(textOf(result.bytes, "_rels/.rels")).toContain("custom-properties");
   });
 
@@ -111,8 +92,6 @@ describe("normalizeDocx — one missing part per fixture", () => {
   });
 
   it("leaves the document body untouched while repairing", async () => {
-    // The repair must add parts, never rewrite content. A normalizer that
-    // damages the body would trade one silent-data-loss bug for another.
     const result = await normalizeDocx(docx(["word/styles.xml"]));
     expect(textOf(result.bytes, "word/document.xml")).toBe(DOCUMENT);
   });
@@ -129,8 +108,6 @@ describe("normalizeDocx — what it does not repair", () => {
   });
 
   it("leaves other optional parts absent, because their absence does not throw", async () => {
-    // numbering/settings/theme are read defensively by the exporter. Repairing
-    // them would mean inventing content the document never had.
     const result = await normalizeDocx(docx());
     const parts = partsOf(result.bytes);
     expect(parts).not.toContain("word/numbering.xml");

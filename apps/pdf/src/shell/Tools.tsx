@@ -1,14 +1,3 @@
-/**
- * The page's tools beside it. While `Select / text` is current they rest as
- * a 56 px strip of Annotate, Sign and Organize, icon over label, so the page
- * keeps its width. Annotate opens the 232 px panel, docked beside the page in
- * a window of 1100 px or more and as a popover on its strip icon below that.
- * On a phone a labelled bottom bar (Pages, Annotate, Sign, Organize) opens
- * the kit's bottom sheet.
- *
- * The annotate panel and the side panel's tabs are lazy chunks: the strip and
- * the bar are on screen from the first page, disabled until the engine is in.
- */
 import { Suspense } from "react";
 import type { ReactElement, ReactNode, RefObject } from "react";
 import { Grid3x3, Highlighter, LayoutGrid, Signature } from "lucide-react";
@@ -17,7 +6,6 @@ import { useReader } from "../app/context";
 import { useEditor } from "../editor/context";
 import { AnnotateToolbar } from "../lazy";
 
-/** The ring every stop shows: 2 px of the accent, inside the control. */
 const FOCUS_RING = "focus-visible:ring-primary focus-visible:ring-2 focus-visible:ring-inset";
 
 const STRIP_BUTTON = cn(
@@ -26,7 +14,6 @@ const STRIP_BUTTON = cn(
   "[&_svg]:text-on-surface-variant",
   FOCUS_RING,
 );
-/** Open or in use: the soft accent with an accent edge. */
 const STRIP_ON =
   "bg-primary-container text-on-primary-container ring-1 ring-primary ring-inset hover:bg-primary-container [&_svg]:text-on-primary-container focus-visible:ring-on-primary-container!";
 
@@ -41,7 +28,6 @@ function AnnotateContent(): ReactNode {
   );
 }
 
-/** The docked annotate panel. */
 export function AnnotatePanel(): ReactElement {
   return (
     <aside
@@ -53,10 +39,6 @@ export function AnnotatePanel(): ReactElement {
   );
 }
 
-/**
- * The idle strip. In a wide window Annotate docks the panel; in a narrow one
- * it opens the panel as a popover beside the strip.
- */
 export function ToolsStrip({
   enabled,
   docks,
@@ -64,9 +46,7 @@ export function ToolsStrip({
   onPopoverChange,
   onDock,
 }: {
-  /** The engine is in, so the tools work. */
   enabled: boolean;
-  /** The window is wide enough to dock the panel. */
   docks: boolean;
   popoverOpen: boolean;
   onPopoverChange: (open: boolean) => void;
@@ -134,14 +114,12 @@ const BOTTOM_BUTTON = cn(
   FOCUS_RING,
 );
 
-/** The phone's bottom bar: Pages and Annotate open the kit's bottom sheet; Sign and Organize act at once. */
 export function ToolsBottomBar({
   enabled,
   pages,
   container,
 }: {
   enabled: boolean;
-  /** The side panel's tabs, shown in the Pages sheet. */
   pages: ReactNode;
   container: RefObject<HTMLElement | null>;
 }): ReactElement {

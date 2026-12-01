@@ -2,12 +2,6 @@ import { describe, it, expect } from "vitest";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { loadPdf } from "../index.node.js";
 
-/**
- * Build an N-page fixture using pdf-lib directly (the engine's Generate
- * capability is out of scope here). Each page carries a distinct one-word
- * text marker at a known baseline so page identity survives reorder/delete/
- * insert/extract and can be asserted via `Text.extract()`.
- */
 async function makeFixture(
   markers: string[],
   size: [number, number] = [612, 792],
@@ -27,7 +21,6 @@ async function makeFixture(
   return doc.save();
 }
 
-/** Read back the per-page marker order via positional text extraction. */
 async function markerOrder(
   bytes: Uint8Array,
   pageCount: number,
@@ -51,14 +44,14 @@ describe("Pages capability (pdf-lib adapter)", () => {
     ).toBe(90);
 
     const doc2 = await loadPdf(saved1);
-    doc2.pages.rotate(1, 180); // 90 + 180 = 270
+    doc2.pages.rotate(1, 180);
     const saved2 = await doc2.save();
     expect(
       (await PDFDocument.load(saved2)).getPage(0).getRotation().angle,
     ).toBe(270);
 
     const doc3 = await loadPdf(saved2);
-    doc3.pages.rotate(1, -270); // 270 - 270 = 0, normalized
+    doc3.pages.rotate(1, -270);
     const saved3 = await doc3.save();
     expect(
       (await PDFDocument.load(saved3)).getPage(0).getRotation().angle,
@@ -78,7 +71,7 @@ describe("Pages capability (pdf-lib adapter)", () => {
   it("delete accepts multiple 1-based page numbers (order-independent) and survives save→reload", async () => {
     const fixture = await makeFixture(["A", "B", "C", "D"]);
     const doc = await loadPdf(fixture);
-    doc.pages.delete([2, 4]); // remove B and D, in ascending order in the call
+    doc.pages.delete([2, 4]);
     expect(doc.pageCount()).toBe(2);
 
     const saved = await doc.save();
@@ -88,7 +81,7 @@ describe("Pages capability (pdf-lib adapter)", () => {
   it("reorder moves a page (0-based) and survives save→reload", async () => {
     const fixture = await makeFixture(["A", "B", "C"]);
     const doc = await loadPdf(fixture);
-    doc.pages.reorder(0, 2); // A moves to the end: B, C, A
+    doc.pages.reorder(0, 2);
     expect(doc.pageCount()).toBe(3);
 
     const saved = await doc.save();
@@ -98,7 +91,7 @@ describe("Pages capability (pdf-lib adapter)", () => {
   it("reorder moving forward-to-back and back-to-front both land correctly", async () => {
     const fixture = await makeFixture(["A", "B", "C", "D"]);
     const doc = await loadPdf(fixture);
-    doc.pages.reorder(3, 0); // D moves to the front: D, A, B, C
+    doc.pages.reorder(3, 0);
     const saved = await doc.save();
     expect(await markerOrder(saved, 4)).toEqual(["D", "A", "B", "C"]);
   });
@@ -135,7 +128,7 @@ describe("Pages capability (pdf-lib adapter)", () => {
       kind: "bytes",
       bytes: fixtureX,
       pages: [3, 1],
-    }); // Z then X
+    });
     expect(doc.pageCount()).toBe(4);
 
     const saved = await doc.save();
@@ -158,7 +151,6 @@ describe("Pages capability (pdf-lib adapter)", () => {
     const doc = await loadPdf(fixture);
     const extractedBytes = await doc.pages.extract([3, 1]);
 
-    // Source document is untouched.
     expect(doc.pageCount()).toBe(3);
     expect(await markerOrder(await doc.save(), 3)).toEqual(["A", "B", "C"]);
 
@@ -170,8 +162,8 @@ describe("Pages capability (pdf-lib adapter)", () => {
   it("composes: delete then reorder without corrupting the doc", async () => {
     const fixture = await makeFixture(["A", "B", "C", "D", "E"]);
     const doc = await loadPdf(fixture);
-    doc.pages.delete([2, 4]); // remove B, D -> A, C, E
-    doc.pages.reorder(0, 2); // move A to the end -> C, E, A
+    doc.pages.delete([2, 4]);
+    doc.pages.reorder(0, 2);
     expect(doc.pageCount()).toBe(3);
 
     const saved = await doc.save();
@@ -184,7 +176,7 @@ describe("Pages capability (pdf-lib adapter)", () => {
     await doc.pages.insert(1, {
       kind: "blank",
       size: { width: 200, height: 200 },
-    }); // A, blank, B
+    });
     doc.pages.rotate(2, 90);
     expect(doc.pageCount()).toBe(3);
 

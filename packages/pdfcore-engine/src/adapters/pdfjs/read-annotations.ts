@@ -2,72 +2,25 @@ import type { Color, PdfBytes, Point, Rect } from "../../api/types.js";
 import type { AnnotationSpec } from "../../capabilities/Annotate.js";
 import { withPdfjsDoc } from "./document.js";
 
-/**
- * Read existing PDF annotations back into engine specs so a loaded document's
- * annotations are re-editable (DEC-39).
- *
- * Two things live here:
- *
- *  1. {@link rawToSpec} — the canonical mapping from a backend-neutral
- *     {@link RawAnnotation} to an {@link AnnotationSpec}. Both readers funnel
- *     through it, so the round-trip semantics are defined in exactly one place.
- *  2. {@link readAnnotationsWithPdfjs} — reads a document's annotations via
- *     pdf.js `page.getAnnotations()`, normalises each into a
- *     {@link RawAnnotation}, and maps it with `rawToSpec`.
- *
- * NOTE ON THE LIVE SEED PATH: the {@link import("../../capabilities/Annotate.js").Annotate}
- * interface is **synchronous** (`add`/`update`/`delete`/`list` return
- * immediately), so the adapter cannot await pdf.js on first access. The live
- * re-editability seed therefore reads annotation dictionaries synchronously
- * from pdf-lib (see `adapters/pdf-lib/annotate.ts` `seedFromDocument`), reusing
- * `rawToSpec` here so both paths agree. `readAnnotationsWithPdfjs` is the
- * pdf.js counterpart, exercised in tests to confirm what a standards reader
- * sees in the bytes we emit.
- *
- * Subtypes that round-trip on read: highlight, underline, strikeout, ink,
- * rect (Square), line, arrow (Line + arrow line-ending), freeText, note (Text)
- * and stamp (geometry + name; the embedded image is not decoded back to bytes).
- */
-
-/**
- * A backend-neutral view of one PDF annotation, produced by either reader
- * (pdf.js or pdf-lib) and consumed by {@link rawToSpec}. Geometry is PDF user
- * space; `color`/`fill` are 0–1 RGB.
- */
 export interface RawAnnotation {
-  /** PDF `/Subtype` name without the leading slash, e.g. `"Highlight"`. */
   subtype: string;
-  /** 1-based page index. */
   page: number;
-  /** `/Rect` in PDF user space. */
   rect: Rect;
-  /** Primary colour (`/C`) as 0–1 RGB. */
   color?: Color;
-  /** Interior/fill colour (`/IC`) as 0–1 RGB. */
   fill?: Color;
-  /** Opacity (`/CA`). */
   opacity?: number;
-  /** `/Contents` text. */
   contents?: string;
-  /** `/T` author/title. */
   author?: string;
-  /** Border/stroke width (`/BS /W`). */
   width?: number;
-  /** Flattened `/QuadPoints` (groups of 8). */
   quadPoints?: number[];
-  /** `/InkList` — one flat number array per stroke. */
   inkList?: number[][];
-  /** `/L` line coordinates `[x1,y1,x2,y2]`. */
   line?: [number, number, number, number];
-  /** True when a `/LE` line ending denotes an arrowhead. */
   arrow?: boolean;
-  /** `/Name` (stamp / note icon name). */
   name?: string;
 }
 
 const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
 
-/** Bounding rect of a group-of-8 quad `[x1,y1,x2,y2,x3,y3,x4,y4]`. */
 function quadBounds(q: number[]): Rect {
   // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- a quad has eight numbers
   const xs = [q[0]!, q[2]!, q[4]!, q[6]!];
@@ -76,7 +29,6 @@ function quadBounds(q: number[]): Rect {
   return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
 }
 
-/** Split a flat point array `[x0,y0,x1,y1,…]` into {@link Point}s. */
 function toPoints(flat: number[]): Point[] {
   const pts: Point[] = [];
   for (let i = 0; i + 1 < flat.length; i += 2) {
@@ -86,11 +38,6 @@ function toPoints(flat: number[]): Point[] {
   return pts;
 }
 
-/**
- * Map a {@link RawAnnotation} to an {@link AnnotationSpec}, or `undefined` when
- * the subtype is not one the engine models (widgets, links, popups, …). This is
- * the single definition of read round-trip semantics.
- */
 export function rawToSpec(raw: RawAnnotation): AnnotationSpec | undefined {
   const base = {
     page: raw.page,
@@ -181,7 +128,6 @@ export function rawToSpec(raw: RawAnnotation): AnnotationSpec | undefined {
   }
 }
 
-/** Colour from a pdf.js `Uint8ClampedArray`/array (0–255) → 0–1 RGB. */
 function colorFrom(
   c: Uint8ClampedArray | number[] | null | undefined,
 ): Color | undefined {
@@ -195,11 +141,6 @@ function colorFrom(
   };
 }
 
-/**
- * Read every annotation from `bytes` via pdf.js and map to engine specs. Used
- * in tests as the standards-reader cross-check of what we emit. The live
- * re-editability seed is synchronous (pdf-lib) — see the module note above.
- */
 export async function readAnnotationsWithPdfjs(
   bytes: PdfBytes,
 ): Promise<AnnotationSpec[]> {

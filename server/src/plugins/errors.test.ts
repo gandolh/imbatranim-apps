@@ -4,7 +4,6 @@ import { errors } from "./errors.ts";
 
 type Line = { level: number; msg: string; err?: { message?: string } };
 
-/** A bare app with the error plugin first, and a log the test can read. */
 async function errorApp() {
   const lines: Line[] = [];
   const app = Fastify({

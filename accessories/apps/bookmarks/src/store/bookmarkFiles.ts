@@ -3,17 +3,8 @@ import type { DataStoreFiles, Loaded } from "../../../../../packages/shared/src/
 import type { BookmarkGroup, BookmarkLink } from "../types";
 import { isBookmarkUrl } from "./bookmarkUrl";
 
-/**
- * Bookmarks' one file, `bookmarks.json` in its data folder
- * (`~/.local/share/imbatranim/bookmarks/`): every folder, flat with its
- * `parentId`, each with its own links. The tree is assembled from it
- * (`tree.ts`), as it always was from the OS's rows; the OS wrote this file
- * once from those rows when Bookmarks became installable.
- */
-
 export const BOOKMARKS_FILE = "bookmarks.json";
 
-/** A link as the file holds it: its folder is the one it is listed in. */
 type StoredLink = Omit<BookmarkLink, "groupId">;
 type StoredGroup = Omit<BookmarkGroup, "links"> & { links: StoredLink[] };
 type BookmarksFile = { groups: StoredGroup[] };
@@ -21,7 +12,6 @@ type BookmarksFile = { groups: StoredGroup[] };
 const text = (doc: BookmarksFile) => `${JSON.stringify(doc, null, 2)}\n`;
 const nullableString = (v: unknown) => (typeof v === "string" ? v : null);
 
-/** The folders a file holds, checked: a hand-edited file may hold anything. */
 export function readGroups(content: string): BookmarkGroup[] {
   let doc: unknown;
   try {
@@ -45,7 +35,6 @@ export function readGroups(content: string): BookmarkGroup[] {
       parentId: typeof g.parentId === "number" ? g.parentId : null,
       position: typeof g.position === "number" ? g.position : 0,
       links: links
-        // Only a URL the app could have stored: the file is rendered as links.
         .filter((l) => typeof l?.id === "number" && isBookmarkUrl(l.url))
         .map((l) => ({
           id: l.id,

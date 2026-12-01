@@ -1,7 +1,6 @@
 import type { ContextMenuItem } from "@imbatranim/ui";
 import { Swatches } from "./Swatches";
 
-/** PowerPoint's standard colour row. */
 export const STANDARD_COLORS = [
   "C00000",
   "FF0000",
@@ -28,11 +27,6 @@ const THEME_ORDER: [string, string][] = [
   ["accent6", "Accent 6"],
 ];
 
-/**
- * Colour menu rows: the deck's theme colours, the standard row, and
- * optionally "No fill". `close` dismisses the menu (swatch rows are custom
- * rows, which do not close it themselves).
- */
 export function colorMenu(
   scheme: Record<string, string>,
   pick: (hex: string | null) => void,

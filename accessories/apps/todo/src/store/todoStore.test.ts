@@ -132,7 +132,6 @@ describe("reading what a tab can trip over", () => {
     const onDisk = await todoFiles.load(system.data as SystemData);
     expect(onDisk.repaired).toBe(false);
     expect(onDisk.state.todos.map((t) => t.id).sort()).toEqual([4, 5]);
-    // The list files are read first, so the unfiled copy is the one renumbered.
     expect(JSON.parse(appData.get("data:unfiled.json") as string).todos[0].id).toBe(5);
   });
 
@@ -159,7 +158,6 @@ describe("Todo's rules", () => {
   });
 
   it("reorders a filtered view in the slots it held, leaving hidden rows in place", () => {
-    // 1 and 3 are visible (active); 2 is completed and hidden.
     const s = state([todo(1, null), todo(2, null, { completed: true }), todo(3, null)]);
     const { next } = ops.reorderTodos(s, [3, 1]);
     const order = ops.todosIn(next, { filter: "all", listId: null }).map((t) => t.id);

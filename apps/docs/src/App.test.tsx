@@ -13,12 +13,6 @@ import {
 } from "@imbatranim-office/shared/testing";
 import { App } from "./App";
 
-/**
- * SuperDoc, at the module boundary: jsdom cannot lay out a document, and what
- * is under test here is Docs around the engine, the way the desktop renders it.
- * The fake keeps the options it was built with and answers the calls
- * engine/superdoc.ts makes.
- */
 const engine = vi.hoisted(() => ({
   instances: [] as {
     options: Record<string, unknown> & {
@@ -45,17 +39,11 @@ vi.mock("@harbour-enterprises/superdoc", () => {
       setTimeout(() => options.onReady(), 0);
     }
     async export() {
-      // What engine/superdoc.ts reads off the Blob SuperDoc returns (jsdom's has no arrayBuffer).
       return { arrayBuffer: async () => new TextEncoder().encode(engine.exported).buffer };
     }
     search(pattern: RegExp) {
       return [...engine.text.matchAll(pattern)].map((m) => ({ index: m.index }));
     }
-    /**
-     * SuperDoc's command calls `editor.view.focus()` before selecting the
-     * match. The fake focuses a stand-in for the hidden ProseMirror element,
-     * and a character key that lands there is typed into the document.
-     */
     goToSearchResult() {
       let pm = this.options.selector.querySelector<HTMLElement>("[data-fake-prosemirror]");
       if (!pm) {
@@ -82,11 +70,8 @@ vi.mock("@harbour-enterprises/superdoc", () => {
   return { SuperDoc };
 });
 
-// jsdom's TextEncoder hands back another realm's Uint8Array, which fflate's
-// zipSync would read as a folder: copy into this realm's first.
 const u8 = (text: string) => new Uint8Array(strToU8(text));
 
-/** A small, complete docx: every part the normalizer checks is present. */
 function docxBytes(): Uint8Array {
   return zipSync({
     "[Content_Types].xml": u8(
@@ -112,7 +97,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** Read the file, normalize it, load the engine, and let it say it is ready. */
 async function openDocument() {
   for (let i = 0; i < 4; i++) await settle();
 }
@@ -136,7 +120,6 @@ function key(target: Element, name: string) {
   });
 }
 
-/** Record every top-level member of the handle the app reaches for: its capabilities. */
 function recordingHandle(system: SystemHandle): { system: SystemHandle; used: Set<string> } {
   const used = new Set<string>();
   const proxy = new Proxy(system, {
@@ -164,7 +147,6 @@ describe("Docs, as a kit app", () => {
     expect(options.document.name).toBe("report.docx");
     expect(options.document.type).toBe("application/vnd.openxmlformats-officedocument.wordprocessingml.document");
     expect(options).toMatchObject({ documentMode: "editing", telemetry: { enabled: false } });
-    // Editor and toolbar both mount inside this window's own tree.
     expect(view.container.contains(options.selector)).toBe(true);
     expect(options.toolbar).toMatch(/^#docs-toolbar-window-1-/);
     expect(view.container.contains(document.querySelector(options.toolbar))).toBe(true);
@@ -243,7 +225,6 @@ describe("Docs, as a kit app", () => {
     renderWithSystem(<App windowId="window-1" host={fakeHost()} />, fake.system);
     await openDocument();
     act(() => engine.instances[0].options.onEditorUpdate());
-    // Someone else saves the file after Docs read it.
     await fake.system.fs.upload("home", "Documents/report.docx", u8("theirs"), "report.docx");
 
     press("s");
@@ -287,8 +268,6 @@ describe("Docs, as a kit app", () => {
     const input = view.container.querySelector<HTMLInputElement>('input[aria-label="Find in document"]')!;
     input.focus();
 
-    // The browser's order: keydown on whatever has focus, then, only if that is
-    // the box, the character goes in and React sees an input event.
     const typeKey = (name: string) => {
       const target = document.activeElement ?? document.body;
       key(target, name);
@@ -301,7 +280,6 @@ describe("Docs, as a kit app", () => {
     expect(input.value).toBe("hello");
     expect(view.container.textContent).toContain("1 of 2");
 
-    // Enter steps (and goes to the match) without leaving the box either.
     typeKey("Enter");
     expect(view.container.textContent).toContain("2 of 2");
     expect(document.activeElement).toBe(input);
@@ -310,12 +288,8 @@ describe("Docs, as a kit app", () => {
     typeKey("x");
     expect(input.value).toBe("hellox");
 
-    // jsdom has no editor: this checks that no key reached the stand-in for
-    // SuperDoc's, not that SuperDoc leaves a selection-only change clean.
     expect(engine.typedIntoDocument).toBe("");
     expect(fake.titles.at(-1)).toBe("report.docx");
-    // SuperDoc's selection overlay keeps painting the match while focus is in
-    // an element it reads as editor UI.
     expect(input.closest("[data-editor-ui-surface]")).not.toBeNull();
   });
 
@@ -344,14 +318,12 @@ describe("Docs, as a kit app", () => {
     await settle();
     await settle();
     cleanupRendered();
-    // A refusal is what calls notify.
     const refused = createFakeSystem({ intent: { root: "home", openPath: "Documents/old.doc" } });
     const recordedRefusal = recordingHandle(refused.system);
     renderWithSystem(<App windowId="window-1" host={fakeHost()} />, recordedRefusal.system);
     await settle();
 
     const used = new Set([...recorded.used, ...recordedRefusal.used]);
-    // What the desktop's scoped handle always grants (OS scopeHandle's ALWAYS).
     const always = ["protocolVersion", "appId", "windowId", "window", "appearance", "on"];
     const capabilities = [...used].filter((p) => !always.includes(p)).sort();
     expect(capabilities).toEqual(["fs", "intents", "notify"]);

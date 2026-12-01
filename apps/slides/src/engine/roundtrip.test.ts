@@ -14,7 +14,6 @@ function entries(bytes: Uint8Array): Map<string, Uint8Array> {
 }
 
 function titleOf(deck: Deck, part: string) {
-  // rootForEdit: a change is recorded (for undo) before it is made.
   const tree = spTree(deck.pkg.rootForEdit(part))!;
   return childShapes(tree).find((s) => ["title", "ctrTitle"].includes(placeholderOf(s)?.type ?? ""))!;
 }
@@ -25,7 +24,6 @@ const subtree = (xml: string, local: string) =>
     .map((e) => e.serialize())
     .join("");
 
-/** The brief's spike sequence: title text, move and resize, add from a layout, delete, reorder. */
 function spikeEdits(deck: Deck) {
   const slides = deck.slides();
   const edited = slides[0].part;
@@ -71,7 +69,6 @@ describe("saving patches the package in place", () => {
       for (const [k, v] of before) {
         if (touched.has(k)) continue;
         if (!after.has(k)) {
-          // Only the deleted slide and what only it used may go (its notes page).
           expect(gone.has(k) || k.includes("notesSlide"), `${k} went missing`).toBe(true);
           continue;
         }
@@ -190,7 +187,6 @@ describe("slide operations", () => {
   it("keeps PowerPoint 2010 sections naming every slide once, in show order", () => {
     const deck = Deck.open(fixture("theme.pptx"));
     const ids = deck.slides().map((s) => s.id);
-    // Give the deck two sections: the first two slides, then the rest.
     const pres = deck.pkg.rootForEdit(deck.presPart);
     const ext =
       `<p:extLst xmlns:p="${NS.p}"><p:ext uri="{521415D9-36F7-43E2-AB2F-B90AF26B5E84}"><p14:sectionLst xmlns:p14="${NS.p14}">` +
@@ -219,7 +215,6 @@ describe("slide operations", () => {
 
 describe("notes", () => {
   it("reads each slide’s notes through its relationship, not by file number", () => {
-    // Slides 1, 2, 4 and 5 have notes; slide 3 has none, so notesSlide3 belongs to slide 4.
     const deck = Deck.open(fixture("notes.pptx"));
     const notes = deck.slides().map((s) => deck.notesText(s.part));
     expect(notes[0]).toContain("remember to breathe");
@@ -267,7 +262,6 @@ describe("animations stay valid", () => {
     deck.pkg.commit();
     const xml = new TextDecoder().decode(deck.pkg.bytes(part)!);
     expect(xml).not.toContain('spid="3"');
-    // That was the slide's only effect: no empty timing tree is left behind.
     expect(xml).not.toContain("<p:timing");
     expect(xml).toContain("<p:transition");
     expect(() => parseXml(xml)).not.toThrow();
@@ -277,7 +271,6 @@ describe("animations stay valid", () => {
     const deck = Deck.open(fixture("anim.pptx"));
     const part = deck.slides()[0].part;
     const root = deck.pkg.rootForEdit(part);
-    // Animate the title (id 2) too: a second click effect, copied from the first.
     const clickPar = root.descendants(NS.p, "par").find((p) => p.child(NS.p, "cTn")?.attr("id") === "3")!;
     const copy = parseXml(
       clickPar

@@ -1,12 +1,3 @@
-/**
- * npm run kit:sync -- <os-checkout> <commit> [--check]
- *
- * Copies imbatranimOS's packages/ui/src at <commit> into vendor/imbatranim-ui/src
- * from git objects (the checkout's working tree is never read), rewrites
- * vendor/imbatranim-ui/COMMIT, and moves the shared-module pins in package.json
- * to what the OS's lockfile resolves at that commit. --check writes nothing and
- * exits 1 if the snapshot, COMMIT or a pin differs from the commit.
- */
 import { join, resolve } from "node:path";
 import { syncKit } from "../packages/shared/src/build/kitSnapshot.ts";
 

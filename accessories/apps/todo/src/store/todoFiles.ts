@@ -2,21 +2,8 @@ import type { SystemData } from "@imbatranim/ui";
 import type { DataStoreFiles, Loaded } from "../../../../../packages/shared/src/dataStore";
 import type { Todo, TodoList } from "../types";
 
-/**
- * Todo's files, in its data folder (`~/.local/share/imbatranim/todo/`), one
- * per list:
- *
- * - `lists/<id>.json`: a list's name and place, and its tasks;
- * - `unfiled.json`: the tasks filed under no list.
- *
- * A task keeps its `position` across every file, so "All" keeps one manual
- * order across lists. The OS wrote these files once from the rows its
- * database held before Todo became installable, in this same shape.
- */
-
 export type TodoState = { todos: Todo[]; lists: TodoList[] };
 
-/** A task as a file holds it: its list is the file. */
 type StoredTodo = Omit<Todo, "listId">;
 type ListFile = { id: number; name: string; position: number; todos: StoredTodo[] };
 type UnfiledFile = { todos: StoredTodo[] };
@@ -43,7 +30,6 @@ function stored(todo: Todo): StoredTodo {
   };
 }
 
-/** A file's JSON, or an error that names the file. */
 function parse(content: string, path: string): unknown {
   try {
     return JSON.parse(content);
@@ -54,7 +40,6 @@ function parse(content: string, path: string): unknown {
 
 const text = (doc: unknown) => `${JSON.stringify(doc, null, 2)}\n`;
 
-/** The tasks a file holds, checked field by field: a hand-edited file may hold anything. */
 function readTodos(raw: unknown, listId: number | null, path: string): Todo[] {
   const todos = (raw as { todos?: unknown } | null)?.todos;
   if (!Array.isArray(todos)) throw new Error(`${path} has no list of tasks`);
@@ -76,15 +61,6 @@ function readTodos(raw: unknown, listId: number | null, path: string): Todo[] {
   });
 }
 
-/**
- * Every task once, under an id of its own. Two files can hold one id two ways:
- *
- * - the same task (same text, made at the same time), when a move between
- *   lists wrote the new list and failed on the old one: the newer copy stays;
- * - two tasks, when two tabs each added one to a different list at once and
- *   both took the next id: both stay, the second under a fresh id, which the
- *   next save writes.
- */
 export function oneEach(todos: Todo[]): Todo[] {
   const out = new Map<number, Todo>();
   let fresh = todos.reduce((max, t) => Math.max(max, t.id), 0) + 1;
@@ -117,7 +93,7 @@ export const todoFiles: DataStoreFiles<TodoState> = {
       })),
     );
     for (const { path, file } of reads) {
-      if (!file) continue; // removed since the listing
+      if (!file) continue;
       const doc = parse(file.content, path) as Partial<ListFile>;
       const id = Number(LIST_FILE.exec(path.slice(LISTS_DIR.length + 1))?.[1]);
       lists.push({
@@ -136,7 +112,6 @@ export const todoFiles: DataStoreFiles<TodoState> = {
       contents.set(UNFILED, unfiled.content);
       versions.set(UNFILED, unfiled.version);
     } else {
-      // No file reads as no tasks: the first write must still find none there.
       contents.set(UNFILED, text({ todos: [] }));
       versions.set(UNFILED, null);
     }
@@ -147,8 +122,6 @@ export const todoFiles: DataStoreFiles<TodoState> = {
       state: { todos: unique.sort(byPosition), lists: lists.sort(byPosition) },
       contents,
       versions,
-      // A renumbered task is written back at once, so no two tabs pick
-      // different ids for it (and toast it twice).
       repaired: unique.some((t) => !read.has(t)),
     };
   },

@@ -1,8 +1,6 @@
 import { houseStyle } from "./vendor/house-style/eslint.config.js";
 import reactRefresh from "eslint-plugin-react-refresh";
 
-// The folders an app's source lives in. An app imports only the kit (`@imbatranim/ui`) and the
-// shared helpers, never the desktop's own packages, so the same list scopes the import rules below.
 const APP_SOURCE = ["apps/*/src", "accessories/apps/*/src", "developer/apps/*/src", "games/apps/*/src"];
 const APP_FILES = APP_SOURCE.map((dir) => `${dir}/**/*.{ts,tsx}`);
 
@@ -20,24 +18,14 @@ const KIT_IMPORTS = [
 const PDF_FIRST_PAGE_MESSAGE =
   "The engine (pdf-lib) loads after the first page: type imports only here; values come from app/engine.ts.";
 
-/**
- * The house config from the vendored house-style copy, given this repo's folders. Thin on purpose:
- * the compiler is the first gate, and the house adds only what it cannot see. The rules and the
- * reason for each are in the copy.
- */
 export default [
   ...houseStyle({
     root: import.meta.dirname,
-    // Every folder that holds React code: the apps, the shared helpers of each group and the engine.
     web: [...APP_SOURCE, "games/shared/src", "accessories/shared/src", "developer/shared/src", "packages/shared/src"],
     server: "server/src",
-    // Run by hand: the kit sync prints its result.
     scripts: ["tools"],
-    // Playwright reads the browser checks' global setup and teardown through their default export.
     defaultExports: ["tools/browser/globalSetup.ts", "tools/browser/globalTeardown.ts"],
-    // The CAD tests check a geometry result through helpers that hold the `expect` calls.
     assertFunctionNames: ["expect", "expectTypeOf", "expectPoint", "expectLine", "expectSameDrawing"],
-    // vendor/ is the OS's kit, byte for byte: never linted or rewritten here.
     ignores: ["dist/**", "**/dist/**"],
   }),
   {
@@ -46,7 +34,6 @@ export default [
     ...reactRefresh.configs.vite,
   },
   {
-    // Build code passes the environment on to child processes on purpose.
     name: "imbatranim-apps/build-env",
     files: ["packages/shared/src/build/**"],
     rules: { "n/no-process-env": "off" },
@@ -59,7 +46,6 @@ export default [
     },
   },
   {
-    // Every app imports the kit, which wraps Base UI. Base UI itself is the kit's.
     name: "imbatranim-apps/base-ui-imports",
     files: APP_FILES,
     rules: {
@@ -78,8 +64,6 @@ export default [
     },
   },
   {
-    // Nothing in a browser bundle may reach the engine's Node entry (it binds
-    // pdf.js to @napi-rs/canvas, a native module).
     name: "imbatranim-apps/pdf-engine-node-entry",
     files: ["apps/**/*.{ts,tsx}"],
     rules: {
@@ -98,9 +82,6 @@ export default [
     },
   },
   {
-    // PDF's first page: every module on the way to it imports only
-    // types from the engine and pdf.js, and none of the chunks that load after
-    // it. lazy.ts and app/engine.ts reach those with dynamic imports.
     name: "imbatranim-apps/pdf-first-page",
     files: ["apps/pdf/src/**/*.{ts,tsx}"],
     ignores: [
@@ -154,14 +135,11 @@ export default [
     },
   },
   {
-    // An app's entry is the module the desktop imports, and exports its hooks
-    // (`commandSources`) by name beside `App`; it is never hot-reloaded.
     name: "imbatranim-apps/app-entry",
     files: ["**/apps/*/src/App.tsx"],
     rules: { "react-refresh/only-export-components": "off" },
   },
   {
-    // Test helpers and tests export what they like.
     name: "imbatranim-apps/test-exports",
     files: ["**/*.test.{ts,tsx}", "packages/shared/src/testing/**", "packages/shared/test/**"],
     rules: { "react-refresh/only-export-components": "off" },
