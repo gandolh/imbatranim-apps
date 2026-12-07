@@ -2,15 +2,27 @@
 
 How each image was made, so the next refresh is a re-run. Take an image again when the app it shows changes.
 
-| File        | Shows                                               | How to reach that state                                                                              | Viewport                                 | Data                                 | Taken      |
-| ----------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------- | ------------------------------------ | ---------- |
-| docs.webp   | Docs with `garden-plan.docx`                        | File Manager → Documents → double-click the file, wait for the window, screenshot the window element | 1440×900 @2x, window at its default size | `demo-docs.py`                       | 2026-10-31 |
-| sheets.webp | Sheets with `garden-harvest.xlsx`, totals computed  | same, with that file                                                                                 | 1440×900 @2x                             | `demo-docs.py`                       | 2026-10-31 |
-| slides.webp | Slides with `garden-season.pptx` on its title slide | same, with that file                                                                                 | 1440×900 @2x                             | `demo-docs.py`                       | 2026-10-31 |
-| pdf.webp    | PDF with `garden-plan.pdf`                          | same, with that file                                                                                 | 1440×900 @2x                             | `demo-docs.py`, PDF from LibreOffice | 2026-10-31 |
-| cad.webp    | CAD with `apartment.dxf`                            | same, with that file                                                                                 | 1440×900 @2x                             | `apps/cad/fixtures/apartment.dxf`    | 2026-10-31 |
+| File | Shows | How to reach that state | Viewport | Data | Taken |
+| --- | --- | --- | --- | --- | --- |
+| docs.webp | Docs with `garden-plan.docx` | File Manager → Documents → double-click the file, wait for the window, screenshot the window element | 1440×900 @2x, window at its default size | `demo-docs.py` | 2026-12-07 |
+| sheets.webp | Sheets with `garden-harvest.xlsx`, totals computed | same, with that file | 1440×900 @2x | `demo-docs.py` | 2026-12-07 |
+| slides.webp | Slides with `garden-season.pptx` on its title slide | same, with that file | 1440×900 @2x | `demo-docs.py` | 2026-12-07 |
+| pdf.webp | PDF with `garden-plan.pdf` | same, with that file | 1440×900 @2x | `demo-docs.py`, PDF from LibreOffice | 2026-12-07 |
+| cad.webp | CAD with `apartment.dxf`, in the OS's dark mode | same, with that file, after switching the OS to dark (below) | 1440×900 @2x | `apps/cad/fixtures/apartment.dxf` | 2026-12-07 |
 
-## Setup
+## 2026-12-07
+
+The OS ran on the host, as imbatranimOS's own [shots.md](https://github.com/gandolh/ImbatranimOS/blob/main/docs/images/shots.md) describes for 2026-12-06 (a Linux user named `imbatranim` in a mount namespace, the backend from `apps/backend/dist`, Vite in `apps/core` on 6161), with `MARKETPLACE_ALLOW_LOCAL_REPOS=true` added to the backend's environment. Office came from this repo at `3ba3d3e`:
+
+- `npm run prebuilt -- office` wrote the archive, served from `dist/prebuilt` with `python3 -m http.server 6199 --bind 127.0.0.1`. With local repos allowed the OS accepts a `prebuilt.url` on `http://127.0.0.1`. Building Office on the machine instead is killed by the OS's 1 GiB cap.
+- The descriptor was `os/descriptor.template.json` with `source.repo` `file:///home/imbatranim/fixtures/apps` at the full commit, `build.prebuilt` as the script printed it with that URL, and `server.install` `["npm", "ci", "--omit=dev", "--workspace=server"]` (the OS refuses a published build without it). It went over the OS checkout's `marketplace/imbatranim-office.json` for the run, and the committed file was restored after.
+- `POST /api/marketplace/apps/imbatranim-office/install`, then `GET /api/marketplace` until `installed` shows. It took about 5 s.
+- The OS passes only `PATH`, `LANG`, `LC_ALL` and `TZ` to an install step, so behind a TLS-inspecting proxy the server's `npm ci` fails with `SELF_SIGNED_CERT_IN_CHAIN`. A `cafile=` line in the Node install's global `npmrc` (`<prefix>/etc/npmrc`) fixed it, and was removed after.
+- File Manager was opened from Start (search "Files", Enter), then Documents, then a double-click on the file. 14 s later the `[data-app-id^="office-"]` window was screenshotted.
+- The other four show the OS's default look, Apricot light; the 2026-10-31 images showed the look from before the redesign.
+- CAD's canvas follows the OS theme. On the light canvas the drawing's yellow labels and cyan dimensions are hard to read, so CAD was taken in dark mode: `PUT /api/prefs` with the key `imbatranimos:appearance` and `{"state":{"theme":"apricot","mode":"dark","modePreference":"dark","accents":{"apricot":"apricot","classic":"crimson"}},"version":1}`, then the same with `light` after.
+
+## Setup (2026-10-31)
 
 The windows come from a local imbatranimOS with this repo installed from a checkout at `440c510`, as [os/README.md](../../os/README.md#installing-from-a-local-checkout) describes: a `file://` descriptor and `MARKETPLACE_ALLOW_LOCAL_REPOS=true`. On 2026-10-31 the OS ran on the host instead of its container, as a Linux user named `imbatranim`; the files were the same either way.
 

@@ -8,10 +8,10 @@ The apps installed on imbatranimOS, grouped by kind. Each group installs togethe
 - **Developer** (2026-11-09): Git GUI and the REST API Client, which used to be built into the OS. Git itself and the request proxy stay the OS's services; the apps are the screens on top.
 
 <p align="center">
-  <img src="docs/images/docs.webp" width="100%" alt="Docs in an imbatranimOS window: a Word document titled Community garden plan, with a table of beds, crops and sowing weeks and a list of tasks, under a toolbar with font, size, bold, italic, lists and tables">
+  <img src="docs/images/docs.webp" width="100%" alt="Docs in an imbatranimOS window: a Word document titled Community garden plan, with a table of beds, crops and sowing weeks and a list of tasks, under a Save bar and a toolbar with zoom, font, size, bold, italic, colours, links, images, tables and lists, and a word count at the bottom">
 </p>
 
-**Status:** Personal project. All five apps are built and were walked inside the OS on 2026-10-28, where they replace the OS's old built-in Docs, Sheets, Slides and PDF apps. It is not published to npm and runs only inside imbatranimOS.
+**Status:** Personal project. All eleven apps are built. The office apps were walked inside the OS on 2026-10-28, where they replaced its old built-in Docs, Sheets, Slides and PDF. A redesign on 2026-11-15 put each app's tools beside the page, and on 2026-11-17 every app was made to fit a phone. imbatranimOS's catalog installs all four groups from the 2026-11-19 commit, which has both. Since 2026-11-24 a group can also install from a published build archive instead of building on the machine; no archive is published yet. It is not published to npm and runs only inside imbatranimOS. The images show `main` on 2026-12-07.
 
 ## What it does
 
@@ -21,6 +21,8 @@ The apps installed on imbatranimOS, grouped by kind. Each group installs togethe
 - **PDF** reads, annotates, fills in, signs and reorganises PDF documents.
 - **CAD** draws 2D plans with a command line, object snaps and layers, reads and writes DXF, and opens DWG through the suite's server.
 - **Minesweeper** keeps best times per difficulty, with flags and chords. **Solitaire** is Klondike, draw 1 or 3, with unlimited undo.
+- **Todo** keeps lists of tasks and **Bookmarks** keeps saved links, each as JSON files in its own data folder.
+- **Git GUI** shows a repository's changes and diffs, its history, branches and stashes, over the OS's Git service. The **REST API Client** sends requests through the OS's proxy and keeps them in collections.
 
 Editing runs in the browser, inside the OS window, so files never leave the machine the OS runs on. It is not a standalone web office: the apps need the desktop's React and UI kit, which the OS lends them at runtime.
 
@@ -28,9 +30,9 @@ Editing runs in the browser, inside the OS window, so files never leave the mach
 
 | Sheets                                                                                                                                     | Slides                                                                                                                                                                                    |
 | ------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ![Sheets: a harvest table by bed and month with a bold blue header row and a totals row whose sums are computed](docs/images/sheets.webp)  | ![Slides: a three-slide deck, the title slide Spring at the garden open beside the slide list](docs/images/slides.webp)                                                                   |
+| ![Sheets: a harvest table by bed and month with a bold blue header row and a totals row whose sums are computed, under Start, Formulas and Data tabs](docs/images/sheets.webp)  | ![Slides: a three-slide deck, the title slide Spring at the garden open between the slide list and a tool column with Insert, Slide, Text and Shape](docs/images/slides.webp)                                                                   |
 | **PDF**                                                                                                                                    | **CAD**                                                                                                                                                                                   |
-| ![PDF: the garden plan as a PDF, with page thumbnails on the left and the annotation, sign and organise tools above](docs/images/pdf.webp) | ![CAD: a one-bedroom apartment plan in DXF with room areas, dimensions and a room schedule, on a dark canvas with the drawing tools above and a command line below](docs/images/cad.webp) |
+| ![PDF: the garden plan as a PDF, with page thumbnails, an outline and forms on the left and Annotate, Sign and Organize in a tool column on the right](docs/images/pdf.webp) | ![CAD in the OS's dark mode: a one-bedroom apartment plan in DXF with room areas, dimensions and a room schedule, on a dark canvas with the drawing tools above and a command line below](docs/images/cad.webp) |
 
 ## How it works
 
