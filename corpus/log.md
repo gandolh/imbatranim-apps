@@ -742,3 +742,7 @@ Research only. `wiki/ai-tells.md` lists what an unslop pass would change: 16 Cha
 (dashes, colon connectors, one "throw away", pdf-lib jargon in PDF's form tooltips, two descriptor dashes); in the look,
 0 detector hits on 285 files, 2 Change (a popover shadow and a backdrop blur in PDF), 1 Owner, 9 Keep. The Change rows
 wait in `todos/unslop-the-ui.md` for the owner's go. Eight owner calls are on the page. Nothing outside `corpus/` changed.
+
+## [2026-12-11] brief | Task 21 done: the CAD export's import cycle goes
+
+The CAD export's types moved to `engine/export/types.ts`, so `job.ts` and `run.ts` no longer import each other. The lowered `no-circular` entry in `.dependency-cruiser.cjs` is gone and the rule is an error again; depcruise finds no cycle anywhere. The knip item in [the lowered-rules todo](todos/the-rules-and-flags-left-lowered-for-now.md) stays open. See [briefs/done/21-the-cad-export-cycle-goes.md](briefs/done/21-the-cad-export-cycle-goes.md).

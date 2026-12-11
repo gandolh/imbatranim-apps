@@ -42,3 +42,7 @@ All settled, none open.
 ## Owner steps
 
 None.
+
+## Outcome (2026-12-11)
+
+Built in `38bc72b`, local on `main`, not pushed. `ExportKind` and `ExportRequest` moved from `job.ts` to `apps/cad/src/engine/export/types.ts`; `job.ts`, `run.ts`, `export.worker.ts`, `useCadFile.tsx` and `Toolbar.tsx` import them from there. The cycle was type-only. `.dependency-cruiser.cjs` no longer overrides `no-circular`; `depcruise` reports no violations across 468 modules, so no other cycle existed. CAD's tests pass unchanged (91 passed, 2 skipped); `npm run check` exit 0. Ended in `done`, not `ready_for_deploy`: only module layout changed, a deploy would ship the same behaviour.
