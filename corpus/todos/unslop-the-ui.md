@@ -4,7 +4,7 @@ created: 2026-12-01
 status: promoted
 ---
 
-Promoted to [brief 22](../briefs/todo/22-unslop-the-ui-text-and-look.md) on 2026-12-11.
+Promoted to [brief 22](../briefs/done/22-unslop-the-ui-text-and-look.md) on 2026-12-11.
 The findings and the reasons are in [the wiki page](../wiki/ai-tells.md). This todo waits for the owner's go on it and
 on its eight owner calls. No brief is filed yet. Quoted strings keep the source's curly quotes. Every row is a Change;
 a visual change to anything the approved design draws is an Owner call and stays on the page.

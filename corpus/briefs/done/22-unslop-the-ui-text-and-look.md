@@ -54,3 +54,13 @@ descriptor template, and in the OS repo `marketplace/games.json` and `marketplac
 ## Owner steps
 
 Run the OS's full check, then deploy the OS from vps-deploy: `node cli.ts imbatranim-os server`.
+
+## Outcome
+
+Done 2026-12-11, apps commit `afd1bcc`. The 16 word rows and the two PDF look rows are applied, plus owner calls 1, 2, 5
+and 6. Tests that matched the old words moved: `edit.test.ts`, CAD `App.test.tsx` (two curly apostrophes), Sheets
+`fidelity.test.ts`. The font-size readout in Slides is now empty when no size applies. Calls 3, 4, 7 and 8 stay as they
+were. No before/after shots: the browser tooling runs inside the OS desktop, so the two look rows rest on the class
+diff. The OS commit moves the Games and Developer pins to `afd1bcc`; the pins skip every apps commit since the old pin
+`58482b5`, so the owner reviews that range when the OS ships. Office and Accessories pins are untouched. The OS's full
+check, the push and the deploy are the owner's.

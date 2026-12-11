@@ -746,3 +746,7 @@ wait in `todos/unslop-the-ui.md` for the owner's go. Eight owner calls are on th
 ## [2026-12-11] brief | Task 21 done: the CAD export's import cycle goes
 
 The CAD export's types moved to `engine/export/types.ts`, so `job.ts` and `run.ts` no longer import each other. The lowered `no-circular` entry in `.dependency-cruiser.cjs` is gone and the rule is an error again; depcruise finds no cycle anywhere. The knip item in [the lowered-rules todo](todos/the-rules-and-flags-left-lowered-for-now.md) stays open. See [briefs/done/21-the-cad-export-cycle-goes.md](briefs/done/21-the-cad-export-cycle-goes.md).
+
+## 2026-12-11
+
+Brief 22 done: the UI text and look pass from brief 20 applied (16 word rows, two PDF look rows, owner calls 1, 2, 5, 6). The OS repo moved the Games and Developer pins to the new commit.
