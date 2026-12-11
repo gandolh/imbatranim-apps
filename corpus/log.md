@@ -750,3 +750,7 @@ The CAD export's types moved to `engine/export/types.ts`, so `job.ts` and `run.t
 ## 2026-12-11
 
 Brief 22 done: the UI text and look pass from brief 20 applied (16 word rows, two PDF look rows, owner calls 1, 2, 5, 6). The OS repo moved the Games and Developer pins to the new commit.
+
+## [2026-12-11] done | Task 23: dependency install scripts run only when approved
+
+0d1451b. house-style 1.7.0: `npm ci` fails on an install script `package.json` has not reviewed. root: denied `protobufjs`, `vue-demi`. See [the brief](briefs/done/23-house-style-1-7-0-install-scripts-run-only-when-approved.md).
