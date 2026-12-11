@@ -548,7 +548,7 @@ describe("CAD App with DWG", () => {
     await settle();
     await settle();
     expect(document.querySelector('[role="alert"]')?.textContent).toBe(
-      "This desktop can't start the Office server, so plan.dwg could not be converted. DXF drawings still open.",
+      "This desktop can’t start the Office server, so plan.dwg could not be converted. DXF drawings still open.",
     );
     expect(fake.notifications.at(-1)?.level).toBe("error");
   });
@@ -603,7 +603,7 @@ describe("CAD App with DWG", () => {
     const view = renderWithSystem(<App windowId="window-1" host={fakeHost()} />, fake.system);
     await until(() => !!document.querySelector('[role="alert"]'));
     expect(document.querySelector('[role="alert"]')?.textContent).toBe(
-      "The DWG converter didn't start, so plan.dwg could not be opened. Office's server didn't start: 4 app servers are running already; close one of those apps first. DXF drawings still open.",
+      "The DWG converter didn’t start, so plan.dwg could not be opened. Office's server didn't start: 4 app servers are running already; close one of those apps first. DXF drawings still open.",
     );
     typeLine("C");
     typeLine("5,5");

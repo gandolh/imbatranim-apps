@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "id": "developer",
   "name": "Developer",
-  "description": "Git GUI and the REST API Client: stage, commit and browse a repository's history, and compose and send HTTP requests.",
+  "description": "Git GUI and the REST API Client: stage, commit and browse a repository’s history, and compose and send HTTP requests.",
   "source": {
     "repo": "https://github.com/gandolh/imbatranim-apps",
     "ref": "PIN-A-FULL-40-HEX-COMMIT-OF-THIS-REPO"

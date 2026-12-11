@@ -83,7 +83,7 @@ const stem = (name: string) => name.replace(/\.[^.]+$/, "");
 function dwgNote(dwg: Uint8Array, name: string): string {
   const version = dwgVersion(dwg);
   const from = version ? ` (${dwgRelease(version)})` : "";
-  return `Converted from DWG${from} by LibreDWG. CAD cannot write DWG: Save offers ${fileName(dxfBeside(name))} in the same folder and leaves ${name} unchanged.`;
+  return `Converted from DWG${from} by LibreDWG. CAD cannot write DWG, so Save offers ${fileName(dxfBeside(name))} in the same folder and leaves ${name} unchanged.`;
 }
 
 export function useCadFile(): CadFile {

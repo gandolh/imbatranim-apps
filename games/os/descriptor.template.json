@@ -19,7 +19,7 @@
     {
       "id": "minesweeper",
       "name": "Minesweeper",
-      "description": "Flags, chords and best times — the classic",
+      "description": "Flags, chords and best times, the classic",
       "meta": ["game", "mines", "flags", "classic", "puzzle"],
       "entry": "minesweeper/app.mjs",
       "window": {
@@ -40,7 +40,7 @@
     {
       "id": "solitaire",
       "name": "Solitaire",
-      "description": "Klondike — draw 1 or 3, unlimited undo, auto-finish",
+      "description": "Klondike, draw 1 or 3, unlimited undo, auto-finish",
       "meta": ["game", "cards", "klondike", "classic", "patience"],
       "entry": "solitaire/app.mjs",
       "window": {

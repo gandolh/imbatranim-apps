@@ -253,7 +253,7 @@ export function PageAnnotateLayer({ page, vp }: PageAnnotateLayerProps): JSX.Ele
 
       {entry && (
         <div
-          className="border-outline-variant bg-surface-container-lowest absolute z-[7] flex min-w-[160px] flex-col gap-1 border p-2 shadow-[0_10px_28px_rgba(0,0,0,0.4)]"
+          className="border-outline-variant bg-surface-container-lowest absolute z-[7] flex min-w-[160px] flex-col gap-1 border p-2 shadow-(--k-shadow-menu)"
           style={{
             left: entry.at.x,
             top: entry.at.y,

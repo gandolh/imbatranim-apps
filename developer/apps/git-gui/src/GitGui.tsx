@@ -241,8 +241,8 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
         title: "Discard changes",
         message:
           paths.length === 1
-            ? `Throw away your changes to ${paths[0]}? This cannot be undone.`
-            : `Throw away your changes to these ${paths.length} files? This cannot be undone.\n\n${paths.join("\n")}`,
+            ? `Discard your changes to ${paths[0]}? This cannot be undone.`
+            : `Discard your changes to these ${paths.length} files? This cannot be undone.\n\n${paths.join("\n")}`,
         confirmLabel: "Discard",
         destructive: true,
       });
@@ -300,7 +300,7 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
       if (!repo) return;
       const name = await prompt({
         title: "New branch",
-        message: "Branch name: letters, digits and - _ / . are allowed",
+        message: "A branch name can use letters, digits and - _ / .",
         confirmLabel: "Create",
       });
       if (name === null) return;

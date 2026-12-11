@@ -105,7 +105,7 @@ const DASH_LAYER: CommandFn = function* dashLayer(ctx) {
     if (a.kind !== "keyword") return;
     const name = yield {
       kind: "text",
-      message: a.name === "Color" ? "Enter color number (1–255):" : "Enter layer name:",
+      message: a.name === "Color" ? "Enter color number (1 to 255):" : "Enter layer name:",
       allowNone: true,
     };
     if (name.kind !== "text" || name.value.trim() === "") continue;
@@ -219,7 +219,7 @@ const CHPROP: CommandFn = function* chprop(ctx) {
     } else {
       const n = yield {
         kind: "text",
-        message: "Enter new color (1–255, ByLayer, ByBlock) <ByLayer>:",
+        message: "Enter new color (1 to 255, ByLayer, ByBlock) <ByLayer>:",
         allowNone: true,
       };
       const v = n.kind === "text" ? n.value.trim().toUpperCase() : "BYLAYER";

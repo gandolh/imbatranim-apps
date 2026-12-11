@@ -188,7 +188,7 @@ export function Minesweeper() {
       </ScrollArea>
 
       <div className="border-outline-variant bg-surface-container-low text-on-surface-variant text-tiny flex h-6 flex-none items-center gap-2 border-t px-2">
-        {board.state === "won" && <span className="text-primary font-semibold">Cleared!</span>}
+        {board.state === "won" && <span className="text-primary font-semibold">Cleared.</span>}
         {board.state === "lost" && <span>Boom. F2 for a new game.</span>}
         {board.state === "playing" && <span>Right-click or F to flag · click a number to chord</span>}
         <div className="flex-1" />

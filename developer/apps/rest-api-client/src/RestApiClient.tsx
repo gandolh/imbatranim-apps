@@ -110,7 +110,7 @@ export function RestApiClient(_props: { windowId: string }) {
     if (choice.root !== LEGACY_FILE.root || choice.path !== LEGACY_FILE.path) {
       system.notify({
         level: "error",
-        title: "That isn’t the earlier saved requests",
+        title: "That isn’t the file with the earlier saved requests",
         body: `Pick ~/${LEGACY_FILE.path}.`,
       });
       return;
@@ -429,7 +429,7 @@ export function RestApiClient(_props: { windowId: string }) {
         >
           <AlertTriangle size={13} className="shrink-0" />
           <span className="min-w-0 flex-1">
-            Saved requests changed in another window, so your last change wasn't saved. Reload to see theirs.
+            Saved requests changed in another window, so your last change wasn’t saved. Reload to see theirs.
           </span>
           <Button size="sm" onClick={retryLoad}>
             Reload

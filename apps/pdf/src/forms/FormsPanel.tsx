@@ -104,7 +104,7 @@ export function FormsPanel(): JSX.Element {
           className="flex flex-1 items-center justify-center gap-1"
           disabled={busy || !editable.length}
           onClick={applyToPage}
-          title="Render the current values onto the page canvas"
+          title="Show the current values on the page"
         >
           <Check size={14} />
           Apply to page
@@ -115,7 +115,7 @@ export function FormsPanel(): JSX.Element {
           className="flex flex-1 items-center justify-center gap-1"
           disabled={busy}
           onClick={() => void flattenAll()}
-          title="Bake all field values into the page and remove the widgets"
+          title="Write all field values into the page and remove the form fields"
         >
           <Layers size={14} />
           Flatten all

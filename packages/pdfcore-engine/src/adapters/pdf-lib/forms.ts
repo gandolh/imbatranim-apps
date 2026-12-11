@@ -59,7 +59,7 @@ export class PdfLibForms implements Forms {
   set(name: string, value: FieldValue): void {
     const field = this.#readForm()?.getFieldMaybe(name);
     if (!field) {
-      throw new PdfEngineError(`Forms.set: unknown field "${name}".`);
+      throw new PdfEngineError(`Unknown field "${name}".`);
     }
     const type = classify(field);
     this.#validate(name, type, value, field);
@@ -160,30 +160,26 @@ export class PdfLibForms implements Forms {
     switch (type) {
       case "text": {
         if (typeof value !== "string") {
-          throw new PdfEngineError(
-            `Forms.set: text field "${name}" expects a string.`,
-          );
+          throw new PdfEngineError(`Text field "${name}" expects a string.`);
         }
         const maxLength = maxLengthOf(field);
         if (maxLength !== undefined && value.length > maxLength) {
           throw new PdfEngineError(
-            `Forms.set: text field "${name}" holds at most ${maxLength} character${maxLength === 1 ? "" : "s"}.`,
+            `Text field "${name}" holds at most ${maxLength} character${maxLength === 1 ? "" : "s"}.`,
           );
         }
         return;
       }
       case "checkbox": {
         if (typeof value !== "boolean") {
-          throw new PdfEngineError(
-            `Forms.set: checkbox "${name}" expects a boolean.`,
-          );
+          throw new PdfEngineError(`Checkbox "${name}" expects a boolean.`);
         }
         return;
       }
       case "radio": {
         if (typeof value !== "string") {
           throw new PdfEngineError(
-            `Forms.set: radio group "${name}" expects a string option (or "" to clear).`,
+            `Radio group "${name}" expects a string option (or "" to clear).`,
           );
         }
         if (value !== "") {
@@ -194,7 +190,7 @@ export class PdfLibForms implements Forms {
       case "dropdown": {
         if (typeof value !== "string") {
           throw new PdfEngineError(
-            `Forms.set: dropdown "${name}" expects a string option (or "" to clear).`,
+            `Dropdown "${name}" expects a string option (or "" to clear).`,
           );
         }
         const dropdown = field as PDFDropdown;
@@ -206,7 +202,7 @@ export class PdfLibForms implements Forms {
       case "listbox": {
         if (!Array.isArray(value) || value.some((v) => typeof v !== "string")) {
           throw new PdfEngineError(
-            `Forms.set: listbox "${name}" expects an array of string options.`,
+            `Listbox "${name}" expects an array of string options.`,
           );
         }
         const options = (field as PDFOptionList).getOptions();
@@ -215,7 +211,7 @@ export class PdfLibForms implements Forms {
       }
       case "signature": {
         throw new PdfEngineError(
-          `Forms.set: cannot set a value on signature field "${name}" (use Sign instead).`,
+          `Cannot set a value on signature field "${name}" (use Sign instead).`,
         );
       }
     }
@@ -317,7 +313,7 @@ function applyValue(field: PDFField, value: FieldValue): void {
 function assertOption(name: string, value: string, options: string[]): void {
   if (!options.includes(value)) {
     throw new PdfEngineError(
-      `Forms.set: "${value}" is not a valid option for "${name}" (options: ${options
+      `"${value}" is not a valid option for "${name}" (options: ${options
         .map((o) => `"${o}"`)
         .join(", ")}).`,
     );

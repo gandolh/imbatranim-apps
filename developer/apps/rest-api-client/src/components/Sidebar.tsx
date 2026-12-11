@@ -99,7 +99,7 @@ export function Sidebar({
                 className="hover:bg-surface-container focus-visible:ring-primary flex w-full items-center gap-1.5 px-2 py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset"
               >
                 <span className={cn("text-tiny shrink-0 font-mono font-semibold", statusToken(entry.status))}>
-                  {entry.status || "—"}
+                  {entry.status || "none"}
                 </span>
                 <span className="text-secondary text-tiny shrink-0 font-mono">{entry.method}</span>
                 <span className="text-on-surface-variant text-label min-w-0 flex-1 truncate max-[600px]:w-0">

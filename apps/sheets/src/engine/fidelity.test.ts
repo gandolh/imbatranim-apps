@@ -156,7 +156,7 @@ describe("lossyWarning", () => {
 
   it("does not overclaim when only the view is affected", () => {
     expect(lossyWarning(["frozenPanes", "autoFilter"])).toBe(
-      "Saving will not preserve this workbook's frozen panes and filters.",
+      "Saving will not preserve this workbook’s frozen panes and filters.",
     );
   });
 

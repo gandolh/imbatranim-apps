@@ -188,7 +188,7 @@ export function lossyWarning(features: LossyFeature[]): string | null {
   const list = (fs: LossyFeature[]) => joinList(fs.map((f) => FEATURE_INFO[f].label));
 
   if (content.length === 0) {
-    return `Saving will not preserve this workbook's ${list(view)}.`;
+    return `Saving will not preserve this workbook’s ${list(view)}.`;
   }
   const tail = view.length > 0 ? ` It will also lose ${list(view)}.` : "";
   return `This workbook contains ${list(content)}, which Sheets cannot save. Saving will write the cells and lose ${content.length === 1 ? "it" : "them"}.${tail}`;

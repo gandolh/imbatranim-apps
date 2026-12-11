@@ -1,5 +1,5 @@
 import type { JSX } from "react";
-import { FilePen, FolderOpen, Search, List, TextCursorInput, Loader2 } from "lucide-react";
+import { FilePen, FolderOpen, Loader2 } from "lucide-react";
 import { Button } from "@imbatranim/ui";
 
 export interface EmptyStateProps {
@@ -29,21 +29,6 @@ export function EmptyState({ onOpenClick, error, loading }: EmptyStateProps): JS
       <p className="font-ui text-control m-0">or drop a file anywhere on this window</p>
 
       {error && <p className="text-error font-ui text-control m-0 max-w-[320px]">{error}</p>}
-
-      <ul className="font-ui text-control mt-[8px] flex list-none flex-col gap-[6px] p-0">
-        <li className="flex items-center gap-[8px]">
-          <Search size={16} />
-          <span>Full-text search with jump-to-match</span>
-        </li>
-        <li className="flex items-center gap-[8px]">
-          <List size={16} />
-          <span>Thumbnails &amp; outline navigation</span>
-        </li>
-        <li className="flex items-center gap-[8px]">
-          <TextCursorInput size={16} />
-          <span>Selectable, copyable text</span>
-        </li>
-      </ul>
     </div>
   );
 }

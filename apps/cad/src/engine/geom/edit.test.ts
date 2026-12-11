@@ -41,7 +41,7 @@ describe("OFFSET", () => {
     const c: CircleEntity = { ...props, handle: "2", kind: "circle", c: P(0, 0), r: 5 };
     expect(ok(offsetCurve(c, 1, P(10, 0)))).toEqual({ kind: "circle", c: P(0, 0), r: 6 });
     expect(ok(offsetCurve(c, 1, P(1, 0)))).toEqual({ kind: "circle", c: P(0, 0), r: 4 });
-    expect(offsetCurve(c, 6, P(1, 0))).toMatch(/smaller than nothing/);
+    expect(offsetCurve(c, 6, P(1, 0))).toMatch(/zero or less/);
     const a: ArcEntity = {
       ...props,
       handle: "3",

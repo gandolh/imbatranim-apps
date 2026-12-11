@@ -55,11 +55,11 @@ export function offsetCurve(e: Curve, d: number, side: Vec): CurveShape | string
     }
     case "circle": {
       const r = dist(side, e.c) >= e.r ? e.r + d : e.r - d;
-      return r > EPS ? { kind: "circle", c: e.c, r } : "The offset would be smaller than nothing.";
+      return r > EPS ? { kind: "circle", c: e.c, r } : "The offset radius would be zero or less.";
     }
     case "arc": {
       const r = dist(side, e.c) >= e.r ? e.r + d : e.r - d;
-      return r > EPS ? arcShape(e.c, r, e.start, e.end) : "The offset would be smaller than nothing.";
+      return r > EPS ? arcShape(e.c, r, e.start, e.end) : "The offset radius would be zero or less.";
     }
     case "polyline":
       return offsetPolyline(e, d, side);

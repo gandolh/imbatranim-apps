@@ -32,11 +32,11 @@ const mb = (bytes: number) => `${Math.round(bytes / (1024 * 1024))} MB`;
 export function dwgFailureSentence(err: DwgOpenError, name: string): string {
   switch (err.kind) {
     case "no-server":
-      return `This desktop can't start the Office server, so ${name} could not be converted. DXF drawings still open.`;
+      return `This desktop can’t start the Office server, so ${name} could not be converted. DXF drawings still open.`;
     case "not-started": {
       const reason = err.reason?.trim();
       const why = reason ? ` ${/[.!?]$/.test(reason) ? reason : `${reason}.`}` : "";
-      return `The DWG converter didn't start, so ${name} could not be opened.${why} DXF drawings still open.`;
+      return `The DWG converter didn’t start, so ${name} could not be opened.${why} DXF drawings still open.`;
     }
     case "unreachable":
       return `The Office server is not answering, so ${name} could not be converted. DXF drawings still open.`;

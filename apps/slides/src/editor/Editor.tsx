@@ -773,7 +773,7 @@ export function Editor({ store, file }: { store: DeckStore; file: FileControls }
     bold: caretState ? caretState.bold : !!style?.bold,
     italic: caretState ? caretState.italic : !!style?.italic,
     underline: caretState ? caretState.underline : !!style?.underline,
-    sizeLabel: String((caretState ? caretState.sizePt : style?.sizePt) ?? "—"),
+    sizeLabel: String((caretState ? caretState.sizePt : style?.sizePt) ?? ""),
     canDownload: file.download !== null,
   };
 

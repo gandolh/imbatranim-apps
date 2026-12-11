@@ -149,7 +149,7 @@ export function OrganizeView(): JSX.Element {
           className="flex items-center gap-1"
           onClick={() => void mergeFromOs()}
           disabled={busy}
-          title="Append another PDF's pages"
+          title="Append another PDF’s pages"
         >
           <Combine size={15} />
           Merge PDF…
@@ -191,7 +191,7 @@ export function OrganizeView(): JSX.Element {
             inputMode="numeric"
             onChange={(e) => setEveryN(e.target.value.replace(/[^0-9]/g, ""))}
           />
-          <span>page(s)</span>
+          <span>{everyN === "1" ? "page" : "pages"}</span>
           <Button variant="default" size="sm" onClick={() => void splitEvery()} disabled={busy}>
             Split
           </Button>

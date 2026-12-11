@@ -243,7 +243,7 @@ function PdfShell(): JSX.Element {
 
         {dragging && (
           <div
-            className="border-primary bg-surface/80 pointer-events-none absolute inset-2 z-50 grid place-items-center border-2 border-dashed backdrop-blur-sm"
+            className="border-primary bg-surface/80 pointer-events-none absolute inset-2 z-50 grid place-items-center border-2 border-dashed"
             aria-hidden="true"
           >
             <div className="text-on-surface flex flex-col items-center gap-2">
