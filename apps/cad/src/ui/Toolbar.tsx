@@ -32,7 +32,7 @@ import {
 } from "lucide-react";
 import { Button, Select, Toggle, cn } from "@imbatranim/ui";
 import type { EditorState } from "../engine/editor";
-import type { ExportKind } from "../engine/export/job";
+import type { ExportKind } from "../engine/export/types";
 
 type Icon = ComponentType<{ size?: number; strokeWidth?: number; className?: string }>;
 

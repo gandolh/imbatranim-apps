@@ -1,8 +1,5 @@
-import type { CadDocument, DocumentInit } from "../model/document";
-
-export type ExportKind = "svg" | "pdf";
-
-export type ExportRequest = { kind: ExportKind; title: string; drawing: DocumentInit };
+import type { CadDocument } from "../model/document";
+import type { ExportKind, ExportRequest } from "./types";
 
 export function exportRequest(doc: CadDocument, kind: ExportKind, title: string): ExportRequest {
   return {

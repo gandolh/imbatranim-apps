@@ -1,4 +1,4 @@
-import type { ExportRequest } from "./job";
+import type { ExportRequest } from "./types";
 import { runExport } from "./run";
 
 addEventListener("message", (event: MessageEvent<ExportRequest>) => {

@@ -18,7 +18,8 @@ import { readDxf, type ReadReport } from "../engine/dxf/read";
 import { refuseReason } from "../engine/dxf/tags";
 import { writeDxfBytes, type WriteReport } from "../engine/dxf/write";
 import { Editor } from "../engine/editor";
-import { exportInWorker, exportRequest, type ExportKind } from "../engine/export/job";
+import { exportInWorker, exportRequest } from "../engine/export/job";
+import type { ExportKind } from "../engine/export/types";
 import { DwgOpenError, convertDwg, dwgFailureSentence, dxfBeside, isDwgPath } from "./dwg";
 
 export type FileTarget = { root: string; path: string };

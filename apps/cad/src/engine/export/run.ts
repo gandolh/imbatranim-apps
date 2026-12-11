@@ -1,5 +1,5 @@
 import { CadDocument } from "../model/document";
-import type { ExportRequest } from "./job";
+import type { ExportRequest } from "./types";
 import { exportPdf } from "./pdf";
 import { exportSvg } from "./svg";
 
