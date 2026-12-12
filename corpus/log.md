@@ -758,3 +758,7 @@ Brief 22 done: the UI text and look pass from brief 20 applied (16 word rows, tw
 ## [2026-12-12] todo | Task 24 filed: the PDF engine's unused index files
 
 Knip lists five files nothing imports. [24](briefs/todo/24-the-pdf-engines-unused-index-files-go.md) deletes them and the ignore block that hid them.
+
+## [2026-12-12] todo | Task 25 filed: security updates: the spreadsheet reader's unzip and the lint tools
+
+The owner asked for an audit of every dependency, not only npm's, with upgrades where there is a known fault, the end of support or a fix we need. The sheets app opens `.xlsx` files with `exceljs`, whose unzip package can write outside its target folder. [Task 25](briefs/todo/25-security-updates-the-spreadsheet-readers-unzip-and-the-lint-tools.md) has the versions, the reasons and the checks. The new versions were only resolved in a copy of the lockfile; nothing was installed or changed here.
