@@ -754,3 +754,7 @@ Brief 22 done: the UI text and look pass from brief 20 applied (16 word rows, tw
 ## [2026-12-11] done | Task 23: dependency install scripts run only when approved
 
 0d1451b. house-style 1.7.0: `npm ci` fails on an install script `package.json` has not reviewed. root: denied `protobufjs`, `vue-demi`. See [the brief](briefs/done/23-house-style-1-7-0-install-scripts-run-only-when-approved.md).
+
+## [2026-12-12] todo | Task 24 filed: the PDF engine's unused index files
+
+Knip lists five files nothing imports. [24](briefs/todo/24-the-pdf-engines-unused-index-files-go.md) deletes them and the ignore block that hid them.
