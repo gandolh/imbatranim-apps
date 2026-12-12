@@ -22,7 +22,7 @@ The apps run in the browser from a finished build. `exceljs`'s browser bundle le
 |---|---|---|
 | root | 18 (1 critical, 3 high, 14 moderate) | 5 |
 
-The After column was tested on a copy of each lockfile only. No install, test or image build has run with the new versions yet; that is this brief's job.
+The After column was tested on a copy of each lockfile. On 2026-12-12 that lockfile also went through an install, the typecheck, the tests and a build in a container on Node 26.15.0; Task 26 has the result. No lint, no image build and no run on Node 24 yet; that is this brief's job.
 
 Add to `overrides` in the root `package.json`, keeping the entries already there:
 
@@ -42,6 +42,7 @@ All settled. None is open.
 
 - **Five findings stay:** `glob` 7 under `exceljs` and its archiver. It needs an old API that no fixed version has, it isn't in the bundle, and `exceljs` has no release without it. Write it in `corpus/wiki/decisions.md` (or the decisions page that fits) with today's date, so the next audit doesn't start over.
 - **The OS picks this up** when its catalog moves to the new commit.
+- **Node 26 comes next, in Task 26.** This one still runs on Node 24.
 - **If one new version breaks something a small change can't fix, leave that one at its old version**, finish the rest, and say so in the outcome and in a todo. Nothing here is worth a rewrite.
 - **Never `npm audit fix --force`.** What it offers here are downgrades.
 

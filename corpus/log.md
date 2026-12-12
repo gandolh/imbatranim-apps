@@ -762,3 +762,7 @@ Knip lists five files nothing imports. [24](briefs/todo/24-the-pdf-engines-unuse
 ## [2026-12-12] todo | Task 25 filed: security updates: the spreadsheet reader's unzip and the lint tools
 
 The owner asked for an audit of every dependency, not only npm's, with upgrades where there is a known fault, the end of support or a fix we need. The sheets app opens `.xlsx` files with `exceljs`, whose unzip package can write outside its target folder. [Task 25](briefs/todo/25-security-updates-the-spreadsheet-readers-unzip-and-the-lint-tools.md) has the versions, the reasons and the checks. The new versions were only resolved in a copy of the lockfile; nothing was installed or changed here.
+
+## [2026-12-12] todo | Task 26 filed: Node 26.15.0 and npm 11.21.3
+
+The owner asked to move every repo to Node 26, and npm with it. [Task 26](briefs/todo/26-node-26-15-0-and-npm-11-21-3.md) has the files and the versions; it comes after Task 25. npm 11.21.3 comes with Node 26, and npm 12 waits for Node 27. In a trial run in a container, 3 web tests failed over Node's own `localStorage`; the brief has the cure. No code or version changed here.
