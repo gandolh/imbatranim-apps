@@ -765,8 +765,12 @@ The owner asked for an audit of every dependency, not only npm's, with upgrades 
 
 ## [2026-12-12] todo | Task 26 filed: Node 26.15.0 and npm 11.21.3
 
-The owner asked to move every repo to Node 26, and npm with it. [Task 26](briefs/todo/26-node-26-15-0-and-npm-11-21-3.md) has the files and the versions; it comes after Task 25. npm 11.21.3 comes with Node 26, and npm 12 waits for Node 27. In a trial run in a container, 3 web tests failed over Node's own `localStorage`; the brief has the cure. No code or version changed here.
+The owner asked to move every repo to Node 26, and npm with it. [Task 26](briefs/done/26-node-26-15-0-and-npm-11-21-3.md) has the files and the versions; it comes after Task 25. npm 11.21.3 comes with Node 26, and npm 12 waits for Node 27. In a trial run in a container, 3 web tests failed over Node's own `localStorage`; the brief has the cure. No code or version changed here.
 
 ## [2026-12-14] done | Task 25: security updates, the spreadsheet reader's unzip and the lint tools
 
 house-style 1.9.0 (`eslint` 10.17.0, `typescript-eslint` 8.75.0), `unzipper` 0.12.5 override, `cross-spawn`, `minimatch`, `ws` moved. `npm audit` 18 to 5 (`glob` 7 under `exceljs`, accepted in [decisions](wiki/decisions.md)). See [the brief](briefs/done/25-security-updates-the-spreadsheet-readers-unzip-and-the-lint-tools.md).
+
+## [2026-12-14] done | Task 26: Node 26.15.0 and npm 11.21.3
+
+5fbdbf2. `.nvmrc`, `engines`, `packageManager` and `@types/node` 26.6.12 moved; Vitest runs with `--no-experimental-webstorage`. Same test count (962 + 3 skipped) as Task 25. See [the brief](briefs/done/26-node-26-15-0-and-npm-11-21-3.md).
