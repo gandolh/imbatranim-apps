@@ -51,7 +51,7 @@ still prove workers and shared chunks.
 
 `server/` arrived on 2026-10-28, for CAD's DWG files, and is the descriptor's
 `server` (`node server/src/server.ts`, `PORT`, `/health`), so the suite is a
-`service` descriptor. It runs from source: Node 24 strips the types, the
+`service` descriptor. It runs from source: Node strips the types, the
 build emits nothing for it, and its dependencies are the root `node_modules`
 that `npm ci` installs (Fastify 5.12.7, @fastify/websocket 11.3.4,
 @mlightcad/libredwg-web 0.8.2, zod 4.6.7 with @fastify/type-provider-zod 1.0.3, fastify-plugin 6.0.1 and

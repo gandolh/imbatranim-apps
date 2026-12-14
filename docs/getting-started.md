@@ -4,7 +4,7 @@ How to build and check the suite, and how to see it running inside imbatranimOS.
 
 ## Prerequisites
 
-- Node 24.14.1 or later and npm 11.11 or later, as `package.json` asks.
+- Node 26 or later and npm 11.21.3 or later, as `package.json` asks.
 - For the apps in a window: an imbatranimOS checkout you can run, in its dev container or its production image.
 
 ## Build and check

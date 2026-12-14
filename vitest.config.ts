@@ -14,6 +14,7 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    execArgv: ["--no-experimental-webstorage"],
     include: [
       "apps/*/src/**/*.test.{ts,tsx}",
       "packages/*/src/**/*.test.{ts,tsx}",

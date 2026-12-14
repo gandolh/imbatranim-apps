@@ -48,7 +48,7 @@ flowchart LR
 
 ## Run it locally
 
-Requires Node 24.14.1 or later and npm 11.11 or later.
+Requires Node 26 or later and npm 11.21.3 or later.
 
 ```bash
 npm ci
