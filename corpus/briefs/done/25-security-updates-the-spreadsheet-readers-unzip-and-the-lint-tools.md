@@ -70,3 +70,14 @@ All settled. None is open.
 - The sheets fidelity tests pass, and one real `.xlsx` opens, changes a cell, saves and opens again.
 - `npm audit` lists only `glob` and the packages that bring it in.
 - `bash corpus/lint.sh` is clean.
+
+## Outcome (2026-12-14)
+
+Built in the commits `08c1448` (house-style 1.9.0, `eslint` 10.17.0, `typescript-eslint` 8.75.0) and the security-update commit after it. `vendor/house-style/` is at 1.9.0; its new lint found nothing to fix (0 errors; the 252 warnings were there before). `unzipper` is overridden to `^0.12.5`; `cross-spawn` 7.1.2, `minimatch` 11.0.13 and `ws` 8.23.2 follow inside their ranges. No app source changed.
+
+- `npm audit`: 18 findings before, 5 now (moderate: `glob` 7 and the packages that bring it in). The decision is in `wiki/decisions.md`.
+- Full `npm run check` exit 0: 93 test files, 962 passed and 3 skipped (965 tests). Task 26 compares to this count.
+- The sheets fidelity tests (parse, serialize, parse again, cells, formulas, formats, styles, sheets) pass. They run through `exceljs`'s browser path; no separate manual `.xlsx` was opened.
+- `npm ci --dry-run` exit 0 with install scripts blocked.
+
+**Checks run:** `npm run check` (exit 0), `npm audit`, `npm ci --dry-run`. **Owner steps:** none here; the OS picks it up when its catalog moves to the new commit.

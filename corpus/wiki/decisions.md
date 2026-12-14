@@ -187,3 +187,7 @@ Split out: [server-decisions.md](server-decisions.md) (2026-11-12).
 ## The house style, formatted and checked
 
 Split out: [house-style.md](house-style.md) (2026-11-11).
+
+## `glob` 7 under `exceljs` stays in the audit (2026-12-14)
+
+After the security update (brief 25), `npm audit` lists five moderate findings: `glob` 7 and the packages that bring it in under `exceljs` (`archiver`, `archiver-utils`, `zip-stream`, `compress-commons`). No fixed version exists: `exceljs` 4.4.0 is its last release and needs `glob`'s old API. Neither `glob` nor `unzipper` is in `exceljs`'s browser bundle, so no user reaches them. Rejected: forcing `glob` 11 (breaks `archiver-utils`) and `npm audit fix --force` (it offers downgrades). The next audit starts from these five. `unzipper` is overridden to `^0.12.5` (an archive could write outside its target folder).
