@@ -8,15 +8,6 @@ export default {
   workspaces: {
     ".": { entry: ["tools/browser/*.ts"] },
     "apps/cad": { entry: ["harness/main.tsx", "harness/perf.ts", "harness/vite.config.ts"] },
-    "packages/pdfcore-engine": {
-      ignore: [
-        "src/adapters/native/index.ts",
-        "src/adapters/pdf-lib/index.ts",
-        "src/adapters/pdfjs/index.ts",
-        "src/api/index.ts",
-        "src/model/index.ts",
-      ],
-    },
     "packages/shared": { ignoreDependencies: ["pdfjs-dist"] },
     accessories: { ignoreDependencies: [...TAILWIND_BUILD, "react-dom"] },
     developer: { ignoreDependencies: TAILWIND_BUILD },
