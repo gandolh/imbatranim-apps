@@ -38,3 +38,7 @@ All settled. None is open.
 ## Owner steps
 
 - None. It reaches the OS with the next pin of this repo.
+
+## Outcome
+
+Built in 5697c2b. The five `index.ts` files are deleted and the `packages/pdfcore-engine` block is gone from `knip.config.js`; knip now covers the whole engine and reports nothing. The grep in Acceptance finds nothing. Full `npm run check` on Node 26.15.0 (nvm exec): exit 0, 93 test files, 962 passed and 3 skipped (965), the same count as before. **Checks skipped:** none. **Owner steps:** none.

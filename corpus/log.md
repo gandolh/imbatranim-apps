@@ -757,7 +757,7 @@ Brief 22 done: the UI text and look pass from brief 20 applied (16 word rows, tw
 
 ## [2026-12-12] todo | Task 24 filed: the PDF engine's unused index files
 
-Knip lists five files nothing imports. [24](briefs/todo/24-the-pdf-engines-unused-index-files-go.md) deletes them and the ignore block that hid them.
+Knip lists five files nothing imports. [24](briefs/done/24-the-pdf-engines-unused-index-files-go.md) deletes them and the ignore block that hid them.
 
 ## [2026-12-12] todo | Task 25 filed: security updates: the spreadsheet reader's unzip and the lint tools
 
@@ -774,3 +774,7 @@ house-style 1.9.0 (`eslint` 10.17.0, `typescript-eslint` 8.75.0), `unzipper` 0.1
 ## [2026-12-14] done | Task 26: Node 26.15.0 and npm 11.21.3
 
 5fbdbf2. `.nvmrc`, `engines`, `packageManager` and `@types/node` 26.6.12 moved; Vitest runs with `--no-experimental-webstorage`. Same test count (962 + 3 skipped) as Task 25. See [the brief](briefs/done/26-node-26-15-0-and-npm-11-21-3.md).
+
+## [2026-12-15] done | Task 24: the PDF engine's unused index files go
+
+5697c2b. Five barrel `index.ts` files and knip's ignore block for them deleted; the lowered-rules todo closes. Same test count (962 + 3 skipped). See [the brief](briefs/done/24-the-pdf-engines-unused-index-files-go.md).
