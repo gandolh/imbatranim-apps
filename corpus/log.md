@@ -778,3 +778,7 @@ house-style 1.9.0 (`eslint` 10.17.0, `typescript-eslint` 8.75.0), `unzipper` 0.1
 ## [2026-12-15] done | Task 24: the PDF engine's unused index files go
 
 5697c2b. Five barrel `index.ts` files and knip's ignore block for them deleted; the lowered-rules todo closes. Same test count (962 + 3 skipped). See [the brief](briefs/done/24-the-pdf-engines-unused-index-files-go.md).
+
+## [2026-12-21] done | Task 27: house-style 1.10.0, the vendored check and fast check
+
+b423194. `vendor/house-style/` synced to 1.10.0; `check` calls `vendor/house-style/bin/check.mjs` with the repo's steps and `check:fast` keeps the typecheck and calls `vendor/house-style/bin/check-fast.mjs`. `tools/check.mjs` and `tools/check-fast.mjs` are deleted; nothing else named them and knip's `entry` had no `scripts/*` line. See [the brief](briefs/done/27-house-style-1-10-0-the-vendored-check-and-fast-check.md).

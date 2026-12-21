@@ -70,3 +70,7 @@ All settled. None is open.
 ## Owner decisions
 
 - 2026-12-21, owner: write all the briefs. A brief per repo replaces the plan to let the next sweep carry the switch.
+
+## Outcome
+
+Built in b423194. `vendor/house-style/` is 1.10.0; `check` and `check:fast` call the vendored scripts and the two files in `tools/` are deleted. Full `npm run check` on Node 26.15.0 (nvm exec): exit 0, all five steps ok. `npm run check:fast` with one changed file: exit 0, change undone. The grep in Acceptance finds nothing. **Checks skipped:** none. **Owner steps:** none.
