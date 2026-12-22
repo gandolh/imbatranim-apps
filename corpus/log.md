@@ -796,7 +796,7 @@ My-personal-skills read this repo for code whose steps can happen in more than o
 Agents read this repo on 2026-12-22 for faults, dead code and structure, and each finding was read again in the code
 before it became a brief. Nothing was built.
 
-- [Task 29](briefs/todo/29-slides-and-cad-open-the-first-file-again.md), Slides and CAD open the first file again:
+- [Task 29](briefs/done/29-slides-and-cad-open-the-first-file-again.md), Slides and CAD open the first file again:
   after Save As, opening the first file did nothing, and a save could overwrite it with the other deck.
 - [Task 30](briefs/todo/30-compare-with-head-opens-the-right-file.md), Compare with HEAD opens the right file: with a
   subfolder open, Compare looked for `proj/sub/sub/f`.
@@ -818,3 +818,7 @@ A new task, list, bookmark or folder gets a random id (`packages/shared/src/newI
 ## [2026-12-22] done | Task 33: moving a task is one write
 
 A task stays in the file it was added to and gets a `listId` when it is on another list, so a move and a deleted list are one write each, and nothing another window does can fall in between. Files from before are read as they are; `load` takes out a copy that a stopped move left, and reads again when that write is refused. `writeFirst` is gone. Every replay is a plain test, and the model runs with `OneWrite` `TRUE`. See [the brief](briefs/done/33-moving-a-task-is-one-write.md) and [data-store.md](wiki/data-store.md).
+
+## [2026-12-22] done | Task 29: Slides and CAD open the first file again
+
+The kit ignores a second pick of the file a window was started with, so both apps now read it again themselves, as PDF does, and Sheets does so for a file it had refused. A save that ends after another file was opened, or a new one begun, no longer gives that one its name and version, which sent the next save over the wrong file; a read waits for a write that is under way. Docs had nothing to repair. See [the brief](briefs/done/29-slides-and-cad-open-the-first-file-again.md), [slides.md](wiki/slides.md) and [cad.md](wiki/cad.md).

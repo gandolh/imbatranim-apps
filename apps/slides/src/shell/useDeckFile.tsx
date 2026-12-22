@@ -74,6 +74,8 @@ export function useDeckFile(): DeckFile {
   const [reloadKey, setReloadKey] = useState(0);
   const [saving, setSaving] = useState(false);
   const versionRef = useRef<string | null>(null);
+  const shownRef = useRef<DeckStore | null>(null);
+  const writingRef = useRef<Promise<unknown>>(Promise.resolve());
   const beforeSave = useRef<(() => void) | null>(null);
   const setBeforeSave = useCallback((fn: (() => void) | null) => {
     beforeSave.current = fn;
@@ -92,7 +94,8 @@ export function useDeckFile(): DeckFile {
     const key = `${source.root}:${source.path}#${reloadKey}`;
     let cancelled = false;
     const docName = fileName(source.path, "presentation.pptx");
-    system.fs.readWithVersion(source.root, source.path).then(
+    const read = () => system.fs.readWithVersion(source.root, source.path);
+    writingRef.current.then(read).then(
       ({ bytes, version }) => {
         if (cancelled) return;
         const data = new Uint8Array(bytes);
@@ -108,6 +111,7 @@ export function useDeckFile(): DeckFile {
         try {
           const store = DeckStore.open(data);
           versionRef.current = version;
+          shownRef.current = store;
           setLoaded({ store, key });
           setFailure(null);
         } catch (err) {
@@ -170,11 +174,14 @@ export function useDeckFile(): DeckFile {
     setSaving(true);
     try {
       const { bytes, token } = store.snapshot();
-      const written = await system.fs.upload(chosen.root, chosen.path, bytes, fileName(path));
-      versionRef.current = written.version;
+      const write = system.fs.upload(chosen.root, chosen.path, bytes, fileName(path));
+      writingRef.current = write.catch(() => undefined);
+      const written = await write;
       store.markSaved(token);
-      setTarget({ forKey: sourceKey, file: chosen });
       if (path !== choice.path) system.fs.recordRecent(chosen.root, chosen.path);
+      if (shownRef.current !== store) return;
+      versionRef.current = written.version;
+      setTarget({ forKey: sourceKey, file: chosen });
     } catch (err) {
       reportFileFailure(system, "save", err, { noun: NOUN, name: fileName(path) });
     } finally {
@@ -189,22 +196,25 @@ export function useDeckFile(): DeckFile {
     setSaving(true);
     try {
       const { bytes, token } = store.snapshot();
-      const result = await saveOverRead(
+      const write = saveOverRead(
         system.fs,
         { root: file.root, path: file.path, name },
         bytes,
         versionRef.current,
         askConflict,
       );
-      if (result.outcome === "cancel") return;
+      writingRef.current = write.catch(() => undefined);
+      const result = await write;
+      if (result.outcome === "saved") store.markSaved(token);
+      if (result.outcome === "cancel" || shownRef.current !== store) return;
       if (result.outcome === "reload") {
+        shownRef.current = null;
         setTarget(null);
         setBlank(null);
         setReloadKey((k) => k + 1);
         return;
       }
       versionRef.current = result.version;
-      store.markSaved(token);
     } catch (err) {
       reportFileFailure(system, "save", err, { noun: NOUN, name });
     } finally {
@@ -223,16 +233,19 @@ export function useDeckFile(): DeckFile {
       });
       if (choice) {
         system.fs.recordRecent(choice.root, choice.path);
+        await writingRef.current;
         system.intents.openApp(system.appId, { root: choice.root, openPath: choice.path });
       }
       return;
     }
     const choice = await openFile({ title: "Open presentation", extensions: EXTENSIONS });
-    if (choice) {
-      setBlank(null);
-      setTarget(null);
-    }
-  }, [dirty, openFile, system]);
+    if (!choice) return;
+    shownRef.current = null;
+    setBlank(null);
+    setTarget(null);
+    setLoaded((last) => (last?.key === currentKey ? null : last));
+    if (choice.root === source?.root && choice.path === source.path) setReloadKey((k) => k + 1);
+  }, [dirty, openFile, system, source, currentKey]);
 
   const newDeck = useCallback(async () => {
     if (dirty) {
@@ -244,7 +257,9 @@ export function useDeckFile(): DeckFile {
       });
       if (!discard) return;
     }
-    setBlank({ forKey: sourceKey, store: DeckStore.blank() });
+    const next = DeckStore.blank();
+    shownRef.current = next;
+    setBlank({ forKey: sourceKey, store: next });
     setTarget({ forKey: sourceKey, file: null });
   }, [dirty, confirm, name, sourceKey]);
 

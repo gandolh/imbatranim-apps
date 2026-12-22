@@ -206,7 +206,7 @@ describe("this repo's own build", () => {
   }
 
   it("matches os/descriptor.template.json: one entry per app, its entry and styles emitted", () => {
-    type TemplateApp = { id: string; entry: string; styles: string[] };
+    type TemplateApp = { id: string; entry: string; styles: string[]; multiInstance: boolean };
     const template = JSON.parse(readFileSync(join(repoRoot, "os", "descriptor.template.json"), "utf8")) as {
       sharedKit: number;
       build: { install: string[]; command: string[]; output: string };
@@ -217,6 +217,7 @@ describe("this repo's own build", () => {
     for (const app of apps) {
       const entry = template.apps.find((a) => a.entry === `${app.name}/app.mjs`)!;
       expect(entry.id).toBe(`office-${app.name}`);
+      expect(entry.multiInstance, `${entry.id} gives a second file its own window`).toBe(true);
       expect(entry.styles, entry.id).toEqual(appStylePaths(app));
       for (const file of [entry.entry, ...entry.styles]) {
         expect(existsSync(join(out, file)), file).toBe(true);

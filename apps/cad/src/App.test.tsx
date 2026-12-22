@@ -12,6 +12,7 @@ import {
   fakeHost,
   renderWithSystem,
   settle,
+  type FakeSystem,
 } from "@imbatranim-office/shared/testing";
 import { App } from "./App";
 import { readDxf } from "./engine/dxf/read";
@@ -457,6 +458,190 @@ function askableServer(answer: () => Promise<typeof SERVER> = async () => SERVER
   return { request: vi.fn(answer) };
 }
 
+describe("which drawing is open, and which one a save writes", () => {
+  const A = "home:a.dxf";
+  const B = "home:b.dxf";
+  const kindsIn = (fake: FakeSystem, key: string) =>
+    readDxf(fake.files.get(key)!)
+      .doc.all()
+      .map((e) => e.kind);
+  const shownName = () => document.querySelector('[data-testid="cad-file-name"]')?.textContent;
+  const question = () => document.querySelector('[role="dialog"], [role="alertdialog"]')?.textContent ?? null;
+
+  async function openA(files: Record<string, string> = {}) {
+    const fake = createFakeSystem({
+      files: { [A]: SMALL_DXF, ...files },
+      intent: { root: "home", openPath: "a.dxf" },
+    });
+    renderWithSystem(<App windowId="window-1" host={fakeHost()} />, fake.system);
+    await settle();
+    return fake;
+  }
+
+  function drawCircle() {
+    typeLine("C");
+    typeLine("5,5");
+    typeLine("2");
+  }
+
+  async function press(label: string) {
+    clickButtonByLabel(label);
+    await settle();
+    await settle();
+  }
+
+  async function pick(fake: FakeSystem, path: string) {
+    fake.answerOpen(() => ({ root: "home", path }));
+    await press("Open… (DXF, DWG)");
+  }
+
+  async function saveAs(fake: FakeSystem, path: string) {
+    fake.answerSave(() => ({ root: "home", path }));
+    await press("Save as…");
+  }
+
+  async function ctrlS() {
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "s", ctrlKey: true, bubbles: true }));
+    });
+    await settle();
+  }
+
+  async function answer(label: string) {
+    clickButton(label);
+    await settle();
+    await settle();
+  }
+
+  function holdUploads(fake: FakeSystem) {
+    const upload = fake.system.fs.upload;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    fake.system.fs.upload = async (...args) => {
+      await held;
+      return upload(...args);
+    };
+    return async () => {
+      release();
+      await settle();
+      await settle();
+    };
+  }
+
+  it("opens the first file again after Save as, from the disk, and saves it without asking", async () => {
+    const fake = await openA();
+    drawCircle();
+    await saveAs(fake, "b.dxf");
+    expect(shownName()).toBe("b.dxf");
+
+    await pick(fake, "a.dxf");
+    expect(shownName()).toBe("a.dxf");
+
+    typeLine("L");
+    typeLine("0,0");
+    typeLine("1,1");
+    typeLine("");
+    await ctrlS();
+    expect(question()).toBeNull();
+    expect(shownName()).toBe("a.dxf");
+    expect(kindsIn(fake, A)).toEqual(["line", "line", "line"]);
+    expect(kindsIn(fake, B)).toEqual(["line", "line", "circle"]);
+  });
+
+  it("opens the first file again after New, without the edits that were discarded", async () => {
+    const fake = await openA();
+    drawCircle();
+    await press("New drawing");
+    await answer("Discard");
+    expect(shownName()).toBe("Drawing1.dxf");
+
+    await pick(fake, "a.dxf");
+    expect(shownName()).toBe("a.dxf");
+    await ctrlS();
+    expect(question()).toBeNull();
+    expect(kindsIn(fake, A)).toEqual(["line", "line"]);
+  });
+
+  it("asks about unsaved changes before it opens a second file or the same one again", async () => {
+    const fake = await openA({ "home:c.dxf": ONE_CIRCLE });
+    drawCircle();
+    for (const path of ["c.dxf", "a.dxf"]) {
+      await pick(fake, path);
+      expect(question(), path).toContain("a.dxf has unsaved changes");
+      await answer("Cancel");
+      expect(shownName(), path).toBe("a.dxf •");
+    }
+    expect(fake.dialogs).toEqual([]);
+
+    await pick(fake, "a.dxf");
+    await answer("Discard");
+    expect(shownName()).toBe("a.dxf");
+    await ctrlS();
+    expect(kindsIn(fake, A)).toEqual(["line", "line"]);
+  });
+
+  it.each([
+    ["the first file again", "a.dxf", ["line", "line", "circle"]],
+    ["a second file", "c.dxf", ["circle", "circle"]],
+  ])("keeps the name of %s, opened before Save as has finished", async (_, path, kinds) => {
+    const fake = await openA({ "home:c.dxf": ONE_CIRCLE });
+    const finishUpload = holdUploads(fake);
+    await saveAs(fake, "b.dxf");
+    await pick(fake, path);
+    await finishUpload();
+    expect(shownName()).toBe(path);
+
+    drawCircle();
+    await ctrlS();
+    expect(question()).toBeNull();
+    expect(kindsIn(fake, `home:${path}`)).toEqual(kinds);
+    expect(kindsIn(fake, B)).toEqual(["line", "line"]);
+  });
+
+  it("leaves a new drawing untitled when Save as of the one before finishes", async () => {
+    const fake = await openA();
+    const finishUpload = holdUploads(fake);
+    await saveAs(fake, "b.dxf");
+    await press("New drawing");
+    await finishUpload();
+    expect(shownName()).toBe("Drawing1.dxf");
+    drawCircle();
+    fake.answerSave(() => null);
+    await ctrlS();
+    expect(fake.dialogs.at(-1)?.kind).toBe("save");
+    expect(kindsIn(fake, B)).toEqual(["line", "line"]);
+  });
+
+  it("keeps a new drawing when the save of the one before asks, and the answer is Reload", async () => {
+    const fake = await openA();
+    await fake.system.fs.upload("home", "a.dxf", new TextEncoder().encode(ONE_CIRCLE), "a.dxf");
+    drawCircle();
+    const finishUpload = holdUploads(fake);
+    await ctrlS();
+    await press("New drawing");
+    await answer("Discard");
+    await finishUpload();
+    expect(question()).toContain("a.dxf changed on disk");
+    await answer("Reload from disk");
+    expect(shownName()).toBe("Drawing1.dxf");
+  });
+
+  it("opens a file whose edits are still being saved only once they are written", async () => {
+    const fake = await openA();
+    drawCircle();
+    const finishUpload = holdUploads(fake);
+    await ctrlS();
+    await pick(fake, "a.dxf");
+    await answer("Discard");
+    await finishUpload();
+    expect(shownName()).toBe("a.dxf");
+    drawCircle();
+    await ctrlS();
+    expect(question()).toBeNull();
+    expect(kindsIn(fake, A)).toEqual(["line", "line", "circle", "circle"]);
+  });
+});
+
 describe("CAD App with DWG", () => {
   afterEach(() => vi.unstubAllGlobals());
 
@@ -613,6 +798,24 @@ describe("CAD App with DWG", () => {
     act(() => fake.deliverIntent({ root: "home", openPath: "room.dwg" }));
     await until(() => view.container.querySelector('[data-testid="cad-file-name"]')?.textContent === "room.dwg");
     expect(server.request).toHaveBeenCalledTimes(2);
+  });
+
+  it("opens the same DWG when it is picked again after its converter did not start", async () => {
+    stubServer(() => ({ binary: gzipSync(SMALL_DXF), code: 1000 }));
+    const server = askableServer(() => Promise.reject(new Error("no room")));
+    const fake = createFakeSystem({
+      server,
+      files: { "home:plan.dwg": DWG },
+      intent: { root: "home", openPath: "plan.dwg" },
+    });
+    renderWithSystem(<App windowId="window-1" host={fakeHost()} />, fake.system);
+    await until(() => !!document.querySelector('[role="alert"]'));
+    server.request.mockImplementation(async () => SERVER);
+    fake.answerOpen(() => ({ root: "home", path: "plan.dwg" }));
+    clickButtonByLabel("Open… (DXF, DWG)");
+    await until(() => fake.titles.at(-1) === "plan.dwg");
+    expect(fake.titles.at(-1)).toBe("plan.dwg");
+    expect(document.querySelector('[role="alert"]')).toBeNull();
   });
 
   it("offers .dwg in the Open dialog when the desktop can start the server", async () => {

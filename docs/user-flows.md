@@ -44,8 +44,9 @@ the same there. A save never replaces a newer file without asking. Cancel writes
 so does a save that fails, for example with no network. If you were closing the window, it then stays open.
 
 Left out: a file that isn't a `.docx`, which Docs refuses with a button to open another, the same three answers while the
-window is closing, closing after a save that failed, find and zoom. Slides and CAD don't open a file again that the window was started
-with ([task 29](../corpus/briefs/todo/29-slides-and-cad-open-the-first-file-again.md)).
+window is closing, closing after a save that failed, find and zoom. Slides and CAD can open another file, or the same one
+again, in a window that has one: Slides puts it in a new window while this one has changes, CAD asks whether to discard
+them. A file that is still being saved is opened once it is written.
 
 ## Add a task, give it a date, move it to another list
 
@@ -116,7 +117,7 @@ stateDiagram-v2
   [*] --> s0
   s0 --> s1: the file is gone, or can't be read
   s0 --> s2: the first DWG in this window
-  s1 --> s0: you open another drawing
+  s1 --> s0: you open it again, or another drawing
   s2 --> s1: it doesn't start
   s2 --> s3: it starts
   s3 --> s1: not a DWG, over 50 MB or 60 seconds, unreadable, or the server is busy or gone
@@ -133,5 +134,4 @@ drawing says which AutoCAD version it came from. CAD can't write DWG, so Save as
 same folder. After that it is an ordinary DXF drawing. A `.dxf` opens without the server.
 
 Left out: a desktop that can't start the server at all, closing with unsaved changes (the first chart), and the entities
-CAD shows but can't edit. After "Try … again in a moment" the same file can't be opened again in that window: nothing
-happens, for the reason in [task 29](../corpus/briefs/todo/29-slides-and-cad-open-the-first-file-again.md).
+CAD shows but can't edit.

@@ -4,6 +4,7 @@ import type { SystemHandle } from "@imbatranim/ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   cleanupRendered,
+  clickButton,
   createFakeSystem,
   fakeHost,
   renderWithSystem,
@@ -138,6 +139,42 @@ describe("Sheets, as a kit app", () => {
     expect(engine.created).toHaveLength(0);
     expect(view.container.textContent).toContain("Excel 97-2003 file named .xlsx");
     expect(fake.notifications).toHaveLength(1);
+  });
+
+  it("reads a refused file again when it is picked again, once it is a workbook", async () => {
+    const fake = createFakeSystem({
+      files: { "home:Documents/renamed.xlsx": new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]) },
+      intent: { root: "home", openPath: "Documents/renamed.xlsx" },
+    });
+    renderWithSystem(<App windowId="window-1" host={fakeHost()} />, fake.system);
+    await openSheet();
+    await fake.system.fs.upload("home", "Documents/renamed.xlsx", new TextEncoder().encode("PK fake"), "renamed.xlsx");
+
+    fake.answerOpen(() => ({ root: "home", path: "Documents/renamed.xlsx" }));
+    clickButton("Open a spreadsheet instead");
+    await openSheet();
+    expect(engine.created).toHaveLength(1);
+    expect(engine.created[0].loaded).toEqual([{ id: "wb", name: "book" }]);
+  });
+
+  it("asks before saving over a workbook another window has saved, and Cancel keeps both", async () => {
+    engine.snapshot = () => Promise.resolve({ id: "wb", sheetOrder: [] });
+    const fake = createFakeSystem({
+      files: { "home:Documents/book.xlsx": "PK fake" },
+      intent: { root: "home", openPath: "Documents/book.xlsx" },
+    });
+    renderWithSystem(<App windowId="window-1" host={fakeHost()} />, fake.system);
+    await openSheet();
+    act(() => engine.created[0].edit());
+    await fake.system.fs.upload("home", "Documents/book.xlsx", new TextEncoder().encode("theirs"), "book.xlsx");
+
+    clickButton("Save");
+    await openSheet();
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain("changed on disk since you opened it");
+    clickButton("Cancel");
+    await openSheet();
+    expect(new TextDecoder().decode(fake.files.get("home:Documents/book.xlsx"))).toBe("theirs");
+    expect(fake.titles.at(-1)).toBe("book.xlsx •");
   });
 
   it("opens a .csv through the CSV parser, not the worker", async () => {

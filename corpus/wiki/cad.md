@@ -1,6 +1,6 @@
 ---
 summary: How CAD is built: the spike's picks and numbers (dxf-viewer's parser to read, @tarikjabiri/dxf to write, our own Canvas 2D renderer at 60 fps on 10k lines), the drawing model and its undo, the commands and their aliases, the snap and selection rules, files and exports, DWG through the suite server (Converting…, Save offers a .dxf in the untouched .dwg's folder, failures in a sentence), the harness, and the known gaps.
-updated: 2026-11-05
+updated: 2026-12-22
 ---
 
 # CAD
@@ -144,6 +144,10 @@ STRETCH and MOVE.
 (Overwrite, Reload from disk, Cancel), Save as through the OS dialog (opened in
 the drawing's folder since 2026-11-05), Ctrl+S,
 the dirty mark and the close guard. A binary DXF is refused with a sentence.
+Opening the file the window was started with reads it again (2026-12-22); the
+kit ignores a second pick of the same file, so the hook raises `reloadKey`
+itself. A read waits for a write that is under way, and a write that ends after
+another drawing was opened changes neither that drawing's name nor its version.
 On open, the history says which objects are kept as drawn; on save, a
 warning names anything converted or dropped. SVG and PDF exports run in
 `export.worker.ts` from a plain copy of the drawing: SVG in drawing units with

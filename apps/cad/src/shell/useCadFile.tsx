@@ -106,6 +106,8 @@ export function useCadFile(): CadFile {
   const [docVersion, setDocVersion] = useState(0);
   const diskVersionRef = useRef<string | null>(null);
   const reloadFromRef = useRef<FileTarget | null>(null);
+  const shownRef = useRef(editor);
+  const writingRef = useRef<Promise<unknown>>(Promise.resolve());
 
   useEffect(
     () =>
@@ -136,7 +138,7 @@ export function useCadFile(): CadFile {
     const label = fileName(source.path);
     setLoading(true);
     setError(null);
-    const read = system.fs.readWithVersion(source.root, source.path);
+    const read = writingRef.current.then(() => system.fs.readWithVersion(source.root, source.path));
     const askServer = async (size: number): Promise<string> => {
       if (serverRef.current) return serverRef.current;
       if (!system.server) throw new DwgOpenError("no-server", size);
@@ -185,6 +187,7 @@ export function useCadFile(): CadFile {
           const note = readNote(report);
           if (note) next.message(note);
           diskVersionRef.current = version;
+          shownRef.current = next;
           setEditor(next);
           setTarget({ root: source.root, path: source.path });
           setSavedVersion(doc.version);
@@ -218,17 +221,22 @@ export function useCadFile(): CadFile {
       const versionAtSave = editor.doc.version;
       const { bytes, report } = writeDxfBytes(editor.doc);
       const label = fileName(to.path);
-      const result = await saveOverRead(system.fs, { ...to, name: label }, bytes, expected, askConflict);
+      const write = saveOverRead(system.fs, { ...to, name: label }, bytes, expected, askConflict);
+      writingRef.current = write.catch(() => undefined);
+      const result = await write;
+      const shown = shownRef.current === editor;
       if (result.outcome === "cancel") return false;
       if (result.outcome === "reload") {
+        if (!shown) return false;
         reloadFromRef.current = to;
         setReloadKey((k) => k + 1);
         return false;
       }
-      diskVersionRef.current = result.version;
-      setSavedVersion(versionAtSave);
       const note = writeNote(report);
       if (note) system.notify({ level: "warning", title: "Saved with changes", body: `${label}: ${note}` });
+      if (!shown) return false;
+      diskVersionRef.current = result.version;
+      setSavedVersion(versionAtSave);
       return true;
     },
     [system, editor, askConflict],
@@ -246,10 +254,9 @@ export function useCadFile(): CadFile {
     const to = { root: choice.root, path: withDxf(choice.path) };
     setSaving(true);
     try {
-      if (await writeTo(to, undefined)) {
-        setTarget(to);
-        if (to.path !== choice.path) system.fs.recordRecent(to.root, to.path);
-      }
+      const shown = await writeTo(to, undefined);
+      if (to.path !== choice.path) system.fs.recordRecent(to.root, to.path);
+      if (shown) setTarget(to);
     } catch (err) {
       setError(reportFileFailure(system, "save", err, { noun: "drawing", name: fileName(to.path) }));
     } finally {
@@ -282,12 +289,14 @@ export function useCadFile(): CadFile {
 
   const open = useCallback(async () => {
     if (!(await discardOk())) return;
-    await openFile({ title: "Open drawing", extensions: system.server ? ["dxf", "dwg"] : ["dxf"] });
-  }, [discardOk, openFile, system]);
+    const choice = await openFile({ title: "Open drawing", extensions: system.server ? ["dxf", "dwg"] : ["dxf"] });
+    if (choice && choice.root === launched?.root && choice.path === launched.path) setReloadKey((k) => k + 1);
+  }, [discardOk, openFile, system, launched]);
 
   const newDrawing = useCallback(async () => {
     if (!(await discardOk())) return;
     const next = new Editor();
+    shownRef.current = next;
     setEditor(next);
     setTarget(null);
     setError(null);

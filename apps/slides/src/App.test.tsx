@@ -9,6 +9,7 @@ import {
   fakeHost,
   renderWithSystem,
   settle,
+  type FakeSystem,
 } from "@imbatranim-office/shared/testing";
 import { App } from "./App";
 import { Deck } from "./engine/deck";
@@ -160,6 +161,184 @@ describe("Slides", () => {
     await settle();
     expect(fake.dialogs.at(-1)?.kind).toBe("save");
     expect(fake.dialogs.at(-1)?.options.startIn).toBeUndefined();
+  });
+
+  describe("which file is open, and which one a save writes", () => {
+    const A = "home:decks/anim.pptx";
+    const B = "home:decks/copy.pptx";
+    const title = (fake: FakeSystem) => fake.titles.at(-1);
+    const slidesIn = (fake: FakeSystem, key: string) => Deck.open(fake.files.get(key)!).slides().length;
+    const question = () => document.querySelector('[role="dialog"], [role="alertdialog"]')?.textContent ?? null;
+
+    function edit(label: "Delete slide" | "Duplicate slide") {
+      if (document.querySelector('[aria-label="Show format panel"]')) press("Show format panel");
+      press(label);
+    }
+
+    async function pick(fake: FakeSystem, path: string, label = "Open") {
+      fake.answerOpen(() => ({ root: "home", path }));
+      press(label);
+      await settle();
+      await settle();
+    }
+
+    async function saveAs(fake: FakeSystem, path: string) {
+      fake.answerSave(() => ({ root: "home", path }));
+      press("Save as…");
+      await settle();
+    }
+
+    async function ctrlS() {
+      act(() => {
+        document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "s", ctrlKey: true, bubbles: true }));
+      });
+      await settle();
+    }
+
+    async function startNew() {
+      press("New presentation");
+      await settle();
+      if (question() !== null) clickButton("Discard");
+      await settle();
+    }
+
+    function holdUploads(fake: FakeSystem) {
+      const upload = fake.system.fs.upload;
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      fake.system.fs.upload = async (...args) => {
+        await held;
+        return upload(...args);
+      };
+      return async () => {
+        release();
+        await settle();
+        await settle();
+      };
+    }
+
+    it("opens the first file again after Save as, from the disk, and saves it without asking", async () => {
+      const { fake, view } = await open();
+      edit("Duplicate slide");
+      await saveAs(fake, "decks/copy.pptx");
+      expect(title(fake)).toBe("copy.pptx");
+
+      await pick(fake, "decks/anim.pptx");
+      expect(title(fake)).toBe("anim.pptx");
+      expect(view.container.textContent).toContain("Slide 1 of 6");
+
+      edit("Delete slide");
+      await ctrlS();
+      expect(question()).toBeNull();
+      expect(title(fake)).toBe("anim.pptx");
+      expect([slidesIn(fake, A), slidesIn(fake, B)]).toEqual([5, 7]);
+    });
+
+    it("opens the first file again after New, without the edits that were discarded", async () => {
+      const { fake, view } = await open();
+      edit("Delete slide");
+      await startNew();
+      await saveAs(fake, "decks/new.pptx");
+      expect(title(fake)).toBe("new.pptx");
+
+      await pick(fake, "decks/anim.pptx");
+      expect(title(fake)).toBe("anim.pptx");
+      expect(view.container.textContent).toContain("Slide 1 of 6");
+
+      edit("Duplicate slide");
+      await ctrlS();
+      expect(question()).toBeNull();
+      expect([slidesIn(fake, A), slidesIn(fake, "home:decks/new.pptx")]).toEqual([7, 1]);
+    });
+
+    it("keeps unsaved work in this window and opens the picked file in another, the same file too", async () => {
+      const { fake, view } = await open();
+      edit("Delete slide");
+      await pick(fake, "decks/other.pptx");
+      await pick(fake, "decks/anim.pptx");
+      expect(fake.openedApps).toEqual([
+        { appId: "office-slides", payload: { root: "home", openPath: "decks/other.pptx" } },
+        { appId: "office-slides", payload: { root: "home", openPath: "decks/anim.pptx" } },
+      ]);
+      expect(title(fake)).toBe("anim.pptx •");
+      expect(view.container.textContent).toContain("Slide 1 of 5");
+    });
+
+    it("doesn't show the last deck under the first file's name when that file can't be read", async () => {
+      const { fake, view } = await open({ [A]: fixture("anim.pptx"), "home:decks/broken.pptx": "just text" });
+      edit("Duplicate slide");
+      await saveAs(fake, "decks/copy.pptx");
+      await pick(fake, "decks/broken.pptx");
+      fake.files.delete(A);
+      await pick(fake, "decks/anim.pptx", "Open a .pptx instead");
+      expect(view.container.querySelector("[role=application]")).toBeNull();
+      await ctrlS();
+      expect(fake.files.has(A)).toBe(false);
+    });
+
+    it("keeps the first file's name when it is opened again before Save as has finished", async () => {
+      const { fake, view } = await open();
+      const finishUpload = holdUploads(fake);
+      await saveAs(fake, "decks/copy.pptx");
+      await pick(fake, "decks/anim.pptx");
+      await finishUpload();
+      expect(title(fake)).toBe("anim.pptx");
+      expect(view.container.textContent).toContain("Slide 1 of 6");
+
+      edit("Delete slide");
+      await ctrlS();
+      expect(question()).toBeNull();
+      expect([slidesIn(fake, A), slidesIn(fake, B)]).toEqual([5, 6]);
+    });
+
+    it("leaves a new presentation untitled when Save as of the one before finishes", async () => {
+      const { fake } = await open();
+      const finishUpload = holdUploads(fake);
+      await saveAs(fake, "decks/copy.pptx");
+      await startNew();
+      await finishUpload();
+      expect(title(fake)).toBe("Untitled.pptx •");
+      expect(slidesIn(fake, B)).toBe(6);
+    });
+
+    it("keeps a new presentation when the save of the one before asks, and the answer is Reload", async () => {
+      const { fake } = await open();
+      await fake.system.fs.upload("home", "decks/anim.pptx", fixture("anim.pptx"), "anim.pptx");
+      edit("Delete slide");
+      const finishUpload = holdUploads(fake);
+      await ctrlS();
+      await startNew();
+      await finishUpload();
+      expect(question()).toContain("anim.pptx changed on disk");
+      clickButton("Reload from disk");
+      await settle();
+      expect(title(fake)).toBe("Untitled.pptx •");
+    });
+
+    it("opens a file that is still being saved only once it is written", async () => {
+      const { fake } = await open();
+      const finishUpload = holdUploads(fake);
+      await ctrlS();
+      await pick(fake, "decks/anim.pptx");
+      await finishUpload();
+      edit("Delete slide");
+      await ctrlS();
+      expect(question()).toBeNull();
+      expect(slidesIn(fake, A)).toBe(5);
+    });
+
+    it("hands a file with edits on their way to another window only once they are written", async () => {
+      const { fake } = await open();
+      edit("Delete slide");
+      const finishUpload = holdUploads(fake);
+      await ctrlS();
+      await pick(fake, "decks/anim.pptx");
+      expect(fake.openedApps).toEqual([]);
+      await finishUpload();
+      expect(slidesIn(fake, A)).toBe(5);
+      expect(fake.openedApps).toHaveLength(1);
+      expect(title(fake)).toBe("anim.pptx");
+    });
   });
 
   it("starts a new presentation from an empty window, untitled and unsaved", async () => {

@@ -23,17 +23,21 @@ are not pushed; brief numbering restarted at 01 on 2026-11-02 (see
 - **CAD** (2026-10-22, DWG 2026-10-28). DXF read and write, our own Canvas 2D
   renderer; TRIM and EXTEND take the short stub at a corner; `.dwg` opens
   through the suite's server; Save on it offers the `.dxf` in its folder, and
-  Save as opens in the drawing's folder (2026-11-05) ([cad.md](cad.md)).
+  Save as opens in the drawing's folder (2026-11-05); the first file opens
+  again from the disk (2026-12-22) ([cad.md](cad.md)).
 - **The server** (2026-11-12). In the house code structure: `server.ts`,
   `config.ts`, `features/health` and `features/dwg`, one error handler, the zod
   provider on `/health`; the start command is now `node server/src/server.ts`,
   so the OS's catalog copy needs a re-pin to this commit with the new command.
   Closing the server kills a running conversion's child (2026-11-15).
 - **Slides** (2026-10-22, walked 2026-10-27). Edits patch the package in
-  place; untouched parts stay byte identical ([slides.md](slides.md)).
+  place; untouched parts stay byte identical; the first file opens again from
+  the disk, and a save that ends late can't rename the deck opened after it
+  (2026-12-22) ([slides.md](slides.md)).
 - **Sheets** (2026-10-22, walked 2026-10-27). Formulas in a worker and sheets
   sized past row 1000 (both 2026-10-28); a save waits for the first
-  calculation (2026-11-05) ([sheets-app.md](sheets-app.md)).
+  calculation (2026-11-05); a refused file picked again is read again
+  (2026-12-22) ([sheets-app.md](sheets-app.md)).
 - **PDF** (2026-10-22, walked 2026-10-28). PDF Viewer and norPDF in one app;
   first page 574 ms against PDF Viewer's 534 in the OS ([pdf.md](pdf.md)).
 

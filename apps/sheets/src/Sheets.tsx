@@ -31,7 +31,6 @@ export function Sheets({ windowId: _windowId }: { windowId: string }) {
 
   const { openFile } = useFileDialog();
   const { confirm, confirmDialog } = useConfirm();
-  const pickFile = () => void openFile({ extensions: ["xlsx", "csv"] });
   const containerRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<SheetEngine | null>(null);
   const [loading, setLoading] = useState(true);
@@ -42,6 +41,10 @@ export function Sheets({ windowId: _windowId }: { windowId: string }) {
   const [lossy, setLossy] = useState<LossyFeature[]>([]);
   const diskVersionRef = useRef<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const pickFile = async () => {
+    const choice = await openFile({ extensions: ["xlsx", "csv"] });
+    if (choice && choice.root === source?.root && choice.path === source.path) setReloadKey((k) => k + 1);
+  };
   const { ask: askConflict, dialog: conflictDialog } = useFileConflict();
 
   const name = source ? fileName(source.path, "workbook.xlsx") : "";
@@ -220,7 +223,7 @@ export function Sheets({ windowId: _windowId }: { windowId: string }) {
           size="sm"
           variant="primary"
           className="text-control h-[32px] gap-[8px] px-[12px] font-semibold"
-          onClick={pickFile}
+          onClick={() => void pickFile()}
         >
           Open a spreadsheet instead
         </Button>
@@ -237,7 +240,7 @@ export function Sheets({ windowId: _windowId }: { windowId: string }) {
           size="sm"
           variant="primary"
           className="text-control h-[32px] gap-[8px] px-[12px] font-semibold"
-          onClick={pickFile}
+          onClick={() => void pickFile()}
         >
           Open a spreadsheet
         </Button>
