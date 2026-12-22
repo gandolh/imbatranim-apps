@@ -786,3 +786,7 @@ b423194. `vendor/house-style/` synced to 1.10.0; `check` calls `vendor/house-sty
 ## [2026-12-22] security | Vite 8.3.8
 
 From 8.3.5. GHSA-p4f5-76q4-ffq7 (critical): a dev server reachable from the network could be made to run code. Only the dev server and the build use Vite, so nothing needs a deploy. `npm run check` passes.
+
+## [2026-12-22] todo | Task 28 filed: a checked model of the apps' data store, and charts of the main flows
+
+My-personal-skills read this repo for code whose steps can happen in more than one order. What qualifies: the data store. The reading left two suspicions, none run yet. The brief also asks for `docs/user-flows.md` and takes house-style 1.11.0. See [the brief](briefs/todo/28-a-checked-model-of-the-apps-data-store.md).
