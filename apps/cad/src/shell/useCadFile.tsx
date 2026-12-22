@@ -108,6 +108,7 @@ export function useCadFile(): CadFile {
   const reloadFromRef = useRef<FileTarget | null>(null);
   const shownRef = useRef(editor);
   const writingRef = useRef<Promise<unknown>>(Promise.resolve());
+  const cancelOpenRef = useRef<() => void>(() => undefined);
 
   useEffect(
     () =>
@@ -135,6 +136,9 @@ export function useCadFile(): CadFile {
       return;
     }
     let cancelled = false;
+    cancelOpenRef.current = () => {
+      cancelled = true;
+    };
     const label = fileName(source.path);
     setLoading(true);
     setError(null);
@@ -295,6 +299,10 @@ export function useCadFile(): CadFile {
 
   const newDrawing = useCallback(async () => {
     if (!(await discardOk())) return;
+    cancelOpenRef.current();
+    setLoading(false);
+    setConverting(false);
+    setStartingServer(false);
     const next = new Editor();
     shownRef.current = next;
     setEditor(next);

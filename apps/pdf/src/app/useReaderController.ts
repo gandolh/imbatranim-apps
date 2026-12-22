@@ -103,6 +103,7 @@ export function useReaderController(): ReaderController {
   }, []);
   const editCount = useCallback(() => editCountRef.current, []);
   const markSaved = useCallback(() => setDirty(false), []);
+  const openCount = useCallback(() => openIdRef.current, []);
   const reportPainted = useCallback(() => setPainted(true), []);
   const setSavedVersion = useCallback((version: string | null) => {
     setSaveTarget((t) => (t ? { ...t, version } : t));
@@ -382,6 +383,7 @@ export function useReaderController(): ReaderController {
       markDirty,
       editCount,
       markSaved,
+      openCount,
       loading,
       error,
       currentPage,
@@ -433,6 +435,7 @@ export function useReaderController(): ReaderController {
       markDirty,
       editCount,
       markSaved,
+      openCount,
       loading,
       error,
       currentPage,

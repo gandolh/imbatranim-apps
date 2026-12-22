@@ -329,6 +329,50 @@ describe("PDF, as a kit app", () => {
     expect(fake.titles.at(-1)).toBe("report.pdf •");
   });
 
+  it("leaves the next document's version alone when a save of the one before ends late", async () => {
+    const other = "Documents/other.pdf";
+    const fake = createFakeSystem({
+      files: { [`home:${PATH}`]: await pdfBytes(), [`home:${other}`]: await pdfBytes(2) },
+      intent: opened,
+    });
+    renderWithSystem(<App windowId="window-1" host={fakeHost()} />, fake.system);
+    await openDocument();
+    type((await openForms(2))[0], "First");
+
+    const upload = fake.system.fs.upload;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let started = false;
+    fake.system.fs.upload = async (...args) => {
+      started = true;
+      await held;
+      return upload(...args);
+    };
+    press("s");
+    await until(() => started, "the upload");
+    fake.system.fs.upload = upload;
+
+    fake.answerOpen(() => ({ root: "home", path: other }));
+    act(() => buttonLabelled("Open PDF").click());
+    await settle();
+    clickButton("Don't Save");
+    await until(() => fake.titles.at(-1) === "other.pdf", "the second document");
+    await openDocument();
+    release();
+    await settle();
+    await settle();
+
+    type((await openForms(2))[0], "Second");
+    press("s");
+    await until(
+      () => fake.titles.at(-1) === "other.pdf" || !!document.querySelector('[role="dialog"]'),
+      "the second save",
+    );
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    const saved = await PDFDocument.load(fake.files.get(`home:${other}`)!);
+    expect(saved.getForm().getTextField("applicant").getText()).toBe("Second");
+  });
+
   it("offers its own Open button that uses the OS's dialog, never a file input", async () => {
     const fake = createFakeSystem();
     const pickOpen = vi.spyOn(fake.system.fs, "pickOpen");

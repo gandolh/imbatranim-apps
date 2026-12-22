@@ -315,6 +315,30 @@ describe("Slides", () => {
       expect(title(fake)).toBe("Untitled.pptx •");
     });
 
+    it.each([
+      ["a deck saved elsewhere", { [A]: fixture("anim.pptx") }, opened, "copy.pptx", 7],
+      ["a new deck saved for the first time", {}, null, "new.pptx", 1],
+    ])("reloads %s from the file it was saved to", async (_, files, intent, saved, slides) => {
+      const { fake, view } = await open(files, intent);
+      if (intent) edit("Duplicate slide");
+      else await startNew();
+      await saveAs(fake, `decks/${saved}`);
+      const onDisk = fake.files.get(`home:decks/${saved}`)!;
+      await fake.system.fs.upload("home", `decks/${saved}`, onDisk, saved);
+      edit("Duplicate slide");
+      await ctrlS();
+      clickButton("Reload from disk");
+      await settle();
+      await settle();
+      expect(title(fake)).toBe(saved);
+      expect(view.container.textContent).toContain(`Slide 1 of ${slides}`);
+
+      edit("Duplicate slide");
+      await ctrlS();
+      expect(question()).toBeNull();
+      expect(slidesIn(fake, `home:decks/${saved}`)).toBe(slides + 1);
+    });
+
     it("opens a file that is still being saved only once it is written", async () => {
       const { fake } = await open();
       const finishUpload = holdUploads(fake);

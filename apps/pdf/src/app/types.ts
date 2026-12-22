@@ -50,6 +50,8 @@ export interface ReaderController {
   markDirty: () => void;
   editCount: () => number;
   markSaved: () => void;
+  /** Goes up each time another document starts to open. */
+  openCount: () => number;
   loading: boolean;
   error: string | null;
 

@@ -626,6 +626,25 @@ describe("which drawing is open, and which one a save writes", () => {
     expect(shownName()).toBe("Drawing1.dxf");
   });
 
+  it("keeps a new drawing when the one that was still opening arrives", async () => {
+    const fake = createFakeSystem({ files: { [A]: SMALL_DXF }, intent: { root: "home", openPath: "a.dxf" } });
+    const read = fake.system.fs.readWithVersion.bind(fake.system.fs);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    fake.system.fs.readWithVersion = async (root, path) => {
+      await held;
+      return read(root, path);
+    };
+    renderWithSystem(<App windowId="window-1" host={fakeHost()} />, fake.system);
+    await settle();
+    await press("New drawing");
+    release();
+    await settle();
+    await settle();
+    expect(shownName()).toBe("Drawing1.dxf");
+    expect(document.body.textContent).not.toContain("Opening drawing");
+  });
+
   it("opens a file whose edits are still being saved only once they are written", async () => {
     const fake = await openA();
     drawCircle();

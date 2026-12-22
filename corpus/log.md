@@ -822,3 +822,7 @@ A task stays in the file it was added to and gets a `listId` when it is on anoth
 ## [2026-12-22] done | Task 29: Slides and CAD open the first file again
 
 The kit ignores a second pick of the file a window was started with, so both apps now read it again themselves, as PDF does, and Sheets does so for a file it had refused. A save that ends after another file was opened, or a new one begun, no longer gives that one its name and version, which sent the next save over the wrong file; a read waits for a write that is under way. Docs had nothing to repair. See [the brief](briefs/done/29-slides-and-cad-open-the-first-file-again.md), [slides.md](wiki/slides.md) and [cad.md](wiki/cad.md).
+
+## [2026-12-22] fix | Reload, New and a late save leave the right document
+
+Three faults left beside brief 29's, each shown by a test before the fix. In Slides, "Reload from disk" after Save As read the file the window was opened with, and in a new deck saved for the first time it emptied the deck; it now reads the file saved to. In CAD, New did not stop a drawing that was still opening, which then replaced the new one. In PDF, a save that ended after another document was open wrote its version onto that one, whose next save then asked about a change nobody made.

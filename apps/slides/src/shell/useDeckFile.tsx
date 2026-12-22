@@ -64,6 +64,9 @@ export function useDeckFile(): DeckFile {
     [target, sourceKey, source],
   );
 
+  const [reloadFrom, setReloadFrom] = useState<{ forKey: string | null; file: FileChoice } | null>(null);
+  const reading: FileChoice | null = reloadFrom && reloadFrom.forKey === sourceKey ? reloadFrom.file : source;
+
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [blank, setBlank] = useState<{ forKey: string | null; store: DeckStore } | null>(null);
   const [failure, setFailure] = useState<{
@@ -82,19 +85,19 @@ export function useDeckFile(): DeckFile {
   }, []);
 
   const name = file ? fileName(file.path, "presentation.pptx") : UNTITLED;
-  const refusal = source ? unsupportedReason(source.path) : null;
+  const refusal = reading ? unsupportedReason(reading.path) : null;
 
   useEffect(() => {
-    if (!source || !refusal) return;
-    reportFileRefusal(system, refusal, { name: fileName(source.path) });
-  }, [system, source, refusal]);
+    if (!reading || !refusal) return;
+    reportFileRefusal(system, refusal, { name: fileName(reading.path) });
+  }, [system, reading, refusal]);
 
   useEffect(() => {
-    if (!source || refusal) return;
-    const key = `${source.root}:${source.path}#${reloadKey}`;
+    if (!reading || refusal) return;
+    const key = `${reading.root}:${reading.path}#${reloadKey}`;
     let cancelled = false;
-    const docName = fileName(source.path, "presentation.pptx");
-    const read = () => system.fs.readWithVersion(source.root, source.path);
+    const docName = fileName(reading.path, "presentation.pptx");
+    const read = () => system.fs.readWithVersion(reading.root, reading.path);
     writingRef.current.then(read).then(
       ({ bytes, version }) => {
         if (cancelled) return;
@@ -139,9 +142,9 @@ export function useDeckFile(): DeckFile {
     return () => {
       cancelled = true;
     };
-  }, [system, source, refusal, reloadKey]);
+  }, [system, reading, refusal, reloadKey]);
 
-  const currentKey = source ? `${source.root}:${source.path}#${reloadKey}` : null;
+  const currentKey = reading ? `${reading.root}:${reading.path}#${reloadKey}` : null;
   const store: DeckStore | null =
     blank && blank.forKey === sourceKey ? blank.store : loaded && loaded.key === currentKey ? loaded.store : null;
 
@@ -153,11 +156,11 @@ export function useDeckFile(): DeckFile {
 
   const state: DeckFileState = useMemo(() => {
     if (store) return { kind: "open", store };
-    if (source && refusal) return { kind: "refused", name, message: refusal };
+    if (reading && refusal) return { kind: "refused", name, message: refusal };
     if (failure && failure.key === currentKey) return { kind: failure.kind, name, message: failure.message };
-    if (source) return { kind: "loading", name };
+    if (reading) return { kind: "loading", name };
     return { kind: "empty" };
-  }, [store, source, refusal, failure, currentKey, name]);
+  }, [store, reading, refusal, failure, currentKey, name]);
 
   const saveAs = useCallback(async () => {
     if (!store || saving) return;
@@ -209,7 +212,7 @@ export function useDeckFile(): DeckFile {
       if (result.outcome === "cancel" || shownRef.current !== store) return;
       if (result.outcome === "reload") {
         shownRef.current = null;
-        setTarget(null);
+        setReloadFrom({ forKey: sourceKey, file });
         setBlank(null);
         setReloadKey((k) => k + 1);
         return;
@@ -220,7 +223,7 @@ export function useDeckFile(): DeckFile {
     } finally {
       setSaving(false);
     }
-  }, [store, saving, file, saveAs, system, name, askConflict]);
+  }, [store, saving, file, sourceKey, saveAs, system, name, askConflict]);
 
   useSaveHotkey(save);
   const unsavedDialog = useUnsavedGuard(dirty, state.kind === "empty" ? "" : name, save);
@@ -243,6 +246,7 @@ export function useDeckFile(): DeckFile {
     shownRef.current = null;
     setBlank(null);
     setTarget(null);
+    setReloadFrom(null);
     setLoaded((last) => (last?.key === currentKey ? null : last));
     if (choice.root === source?.root && choice.path === source.path) setReloadKey((k) => k + 1);
   }, [dirty, openFile, system, source, currentKey]);

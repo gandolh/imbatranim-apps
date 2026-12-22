@@ -37,6 +37,7 @@ export function EditorProvider({ children }: { children: ReactNode }): JSX.Eleme
     markDirty,
     markSaved,
     editCount,
+    openCount,
   } = ctrl;
   const { ask: askConflict, dialog: conflictDialog } = useFileConflict();
 
@@ -94,12 +95,14 @@ export function EditorProvider({ children }: { children: ReactNode }): JSX.Eleme
     if (!doc || !dirty) return;
     setBusy(true);
     const editsBefore = editCount();
+    const openedAs = openCount();
+    const stillOpen = () => openCount() === openedAs;
     try {
       const bytes = await doc.save();
       await reloadDocument();
       setAddedIds(new Set());
       const settled = () => {
-        if (editCount() === editsBefore) markSaved();
+        if (stillOpen() && editCount() === editsBefore) markSaved();
       };
       if (!saveTarget) {
         downloadBytes(bytes, docName);
@@ -120,10 +123,10 @@ export function EditorProvider({ children }: { children: ReactNode }): JSX.Eleme
       );
       if (result.outcome === "cancel") return;
       if (result.outcome === "reload") {
-        await openFromOs(saveTarget);
+        if (stillOpen()) await openFromOs(saveTarget);
         return;
       }
-      setSavedVersion(result.version);
+      if (stillOpen()) setSavedVersion(result.version);
       settled();
       system.notify({
         level: "success",
@@ -143,6 +146,7 @@ export function EditorProvider({ children }: { children: ReactNode }): JSX.Eleme
     reloadDocument,
     markSaved,
     editCount,
+    openCount,
     setSavedVersion,
     openFromOs,
     askConflict,
