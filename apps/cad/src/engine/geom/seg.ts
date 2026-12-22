@@ -20,25 +20,6 @@ export const arcStart = (s: ArcSeg): Vec => polar(s.c, s.r, s.start);
 export const arcEnd = (s: ArcSeg): Vec => polar(s.c, s.r, s.end);
 export const arcMid = (s: ArcSeg): Vec => polar(s.c, s.r, s.start + sweepOf(s.start, s.end) / 2);
 
-export function segStart(s: Seg): Vec | null {
-  return s.kind === "line" ? s.a : s.kind === "arc" ? arcStart(s) : null;
-}
-export function segEnd(s: Seg): Vec | null {
-  return s.kind === "line" ? s.b : s.kind === "arc" ? arcEnd(s) : null;
-}
-
-export function segLength(s: Seg): number {
-  if (s.kind === "line") return dist(s.a, s.b);
-  if (s.kind === "circle") return TAU * s.r;
-  return s.r * sweepOf(s.start, s.end);
-}
-
-export function tangentAt(s: LineSeg | ArcSeg, which: "start" | "end"): Vec {
-  if (s.kind === "line") return norm(sub(s.b, s.a));
-  const a = which === "start" ? s.start : s.end;
-  return { x: -Math.sin(a), y: Math.cos(a) };
-}
-
 export function bulgeSeg(p1: Vec, p2: Vec, b: number): LineSeg | ArcSeg {
   const d = dist(p1, p2);
   if (Math.abs(b) < 1e-12 || d < EPS) return { kind: "line", a: p1, b: p2 };
@@ -51,11 +32,6 @@ export function bulgeSeg(p1: Vec, p2: Vec, b: number): LineSeg | ArcSeg {
   return b > 0
     ? { kind: "arc", c, r, start: normAngle(a1), end: normAngle(a2) }
     : { kind: "arc", c, r, start: normAngle(a2), end: normAngle(a1) };
-}
-
-export function arcBulge(s: ArcSeg, reversed: boolean): number {
-  const b = Math.tan(sweepOf(s.start, s.end) / 4);
-  return reversed ? -b : b;
 }
 
 export function arcThrough(p1: Vec, p2: Vec, p3: Vec): ArcSeg | null {
@@ -118,11 +94,6 @@ export function arcParam(s: ArcSeg, a: number): number {
   return rel > sweep + 1e-12 ? (rel - TAU) / sweep : rel / sweep;
 }
 
-export function pointAtParam(s: LineSeg | ArcSeg, t: number): Vec {
-  if (s.kind === "line") return { x: s.a.x + (s.b.x - s.a.x) * t, y: s.a.y + (s.b.y - s.a.y) * t };
-  return polar(s.c, s.r, s.start + sweepOf(s.start, s.end) * t);
-}
-
 export function paramOf(s: LineSeg | ArcSeg, p: Vec): number {
   if (s.kind === "line") {
     const d = sub(s.b, s.a);
@@ -130,18 +101,6 @@ export function paramOf(s: LineSeg | ArcSeg, p: Vec): number {
     return l2 < EPS * EPS ? 0 : dot(sub(p, s.a), d) / l2;
   }
   return arcParam(s, angleOf(sub(p, s.c)));
-}
-
-export function subSeg(s: LineSeg | ArcSeg, t0: number, t1: number): LineSeg | ArcSeg {
-  if (s.kind === "line") return { kind: "line", a: pointAtParam(s, t0), b: pointAtParam(s, t1) };
-  const sweep = sweepOf(s.start, s.end);
-  return {
-    kind: "arc",
-    c: s.c,
-    r: s.r,
-    start: normAngle(s.start + sweep * t0),
-    end: normAngle(s.start + sweep * t1),
-  };
 }
 
 export function lineLine(a1: Vec, b1: Vec, a2: Vec, b2: Vec): Vec | null {

@@ -1,4 +1,4 @@
-import { css, rgbaToHex, type Rgba } from "../engine/color";
+import { rgbaToHex, type Rgba } from "../engine/color";
 import type { Paragraph, Run, RunStyle, TextBody } from "../engine/model";
 import type { EditParagraph, EditRun, RunFormat } from "../engine/textEdit";
 import type { XmlElement } from "../engine/xml";
@@ -265,8 +265,4 @@ function unchanged(runs: EditRun[], para: Paragraph): boolean {
     if (o.kind === "field") return r.field === o.el;
     return !r.br && !r.field && r.text === o.text && r.base === o.rPr;
   });
-}
-
-export function runColor(style: RunStyle): string {
-  return css(style.color);
 }

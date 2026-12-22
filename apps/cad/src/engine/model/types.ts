@@ -92,8 +92,6 @@ export type Entity =
   | PointEntity
   | ForeignEntity;
 
-export type EntityKind = Entity["kind"];
-
 export type EntityShape = Entity extends infer E ? (E extends Entity ? Omit<E, keyof EntityProps> : never) : never;
 
 export type Layer = {

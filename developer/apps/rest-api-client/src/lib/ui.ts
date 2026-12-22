@@ -23,12 +23,3 @@ export function statusToken(status: number): string {
   if (status >= 300 && status < 400) return "text-secondary";
   return "text-error";
 }
-
-export function headersToRecord(rows: HeaderRow[]): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const row of rows) {
-    const name = row.name.trim();
-    if (row.enabled && name) out[name] = row.value;
-  }
-  return out;
-}

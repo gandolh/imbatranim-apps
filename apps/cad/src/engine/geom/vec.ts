@@ -12,10 +12,6 @@ export const cross = (a: Vec, b: Vec): number => a.x * b.y - a.y * b.x;
 export const len = (a: Vec): number => Math.hypot(a.x, a.y);
 export const dist = (a: Vec, b: Vec): number => Math.hypot(a.x - b.x, a.y - b.y);
 export const mid = (a: Vec, b: Vec): Vec => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
-export const lerp = (a: Vec, b: Vec, t: number): Vec => ({
-  x: a.x + (b.x - a.x) * t,
-  y: a.y + (b.y - a.y) * t,
-});
 export const perp = (a: Vec): Vec => ({ x: -a.y, y: a.x });
 export const angleOf = (a: Vec): number => Math.atan2(a.y, a.x);
 export const angleFrom = (from: Vec, to: Vec): number => Math.atan2(to.y - from.y, to.x - from.x);
@@ -36,8 +32,6 @@ export function rotate(v: Vec, a: number): Vec {
   return { x: v.x * c - v.y * s, y: v.x * s + v.y * c };
 }
 
-export const rotateAbout = (p: Vec, center: Vec, a: number): Vec => add(center, rotate(sub(p, center), a));
-
 export const near = (a: Vec, b: Vec, tol = EPS): boolean => dist(a, b) <= tol;
 
 export function normAngle(a: number): number {
@@ -47,9 +41,3 @@ export function normAngle(a: number): number {
 
 export const toRadians = (deg: number): number => (deg * Math.PI) / 180;
 export const toDegrees = (rad: number): number => (rad * 180) / Math.PI;
-
-export function tolFor(...values: number[]): number {
-  let m = 1;
-  for (const v of values) m = Math.max(m, Math.abs(v));
-  return EPS * m;
-}

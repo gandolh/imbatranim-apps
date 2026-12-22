@@ -22,10 +22,6 @@ function reportFailure(system: SystemHandle, actionName: string): void {
   });
 }
 
-export function peekGroups(): BookmarkGroup[] {
-  return bookmarkStore.get() ?? [];
-}
-
 export function useBookmarkGroupsQuery(): {
   data: BookmarkGroup[] | undefined;
   isPending: boolean;

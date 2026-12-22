@@ -101,10 +101,6 @@ export function useCreateListMutation() {
   return useChange((s, name: string) => ops.createList(s, name), "create that list");
 }
 
-export function useRenameListMutation() {
-  return useChange((s, { id, name }: { id: number; name: string }) => ops.renameList(s, id, name), "rename that list");
-}
-
 export function useDeleteListMutation() {
   return useChange((s, id: number) => ops.deleteList(s, id), "delete that list");
 }

@@ -800,7 +800,7 @@ before it became a brief. Nothing was built.
   after Save As, opening the first file did nothing, and a save could overwrite it with the other deck.
 - [Task 30](briefs/todo/30-compare-with-head-opens-the-right-file.md), Compare with HEAD opens the right file: with a
   subfolder open, Compare looked for `proj/sub/sub/f`.
-- [Task 31](briefs/todo/31-exports-nobody-uses-go.md), Exports nobody uses go: eighteen names that appear in no other
+- [Task 31](briefs/done/31-exports-nobody-uses-go.md), Exports nobody uses go: eighteen names that appear in no other
   place, half of them CAD's geometry helpers.
 
 ## [2026-12-22] done | Dependencies: faulty packages moved
@@ -830,3 +830,7 @@ Three faults left beside brief 29's, each shown by a test before the fix. In Sli
 ## [2026-12-22] done | Task 34: a task that couldn't be added keeps its words
 
 `mutate` has an `onError` that runs after the notice, and Todo uses it to put the words back into the line when it is still empty. See [the brief](briefs/done/34-a-task-that-couldnt-be-added-keeps-its-words.md).
+
+## [2026-12-22] done | Task 31: exports nobody uses go
+
+Eighteen exports with no user are deleted, with `pointAtParam` and Todo's `renameList` behind them. Todo has no way to rename a list; whether it should is a question for the owner. See [the brief](briefs/done/31-exports-nobody-uses-go.md).

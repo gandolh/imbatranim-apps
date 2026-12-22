@@ -51,3 +51,17 @@ All settled. None is open.
 
 - None of the names is left, except where the file itself uses it.
 - `npm run check` exits 0. Nothing to deploy on its own.
+
+## Outcome
+
+Built 2026-12-22, in the commit whose subject ends in (brief 31). All eighteen names were still used by no other file
+and were deleted. Followed one level down: `pointAtParam` in `seg.ts` (only `subSeg` used it), `renameList` in
+`todoOps.ts` (only the hook used it, and the `verify-data-store` skill no longer names it), and three imports left
+unused in Slides. The model's sync passed every config as recorded; one config hit the known parse error on the first
+run.
+
+**Question for the owner:** Todo has no way to rename a list, so the hook and `renameList` are gone. Should Todo get
+"rename list"? That would be a new brief.
+
+**Checks run:** `npm run check` exit 0; the model's sync. **Checks skipped:** a walk in the OS.
+**Owner steps:** none.

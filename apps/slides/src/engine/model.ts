@@ -11,8 +11,7 @@ import {
 } from "./color.ts";
 import type { Deck } from "./deck.ts";
 import { readAdjust } from "./geometry.ts";
-import { NS, REL } from "./ns.ts";
-import { resolveTarget } from "./opc.ts";
+import { NS } from "./ns.ts";
 import {
   childShapes,
   drawable,
@@ -1265,14 +1264,4 @@ export function buildSlide(deck: Deck, slidePart: string, number: number, media:
 function notesSize(deck: Deck): { cx: number; cy: number } {
   const sz = deck.pkg.root(deck.presPart)?.child(NS.p, "notesSz");
   return { cx: Number(sz?.attr("cx")) || 6858000, cy: Number(sz?.attr("cy")) || 9144000 };
-}
-
-export function findModel(slide: SlideModel, id: string): ShapeModel | null {
-  return slide.shapes.find((s) => s.origin === "slide" && s.id === id) ?? null;
-}
-
-export function imagePartOf(deck: Deck, part: string, embed: string): string | null {
-  const rel = deck.pkg.relationships(part).find((r) => r.id === embed);
-  if (!rel || rel.external || rel.type !== REL.image) return null;
-  return resolveTarget(part, rel.target);
 }

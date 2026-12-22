@@ -120,13 +120,6 @@ export function createList(state: TodoState, name: string): Change<TodoList> {
   return { next: { ...state, lists: [...state.lists, list] }, result: list };
 }
 
-export function renameList(state: TodoState, id: number, name: string): Change<TodoList> {
-  assertList(state, id);
-  const checked = checkListName(name);
-  const lists = state.lists.map((l) => (l.id === id ? { ...l, name: checked } : l));
-  return { next: { ...state, lists }, result: lists.find((l) => l.id === id) as TodoList };
-}
-
 export function deleteList(state: TodoState, id: number): Change<{ unfiled: number }> {
   assertList(state, id);
   const deleted = [...(state.deleted ?? []), ...state.lists.filter((l) => l.id === id)];

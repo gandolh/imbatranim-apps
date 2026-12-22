@@ -4,10 +4,6 @@ import type { Variables } from "./interpolate";
 export const MAX_ENVIRONMENTS = 20;
 export const MAX_VARS_PER_ENV = 100;
 
-export function newEnvironment(name: string, id: string): Environment {
-  return { id, name, vars: [] };
-}
-
 export function newVar(id: string): EnvVar {
   return { id, name: "", value: "", secret: false };
 }

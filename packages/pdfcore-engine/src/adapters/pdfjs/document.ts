@@ -17,12 +17,6 @@ export function getPdfjs(): Promise<Pdfjs> {
   return backendPromise;
 }
 
-export async function loadPdfjsDocument(
-  bytes: PdfBytes,
-): Promise<PDFDocumentProxy> {
-  return (await loadPdfjsTask(bytes)).promise;
-}
-
 export async function loadPdfjsTask(
   bytes: PdfBytes,
 ): Promise<PDFDocumentLoadingTask> {
