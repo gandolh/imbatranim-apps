@@ -782,3 +782,7 @@ house-style 1.9.0 (`eslint` 10.17.0, `typescript-eslint` 8.75.0), `unzipper` 0.1
 ## [2026-12-21] done | Task 27: house-style 1.10.0, the vendored check and fast check
 
 b423194. `vendor/house-style/` synced to 1.10.0; `check` calls `vendor/house-style/bin/check.mjs` with the repo's steps and `check:fast` keeps the typecheck and calls `vendor/house-style/bin/check-fast.mjs`. `tools/check.mjs` and `tools/check-fast.mjs` are deleted; nothing else named them and knip's `entry` had no `scripts/*` line. See [the brief](briefs/done/27-house-style-1-10-0-the-vendored-check-and-fast-check.md).
+
+## [2026-12-22] security | Vite 8.3.8
+
+From . GHSA-p4f5-76q4-ffq7 (critical): a dev server reachable from the network could be made to run code. Only the dev server and the build use Vite, so nothing needs a deploy. `npm run check` passes.
