@@ -152,7 +152,7 @@ again on the real store.
 
 **Filed:** [task 32](32-an-id-is-never-used-twice.md) (first),
 [task 33](33-moving-a-task-is-one-write.md) and, from the chart of adding a task,
-[task 34](../todo/34-a-task-that-couldnt-be-added-keeps-its-words.md). The model passes with 32 and 33 together, and not
+[task 34](34-a-task-that-couldnt-be-added-keeps-its-words.md). The model passes with 32 and 33 together, and not
 with either one alone.
 
 **Deviations:** a second replay file, `bookmarkStore.replay.test.ts`, because the id fault is worst in Bookmarks. A wiki

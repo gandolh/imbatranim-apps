@@ -59,7 +59,7 @@ stateDiagram-v2
       s1: A new task in the line at the foot
       s2: It shows at once, being saved
       s3: The task is in the list
-      s4: Could not add that task, and its words are gone
+      s4: Could not add that task, its words are back in the line
       s5: Its date and time, and Set
       s6: Move to: No list, Work
       s7: Could not save that change, the list is back as it was
@@ -71,7 +71,7 @@ stateDiagram-v2
       s2 --> s4: no network, or its list was deleted in the other window [a new task]
       s3 --> s5: you press Add a due date
       s3 --> s6: you press Move to a list
-      s4 --> s1: you type it again
+      s4 --> s1: the line was still empty
       s5 --> s3: you press Cancel
       s5 --> s2: you press Set
       s6 --> s3: you press Cancel
@@ -96,8 +96,7 @@ their tasks. If the other window changed something else in the meantime, yours i
 is asked. If both rename the same task, the later name stays. That no task is lost or doubled on the way is what the
 [verify-data-store skill](../.claude/skills/verify-data-store/SKILL.md) checks.
 
-A task that couldn't be added leaves the list, and its words are gone from the line too
-([task 34](../corpus/briefs/todo/34-a-task-that-couldnt-be-added-keeps-its-words.md)).
+A task that couldn't be added leaves the list. Its words come back into the line, unless you are typing the next one.
 
 Left out: a date typed with a new task, ticking, starring, renaming, reordering and deleting, which are saved in the
 same way, Select for several tasks at once, and the reminder when a task is due.

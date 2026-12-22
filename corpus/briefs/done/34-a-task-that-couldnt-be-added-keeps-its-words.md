@@ -46,3 +46,14 @@ All settled. None is open.
 
 - The test passes, and one more shows that a line with new words in it is left alone.
 - `npm run check` exits 0. Deploy step: the apps' release, the owner's.
+
+## Outcome
+
+Built 2026-12-22, in the commit whose subject ends in (brief 34). `Action.mutate` takes `onError` beside `onSuccess`,
+and it runs after the notice. Todo puts the words back with it when the line is empty. Two tests in Todo's
+`App.test.tsx` use a folder that refuses every write; the one for the words failed before the change. The model
+`verify-data-store` passed every config as recorded and its record of the files was brought up to date.
+
+**Checks run:** the touched tests and `check:fast`, exit 0; `format:check`; the model's sync. The full `npm run check`
+runs once for this run of briefs, after the last one. **Checks skipped:** a walk in the OS.
+**Owner steps:** the apps' release.

@@ -188,7 +188,7 @@ export function useDataStore<S>(
 }
 
 export type Action<V, R> = {
-  mutate(vars: V, options?: { onSuccess?: (result: R) => void }): void;
+  mutate(vars: V, options?: { onSuccess?: (result: R) => void; onError?: (err: unknown) => void }): void;
   mutateAsync(vars: V): Promise<R>;
 };
 
@@ -197,7 +197,13 @@ export function action<V, R>(run: (vars: V) => Promise<R>, onError: (err: unknow
     mutate(vars, options) {
       Promise.resolve(vars)
         .then(run)
-        .then((result) => options?.onSuccess?.(result), onError);
+        .then(
+          (result) => options?.onSuccess?.(result),
+          (err: unknown) => {
+            onError(err);
+            options?.onError?.(err);
+          },
+        );
     },
     mutateAsync(vars) {
       return Promise.resolve(vars)

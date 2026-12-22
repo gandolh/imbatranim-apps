@@ -809,7 +809,7 @@ From a dependency audit. `parse5` 8.0.1 to 8.1.1 (GHSA-wp8c-jm64-5g84, tests), w
 
 ## [2026-12-22] done | Task 28: a checked model of the apps' data store, and charts of the main flows
 
-house-style 1.11.0 (9f34114), and the `verify-data-store` skill: a TLA+ model of the store with a replay of each broken path. With the desktop open in two places a task can be lost, doubled or changed back, because a move is two writes and a deleted row's id is used again. Tasks [32](briefs/done/32-an-id-is-never-used-twice.md), [33](briefs/done/33-moving-a-task-is-one-write.md) and [34](briefs/todo/34-a-task-that-couldnt-be-added-keeps-its-words.md) filed. `check:conventions` ends with `check-models.mjs`. [User flows](../docs/user-flows.md) has three charts. No product code changed. See [data-store.md](wiki/data-store.md) and [the brief](briefs/done/28-a-checked-model-of-the-apps-data-store.md).
+house-style 1.11.0 (9f34114), and the `verify-data-store` skill: a TLA+ model of the store with a replay of each broken path. With the desktop open in two places a task can be lost, doubled or changed back, because a move is two writes and a deleted row's id is used again. Tasks [32](briefs/done/32-an-id-is-never-used-twice.md), [33](briefs/done/33-moving-a-task-is-one-write.md) and [34](briefs/done/34-a-task-that-couldnt-be-added-keeps-its-words.md) filed. `check:conventions` ends with `check-models.mjs`. [User flows](../docs/user-flows.md) has three charts. No product code changed. See [data-store.md](wiki/data-store.md) and [the brief](briefs/done/28-a-checked-model-of-the-apps-data-store.md).
 
 ## [2026-12-22] done | Task 32: an id is never used twice
 
@@ -826,3 +826,7 @@ The kit ignores a second pick of the file a window was started with, so both app
 ## [2026-12-22] fix | Reload, New and a late save leave the right document
 
 Three faults left beside brief 29's, each shown by a test before the fix. In Slides, "Reload from disk" after Save As read the file the window was opened with, and in a new deck saved for the first time it emptied the deck; it now reads the file saved to. In CAD, New did not stop a drawing that was still opening, which then replaced the new one. In PDF, a save that ended after another document was open wrote its version onto that one, whose next save then asked about a change nobody made.
+
+## [2026-12-22] done | Task 34: a task that couldn't be added keeps its words
+
+`mutate` has an `onError` that runs after the notice, and Todo uses it to put the words back into the line when it is still empty. See [the brief](briefs/done/34-a-task-that-couldnt-be-added-keeps-its-words.md).

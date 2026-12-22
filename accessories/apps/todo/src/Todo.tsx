@@ -95,11 +95,10 @@ export function Todo({ windowId: _windowId }: { windowId: string }) {
   function handleAdd() {
     const text = addText.trim();
     if (!text) return;
-    createTodo.mutate({
-      text,
-      dueAt: addDue ? dueAtFromInput(addDue) : null,
-      listId,
-    });
+    createTodo.mutate(
+      { text, dueAt: addDue ? dueAtFromInput(addDue) : null, listId },
+      { onError: () => setAddText((typed) => typed || text) },
+    );
     setAddText("");
     addInputRef.current?.focus();
   }

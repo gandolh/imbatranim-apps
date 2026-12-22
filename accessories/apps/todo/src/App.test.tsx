@@ -27,13 +27,18 @@ afterEach(cleanupRendered);
 
 const host = { appId: "todo", assetBase: "/", server: null };
 
-function typeTask(container: HTMLElement, text: string): void {
+function typeWords(container: HTMLElement, text: string): HTMLInputElement {
   const input = container.querySelector('input[placeholder^="Add "]') as HTMLInputElement;
   act(() => {
     const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
     setValue?.call(input, text);
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
+  return input;
+}
+
+function typeTask(container: HTMLElement, text: string): void {
+  const input = typeWords(container, text);
   act(() => {
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
   });
@@ -88,6 +93,31 @@ describe("Todo as a kit app", () => {
     expect(tidied).toBe(true);
     const saved = JSON.parse(fake.appData.get("data:lists/1.json") as string);
     expect(saved.todos.map((t: { text: string }) => t.text)).toEqual(["Walk the dog", "Buy milk"]);
+  });
+
+  it.each([
+    ["puts the words back in the line when the task can't be added", "", "Buy milk"],
+    ["leaves a line with new words in it alone", "Call Ana", "Call Ana"],
+  ])("%s", async (_, typedSince, kept) => {
+    const fake = createFakeSystem({ appId: "todo" });
+    const data = fake.system.data as SystemData;
+    let refuse = () => {};
+    const held = new Promise<void>((resolve) => (refuse = resolve));
+    const write: SystemData["write"] = async () => {
+      await held;
+      throw new Error("no connection");
+    };
+    const system = { ...fake.system, data: { ...data, write } };
+    const { container } = renderWithSystem(<App windowId="window-1" host={host} />, fencedSystem(system, "todo"));
+    await settle();
+    typeTask(container, "Buy milk");
+    const input = container.querySelector('input[placeholder^="Add "]') as HTMLInputElement;
+    expect(input.value).toBe("");
+    if (typedSince) typeWords(container, typedSince);
+    refuse();
+    await settle();
+    expect(input.value).toBe(kept);
+    expect(fake.notifications).toHaveLength(1);
   });
 
   it("reads the tasks from its background service, with no window open", async () => {
