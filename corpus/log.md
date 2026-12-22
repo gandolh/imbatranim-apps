@@ -790,3 +790,15 @@ From 8.3.5. GHSA-p4f5-76q4-ffq7 (critical): a dev server reachable from the netw
 ## [2026-12-22] todo | Task 28 filed: a checked model of the apps' data store, and charts of the main flows
 
 My-personal-skills read this repo for code whose steps can happen in more than one order. What qualifies: the data store. The reading left two suspicions, none run yet. The brief also asks for `docs/user-flows.md` and takes house-style 1.11.0. See [the brief](briefs/todo/28-a-checked-model-of-the-apps-data-store.md).
+
+## [2026-12-22] todo | Tasks 29 to 31 filed: an improvements sweep
+
+Agents read this repo on 2026-12-22 for faults, dead code and structure, and each finding was read again in the code
+before it became a brief. Nothing was built.
+
+- [Task 29](briefs/todo/29-slides-and-cad-open-the-first-file-again.md), Slides and CAD open the first file again:
+  after Save As, opening the first file did nothing, and a save could overwrite it with the other deck.
+- [Task 30](briefs/todo/30-compare-with-head-opens-the-right-file.md), Compare with HEAD opens the right file: with a
+  subfolder open, Compare looked for `proj/sub/sub/f`.
+- [Task 31](briefs/todo/31-exports-nobody-uses-go.md), Exports nobody uses go: eighteen names that appear in no other
+  place, half of them CAD's geometry helpers.
