@@ -802,3 +802,7 @@ before it became a brief. Nothing was built.
   subfolder open, Compare looked for `proj/sub/sub/f`.
 - [Task 31](briefs/todo/31-exports-nobody-uses-go.md), Exports nobody uses go: eighteen names that appear in no other
   place, half of them CAD's geometry helpers.
+
+## [2026-12-22] done | Dependencies: faulty packages moved
+
+From a dependency audit. `parse5` 8.0.1 to 8.1.1 (GHSA-wp8c-jm64-5g84, tests), with `entities` 8.1.0 to 9.0.0, and `semver` 6.3.1 to 6.3.2 and 7.8.5 to 7.8.6 (GHSA-rfgr-cjwv-66j6), in the lockfile only, through `npm audit fix` rather than `npm update`: no other package moved. The 7.x copy under `fastify` compares plugin versions, not outside input. `npm run check` passes (962 tests, 3 skipped) and the OS builds. It reaches the OS with its next pin.
