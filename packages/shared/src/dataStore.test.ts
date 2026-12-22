@@ -61,6 +61,45 @@ describe("a data store", () => {
     expect(store.get()).toBe(1);
   });
 
+  describe("with a file it repairs as it reads", () => {
+    const halved: DataStoreFiles<number> = {
+      ...counterFiles,
+      async load(data) {
+        const content = (await data.read("n.json"))?.content ?? "0";
+        const read = await counterFiles.load(data);
+        return { ...read, state: Number(content.replace("half ", "")), repaired: content.startsWith("half ") };
+      },
+    };
+
+    async function openWhile(saves: string[]) {
+      const { system, appData } = createFakeSystem({ appData: { "data:n.json": "half 1" } });
+      const data = system.data as SystemData;
+      const store = createDataStore(halved);
+      const others = [...saves];
+      const busy: SystemData = {
+        ...data,
+        async write(path, content, opts) {
+          const other = others.shift();
+          if (other !== undefined) await data.write(path, other);
+          return data.write(path, content, opts);
+        },
+      };
+      return { shown: await store.refresh(busy), stored: appData.get("data:n.json"), left: others };
+    }
+
+    it("reads again when another tab saved first, and repairs what that tab wrote", async () => {
+      expect(await openWhile(["half 7"])).toEqual({ shown: 7, stored: "7", left: [] });
+    });
+
+    it("tries three times, then shows what it read last", async () => {
+      expect(await openWhile(["half 2", "half 3", "half 4", "half 5"])).toEqual({
+        shown: 3,
+        stored: "half 4",
+        left: ["half 5"],
+      });
+    });
+  });
+
   it("removes a file the state no longer has", async () => {
     const files: DataStoreFiles<string[]> = {
       async load(data) {

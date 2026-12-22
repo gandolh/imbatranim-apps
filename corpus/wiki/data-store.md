@@ -1,5 +1,5 @@
 ---
-summary: How Todo and Bookmarks keep their data in files (packages/shared/src/dataStore.ts) and what the checked model of 2026-12-22 says about it. With one window changing, no task is lost, doubled or changed back. With two, a move made of two writes can lose a task; task 33 fixes it. An id is random since task 32, so no row gets a deleted one's. Read before changing the store.
+summary: How Todo and Bookmarks keep their data in files (packages/shared/src/dataStore.ts), and the checked model that says no task is lost, doubled or changed back when two windows write. A task stays in the file it was added to and says which list it is on, so a move is one write; ids are random. Read before changing the store.
 updated: 2026-12-22
 ---
 
@@ -18,8 +18,15 @@ updated: 2026-12-22
   a deleted one. A task's is drawn once per change, before the store tries it: a second attempt finds the task the
   first one wrote and adds none. The small ids from before stay. Only `oneEach` still counts on from the highest id,
   so that two windows give a doubled id the same new number.
-- **A move between lists is two writes,** the receiving file first, so a stop between them leaves the task in two files
-  and never in none. `load` repairs that: it keeps the copy that was changed last.
+- **A task stays in the file it was added to.** When it is on another list than the file's own, it has a `listId`: a
+  list's number, or `null` for no list. So a move writes one file, and so does every other change to one task. A task
+  without the field is on its file's list, as in every file from before 2026-12-22.
+- **A deleted list keeps its file while a task is in it,** with `deleted: true`. Its tasks are shown under no list, and
+  their `listId` stays as it is, so nothing else is written.
+- **`load` repairs a folder from before:** of a task that a stopped move left in two files it keeps the copy that was
+  changed last and takes the other one out. When another window writes in between, it reads again, at most three times.
+- **A tab with a version from before 2026-12-22** doesn't know the two fields, and drops them from a file it writes. It
+  shows a moved task in its old list and a deleted list again, until the tab is loaded again.
 
 ## What the model says
 
@@ -27,10 +34,10 @@ The [verify-data-store skill](../../.claude/skills/verify-data-store/SKILL.md) h
 `check-models.mjs` fails the gate when a file it covers changes without it. Every broken path was done again on the
 real store, in `todoStore.replay.test.ts` and `bookmarkStore.replay.test.ts`.
 
-- With one window changing and the other reading, all four rules hold, as long as nothing fails.
-- A failed save is always told, and the window then shows the files.
-- An id is never used again. Until [task 32](../briefs/done/32-an-id-is-never-used-twice.md) it was the highest one plus
-  one and came back after a delete, and a window that hadn't read since deleted or ticked the wrong row.
-- What another window does between the two writes of a move can lose the task, double it, bring it back or undo a tick
-  ([task 33](../briefs/todo/33-moving-a-task-is-one-write.md)).
-- With both, every rule holds. With either one alone, not.
+- All four rules hold: a task is always in a file, it is there once, a saved change isn't undone by a window that hadn't
+  seen it, and a change that can't be saved is told. That is with two windows, a closed tab and one dropped connection.
+- Until [task 32](../briefs/done/32-an-id-is-never-used-twice.md) an id was the highest one plus one and came back after
+  a delete, and a window that hadn't read since deleted or ticked the wrong row.
+- Until [task 33](../briefs/done/33-moving-a-task-is-one-write.md) a move was two writes. What another window did between
+  them could lose the task, double it, bring it back or undo a tick.
+- Neither fix does without the other.

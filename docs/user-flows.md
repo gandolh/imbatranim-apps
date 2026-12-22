@@ -92,8 +92,8 @@ stateDiagram-v2
 
 The other window is the same desktop in another browser tab or on another device. Two Todo windows in one tab share
 their tasks. If the other window changed something else in the meantime, yours is made again on top of that, and nobody
-is asked. What can still go wrong when both change one task is in the
-[verify-data-store skill](../.claude/skills/verify-data-store/SKILL.md).
+is asked. If both rename the same task, the later name stays. That no task is lost or doubled on the way is what the
+[verify-data-store skill](../.claude/skills/verify-data-store/SKILL.md) checks.
 
 A task that couldn't be added leaves the list, and its words are gone from the line too
 ([task 34](../corpus/briefs/todo/34-a-task-that-couldnt-be-added-keeps-its-words.md)).

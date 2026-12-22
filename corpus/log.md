@@ -809,8 +809,12 @@ From a dependency audit. `parse5` 8.0.1 to 8.1.1 (GHSA-wp8c-jm64-5g84, tests), w
 
 ## [2026-12-22] done | Task 28: a checked model of the apps' data store, and charts of the main flows
 
-house-style 1.11.0 (9f34114), and the `verify-data-store` skill: a TLA+ model of the store with a replay of each broken path. With the desktop open in two places a task can be lost, doubled or changed back, because a move is two writes and a deleted row's id is used again. Tasks [32](briefs/done/32-an-id-is-never-used-twice.md), [33](briefs/todo/33-moving-a-task-is-one-write.md) and [34](briefs/todo/34-a-task-that-couldnt-be-added-keeps-its-words.md) filed. `check:conventions` ends with `check-models.mjs`. [User flows](../docs/user-flows.md) has three charts. No product code changed. See [data-store.md](wiki/data-store.md) and [the brief](briefs/done/28-a-checked-model-of-the-apps-data-store.md).
+house-style 1.11.0 (9f34114), and the `verify-data-store` skill: a TLA+ model of the store with a replay of each broken path. With the desktop open in two places a task can be lost, doubled or changed back, because a move is two writes and a deleted row's id is used again. Tasks [32](briefs/done/32-an-id-is-never-used-twice.md), [33](briefs/done/33-moving-a-task-is-one-write.md) and [34](briefs/todo/34-a-task-that-couldnt-be-added-keeps-its-words.md) filed. `check:conventions` ends with `check-models.mjs`. [User flows](../docs/user-flows.md) has three charts. No product code changed. See [data-store.md](wiki/data-store.md) and [the brief](briefs/done/28-a-checked-model-of-the-apps-data-store.md).
 
 ## [2026-12-22] done | Task 32: an id is never used twice
 
 A new task, list, bookmark or folder gets a random id (`packages/shared/src/newId.ts`) instead of the highest one plus one, so a window that hasn't read again no longer deletes or ticks another row. A task's id is drawn once per change, so a save that is done again adds it once. Stored ids stay. The four replays pass as plain tests, and the model runs with `OwnIds` `TRUE`. See [the brief](briefs/done/32-an-id-is-never-used-twice.md) and [data-store.md](wiki/data-store.md).
+
+## [2026-12-22] done | Task 33: moving a task is one write
+
+A task stays in the file it was added to and gets a `listId` when it is on another list, so a move and a deleted list are one write each, and nothing another window does can fall in between. Files from before are read as they are; `load` takes out a copy that a stopped move left, and reads again when that write is refused. `writeFirst` is gone. Every replay is a plain test, and the model runs with `OneWrite` `TRUE`. See [the brief](briefs/done/33-moving-a-task-is-one-write.md) and [data-store.md](wiki/data-store.md).

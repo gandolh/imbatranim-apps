@@ -7,7 +7,7 @@
 **Before you start:** run `brief-board guide`.
 
 Filed 2026-12-22 by task 28. TLC found the path and a test does it on the real store. Fix this one before
-[task 33](../todo/33-moving-a-task-is-one-write.md).
+[task 33](33-moving-a-task-is-one-write.md).
 
 ## Context
 

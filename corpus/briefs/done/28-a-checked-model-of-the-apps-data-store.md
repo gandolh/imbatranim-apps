@@ -151,7 +151,7 @@ again on the real store.
   folder goes.
 
 **Filed:** [task 32](32-an-id-is-never-used-twice.md) (first),
-[task 33](../todo/33-moving-a-task-is-one-write.md) and, from the chart of adding a task,
+[task 33](33-moving-a-task-is-one-write.md) and, from the chart of adding a task,
 [task 34](../todo/34-a-task-that-couldnt-be-added-keeps-its-words.md). The model passes with 32 and 33 together, and not
 with either one alone.
 

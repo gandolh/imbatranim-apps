@@ -120,6 +120,8 @@ Brief 28 (2026-12-22): a TLA+ model of the apps' data store, run by `check:conve
 
 Brief 32 (2026-12-22): a new task, list, bookmark or folder gets a random id, so a deleted one's never comes back; ids from before stay. Reaches the OS with its next pin.
 
+Brief 33 (2026-12-22): moving a task and deleting a list are one write each; a stored task has a `listId` when it isn't on its file's own list. Every rule of the store's model holds now. Reaches the OS with its next pin; a tab that is open then must be loaded again.
+
 Open todos are in [todos/](../todos/).
 
 Test files for the walks: [test-files.md](test-files.md).

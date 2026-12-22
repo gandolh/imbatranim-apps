@@ -11,7 +11,6 @@ export type Loaded<S> = {
 export type DataStoreFiles<S> = {
   load(data: SystemData): Promise<Loaded<S>>;
   serialize(state: S): Map<string, string>;
-  writeFirst?(path: string, before: string | undefined, after: string): boolean;
   keep?: ReadonlySet<string>;
 };
 
@@ -49,10 +48,7 @@ export function createDataStore<S>(files: DataStoreFiles<S>): DataStore<S> {
 
   async function load(data: SystemData): Promise<Loaded<S>> {
     try {
-      let next = await files.load(data);
-      if (next.repaired) {
-        next = await save(data, next, next.state).catch(() => next);
-      }
+      const next = await readRepaired(data);
       loaded = next;
       loadFailed = false;
       loadedAt = Date.now();
@@ -67,13 +63,23 @@ export function createDataStore<S>(files: DataStoreFiles<S>): DataStore<S> {
     }
   }
 
+  async function readRepaired(data: SystemData): Promise<Loaded<S>> {
+    for (let attempt = 1; ; attempt++) {
+      const read = await files.load(data);
+      if (!read.repaired) return read;
+      try {
+        return await save(data, read, read.state);
+      } catch (err) {
+        if (!(err instanceof FileConflictError) || attempt >= ATTEMPTS) return read;
+      }
+    }
+  }
+
   async function save(data: SystemData, base: Loaded<S>, next: S): Promise<Loaded<S>> {
     const after = files.serialize(next);
     const contents = new Map(base.contents);
     const versions = new Map(base.versions);
     const changed = [...after].filter(([path, text]) => base.contents.get(path) !== text);
-    const first = (path: string, text: string) => files.writeFirst?.(path, base.contents.get(path), text) ?? false;
-    changed.sort(([a, at], [b, bt]) => Number(first(b, bt)) - Number(first(a, at)));
     for (const [path, text] of changed) {
       const { version } = await data.write(path, text, {
         expected: base.versions.get(path) ?? null,

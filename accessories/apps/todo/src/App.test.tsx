@@ -28,7 +28,7 @@ afterEach(cleanupRendered);
 const host = { appId: "todo", assetBase: "/", server: null };
 
 function typeTask(container: HTMLElement, text: string): void {
-  const input = container.querySelector('input[placeholder^="Add a task"]') as HTMLInputElement;
+  const input = container.querySelector('input[placeholder^="Add "]') as HTMLInputElement;
   act(() => {
     const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
     setValue?.call(input, text);
@@ -61,9 +61,9 @@ describe("Todo as a kit app", () => {
     expect(saved.todos.map((t: { text: string }) => t.text)).toEqual(["Buy milk"]);
   });
 
-  it("adds a task once when another window's save makes it save again", async () => {
+  it("adds a task once when another window's saves make it save again", async () => {
     const [task] = UNFILED.todos;
-    const work = { id: 1, name: "Work", position: 1, todos: [{ ...task, updatedAt: "2026-10-31 08:00:00" }] };
+    const work = { id: 1, name: "Work", position: 1, todos: [{ ...task, updatedAt: "2026-11-01 08:00:01" }] };
     const fake = createFakeSystem({
       appId: "todo",
       appData: { "data:unfiled.json": JSON.stringify(UNFILED), "data:lists/1.json": JSON.stringify(work) },
@@ -71,20 +71,22 @@ describe("Todo as a kit app", () => {
     const data = fake.system.data as SystemData;
     let tidied = false;
     const write: SystemData["write"] = async (path, content, opts) => {
-      if (path === "lists/1.json" && !tidied) {
-        tidied = true;
-        await data.write(path, JSON.stringify({ ...work, todos: [] }));
+      if (path === "unfiled.json" && !tidied) {
+        tidied = fake.appData.get("data:lists/1.json")?.includes("Buy milk") === true;
+        await data.write(path, JSON.stringify(tidied ? { todos: [] } : UNFILED));
       }
       return data.write(path, content, opts);
     };
     const system = { ...fake.system, data: { ...data, write } };
     const { container } = renderWithSystem(<App windowId="window-1" host={host} />, fencedSystem(system, "todo"));
     await settle();
+    const list = [...container.querySelectorAll("button")].find((b) => b.textContent === "Work");
+    act(() => list?.click());
     typeTask(container, "Buy milk");
     await settle();
     await settle();
     expect(tidied).toBe(true);
-    const saved = JSON.parse(fake.appData.get("data:unfiled.json") as string);
+    const saved = JSON.parse(fake.appData.get("data:lists/1.json") as string);
     expect(saved.todos.map((t: { text: string }) => t.text)).toEqual(["Walk the dog", "Buy milk"]);
   });
 

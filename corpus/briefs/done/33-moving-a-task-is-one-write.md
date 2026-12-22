@@ -1,6 +1,6 @@
 # Task 33: moving a task is one write
 
-**Depends on:** [task 32](../done/32-an-id-is-never-used-twice.md). Without it a window that hasn't read again still reaches
+**Depends on:** [task 32](32-an-id-is-never-used-twice.md). Without it a window that hasn't read again still reaches
 another task (`DataStore.only-one-write.cfg`).
 
 **Builder:** Opus: it changes how a moved task is stored.
@@ -75,3 +75,32 @@ All settled. None is open.
 - A folder from today's version, with a task in two files, shows the task once and is repaired.
 - `node vendor/house-style/bin/check-models.mjs run` gives the recorded result for every config.
 - `npm run check` exits 0. Deploy step: the apps' release, the owner's.
+
+## Outcome
+
+Built 2026-12-22, in the commit whose subject ends in (brief 33). In the app a task carries `file`, the list whose file
+it is in (`FiledTodo` in `types.ts`), and `serialize` puts it back there. In the file it gets a `listId` when that isn't
+the file's own list, so a move writes one file, and the field goes when the task is moved back.
+
+- **A deleted list keeps its name** beside `deleted: true` (`TodoState.deleted`), so a tab with the older version shows
+  "Work" again and not "List 12". A list with no task in its file loses the file at once.
+- **`todosIn` shows a task whose list isn't there under no list.** The task picker then says "No list" for it too.
+- **A repair that is refused** reads again, three tries in all (`readRepaired`). Any other error goes on with what was
+  read, as before.
+- **The seven replays** failed before the change and pass now. One was added: the answer to a move gets lost, and the
+  task is renamed after it.
+- **The model:** `OneWrite` is `TRUE` and `NewFileFirst` `FALSE` in every `today` config, so it shows that no order is
+  needed. The `fixed` configs are the code now and are named `today-…`. Eight that said no more than another one are gone,
+  and `old-file-first` with the order it was about. 13 configs are left, and four of them break a rule on purpose. The
+  code gives up a refused repair after the third try, and the model doesn't: no config gets that far.
+- **Stored data:** a folder written by the code of 79c3fff opens as it was and is written back byte for byte, and one
+  with a move that was stopped shows the task once and is repaired.
+
+**Deviations:** `docs/user-flows.md` said that something can still go wrong when two windows change one task; that
+sentence is changed. Todo's `App.test.tsx` test of task 32 now adds its task to a list, because only that still makes a
+save of two writes.
+
+**Checks run:** `npm run check` exit 0 (994 pass, 3 skipped) on the third run. The first two, on a busy machine, failed on
+time limits in files this brief doesn't touch, the first also on four assertions in PDF's `chrome.test.tsx`, which has
+passed in every run since. All 13 configs with the recorded result. **Checks skipped:** a walk in the OS.
+**Owner steps:** the apps' release. Tabs that are open then must be loaded again.

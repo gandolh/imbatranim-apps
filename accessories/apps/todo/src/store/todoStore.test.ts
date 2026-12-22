@@ -4,11 +4,11 @@ import type { SystemData } from "@imbatranim/ui";
 import { createDataStore } from "../../../../../packages/shared/src/dataStore";
 import { oneEach, todoFiles, type TodoState } from "./todoFiles";
 import * as ops from "./todoOps";
-import type { Todo } from "../types";
+import type { FiledTodo } from "../types";
 
 const AT = new Date("2026-11-09T10:00:00Z");
 
-function todo(id: number, listId: number | null, extra: Partial<Todo> = {}): Todo {
+function todo(id: number, listId: number | null, extra: Partial<FiledTodo> = {}): FiledTodo {
   return {
     id,
     text: `task ${id}`,
@@ -17,16 +17,63 @@ function todo(id: number, listId: number | null, extra: Partial<Todo> = {}): Tod
     dueAt: null,
     priority: false,
     listId,
+    file: listId,
     createdAt: "2026-11-01 08:00:00",
     updatedAt: "2026-11-01 08:00:00",
     ...extra,
   };
 }
 
-const state = (todos: Todo[], lists = [{ id: 1, name: "Work", position: 1 }]): TodoState => ({
+const state = (todos: FiledTodo[], lists = [{ id: 1, name: "Work", position: 1 }]): TodoState => ({
   todos,
   lists,
 });
+
+const row = (id: number, text: string, createdAt: string) => ({
+  id,
+  text,
+  completed: false,
+  position: id,
+  dueAt: null,
+  priority: false,
+  createdAt,
+  updatedAt: createdAt,
+});
+const BILL = row(1, "Send the bill", "2026-12-20 09:00:01");
+const PLANTS = row(2, "Water the plants", "2026-12-20 09:00:02");
+const ANA = row(3, "Call Ana", "2026-12-20 09:00:03");
+
+const listFile = (id: number, name: string, ...todos: object[]) =>
+  `${JSON.stringify({ id, name, position: id, todos }, null, 2)}\n`;
+
+const FROM_BEFORE = {
+  "data:lists/1.json": listFile(1, "Work", BILL),
+  "data:lists/2.json": listFile(2, "Home", PLANTS),
+  "data:unfiled.json": `${JSON.stringify({ todos: [ANA] }, null, 2)}\n`,
+};
+
+function watched(folder: Record<string, string>) {
+  const { system, appData } = createFakeSystem({ appData: folder });
+  const own = system.data as SystemData;
+  const calls: string[] = [];
+  const data: SystemData = {
+    ...own,
+    write: (path, content, opts) => {
+      calls.push(`write ${path}`);
+      return own.write(path, content, opts);
+    },
+    remove: (path, opts) => {
+      calls.push(`remove ${path}`);
+      return own.remove(path, opts);
+    },
+  };
+  return { data, appData, calls };
+}
+
+async function shownAgain(data: SystemData) {
+  const { state: read } = await todoFiles.load(data);
+  return ops.todosIn(read, { filter: "all", listId: null }).map((t) => [t.text, t.listId]);
+}
 
 describe("Todo's files", () => {
   it("reads one file per list and one of unfiled tasks, as the OS moved them", async () => {
@@ -55,45 +102,92 @@ describe("Todo's files", () => {
     expect(read).toEqual({ todos: [], lists: [] });
   });
 
-  it("writes a task moved between lists into both files, the new one first", async () => {
-    const { system, appData } = createFakeSystem({
-      appData: {
-        "data:lists/1.json": JSON.stringify({ id: 1, name: "Work", position: 1, todos: [] }),
-        "data:unfiled.json": JSON.stringify({ todos: [todo(1, null)] }),
-      },
-    });
-    const data = system.data as SystemData;
-    const writes: string[] = [];
-    const watched: SystemData = {
-      ...data,
-      write: (path, content, opts) => {
-        writes.push(path);
-        return data.write(path, content, opts);
-      },
-    };
+  it("moves a task between lists with one write, to the file it is in", async () => {
+    const { data, appData, calls } = watched(FROM_BEFORE);
     const store = createDataStore(todoFiles);
-    await store.change(watched, (s) => ops.updateTodo(s, 1, { listId: 1 }, AT));
-    expect(writes).toEqual(["lists/1.json", "unfiled.json"]);
-    expect(JSON.parse(appData.get("data:unfiled.json") as string).todos).toEqual([]);
-    expect(JSON.parse(appData.get("data:lists/1.json") as string).todos[0].id).toBe(1);
+    await store.change(data, (s) => ops.updateTodo(s, 1, { listId: 2 }, AT));
+    expect(calls).toEqual(["write lists/1.json"]);
+    expect(JSON.parse(appData.get("data:lists/1.json") as string).todos).toEqual([
+      expect.objectContaining({ id: 1, listId: 2 }),
+    ]);
+    expect(await shownAgain(data)).toEqual([
+      ["Send the bill", 2],
+      ["Water the plants", 2],
+      ["Call Ana", null],
+    ]);
+
+    await store.change(data, (s) => ops.updateTodo(s, 1, { listId: 1 }, AT));
+    expect(JSON.parse(appData.get("data:lists/1.json") as string).todos[0]).not.toHaveProperty("listId");
+    await store.change(data, (s) => ops.updateTodo(s, 1, { listId: null }, AT));
+    expect(calls).toEqual(["write lists/1.json", "write lists/1.json", "write lists/1.json"]);
+    expect(await shownAgain(data)).toEqual([
+      ["Send the bill", null],
+      ["Water the plants", 2],
+      ["Call Ana", null],
+    ]);
   });
 
-  it("removes a deleted list's file and keeps its tasks, unfiled", async () => {
-    const { system, appData } = createFakeSystem({
-      appData: {
-        "data:lists/1.json": JSON.stringify({
-          id: 1,
-          name: "Work",
-          position: 1,
-          todos: [todo(1, 1)],
-        }),
-      },
-    });
+  it("deletes a list with one write, and shows its tasks under no list", async () => {
+    const { data, appData, calls } = watched(FROM_BEFORE);
     const store = createDataStore(todoFiles);
-    const result = await store.change(system.data as SystemData, (s) => ops.deleteList(s, 1, AT));
+    const result = await store.change(data, (s) => ops.deleteList(s, 1));
     expect(result).toEqual({ unfiled: 1 });
-    expect([...appData.keys()]).toEqual(["data:unfiled.json"]);
-    expect(JSON.parse(appData.get("data:unfiled.json") as string).todos[0].id).toBe(1);
+    expect(calls).toEqual(["write lists/1.json"]);
+    expect(JSON.parse(appData.get("data:lists/1.json") as string)).toMatchObject({ name: "Work", deleted: true });
+    expect((await todoFiles.load(data)).state.lists.map((l) => l.name)).toEqual(["Home"]);
+    expect(await shownAgain(data)).toEqual([
+      ["Send the bill", null],
+      ["Water the plants", 2],
+      ["Call Ana", null],
+    ]);
+
+    await store.change(data, (s) => ops.deleteTodo(s, 1));
+    expect(calls).toEqual(["write lists/1.json", "remove lists/1.json"]);
+    expect([...appData.keys()]).toEqual(["data:lists/2.json", "data:unfiled.json"]);
+  });
+
+  it("removes a list with no tasks in its file, and shows a task moved to it under no list", async () => {
+    const { data, calls } = watched({ ...FROM_BEFORE, "data:lists/2.json": listFile(2, "Home") });
+    const store = createDataStore(todoFiles);
+    await store.change(data, (s) => ops.updateTodo(s, 1, { listId: 2 }, AT));
+    expect(await store.change(data, (s) => ops.deleteList(s, 2))).toEqual({ unfiled: 1 });
+    expect(calls).toEqual(["write lists/1.json", "remove lists/2.json"]);
+    expect(await shownAgain(data)).toEqual([
+      ["Send the bill", null],
+      ["Call Ana", null],
+    ]);
+  });
+
+  it("writes a folder from before the two fields back as it was", async () => {
+    const { data, appData, calls } = watched(FROM_BEFORE);
+    const { state: read } = await todoFiles.load(data);
+    expect(read.todos.map((t) => [t.text, t.listId])).toEqual([
+      ["Send the bill", 1],
+      ["Water the plants", 2],
+      ["Call Ana", null],
+    ]);
+    const files = todoFiles.serialize(read);
+    expect(Object.fromEntries([...files].map(([path, content]) => [`data:${path}`, content]))).toEqual(FROM_BEFORE);
+    await createDataStore(todoFiles).refresh(data);
+    expect(calls).toEqual([]);
+    expect(Object.fromEntries(appData)).toEqual(FROM_BEFORE);
+  });
+
+  it("shows a task that a stopped move left in two files once, and takes the older copy out", async () => {
+    const moved = { ...BILL, updatedAt: "2026-12-20 09:00:08" };
+    const { data, appData, calls } = watched({
+      ...FROM_BEFORE,
+      "data:unfiled.json": `${JSON.stringify({ todos: [moved, ANA] }, null, 2)}\n`,
+    });
+    await createDataStore(todoFiles).refresh(data);
+    expect(calls).toEqual(["write lists/1.json"]);
+    expect(appData.get("data:lists/1.json")).toBe(listFile(1, "Work"));
+    expect((await todoFiles.load(data)).repaired).toBe(false);
+    expect(await shownAgain(data)).toEqual([
+      ["Send the bill", null],
+      ["Water the plants", 2],
+      ["Call Ana", null],
+    ]);
   });
 });
 
@@ -162,7 +256,7 @@ describe("Todo's rules", () => {
   });
 
   it("gives a new list an id that a deleted list didn't have", () => {
-    const { next } = ops.deleteList(state([]), 1, AT);
+    const { next } = ops.deleteList(state([]), 1);
     const { result } = ops.createList(next, "Home");
     expect(result).toMatchObject({ name: "Home", position: 1 });
     expect(result.id).not.toBe(1);

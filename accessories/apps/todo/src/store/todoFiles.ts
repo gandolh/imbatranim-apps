@@ -1,11 +1,11 @@
 import type { SystemData } from "@imbatranim/ui";
 import type { DataStoreFiles, Loaded } from "../../../../../packages/shared/src/dataStore";
-import type { Todo, TodoList } from "../types";
+import type { FiledTodo, Todo, TodoList } from "../types";
 
-export type TodoState = { todos: Todo[]; lists: TodoList[] };
+export type TodoState = { todos: FiledTodo[]; lists: TodoList[]; deleted?: TodoList[] };
 
-type StoredTodo = Omit<Todo, "listId">;
-type ListFile = { id: number; name: string; position: number; todos: StoredTodo[] };
+type StoredTodo = Omit<Todo, "listId"> & { listId?: number | null };
+type ListFile = { id: number; name: string; position: number; deleted?: true; todos: StoredTodo[] };
 type UnfiledFile = { todos: StoredTodo[] };
 
 export const UNFILED = "unfiled.json";
@@ -17,7 +17,7 @@ export const listPath = (id: number) => `${LISTS_DIR}/${id}.json`;
 const byPosition = (a: { position: number; id: number }, b: { position: number; id: number }) =>
   a.position - b.position || a.id - b.id;
 
-function stored(todo: Todo): StoredTodo {
+function stored(todo: FiledTodo): StoredTodo {
   return {
     id: todo.id,
     text: todo.text,
@@ -27,6 +27,7 @@ function stored(todo: Todo): StoredTodo {
     priority: todo.priority,
     createdAt: todo.createdAt,
     updatedAt: todo.updatedAt,
+    ...(todo.listId === todo.file ? {} : { listId: todo.listId }),
   };
 }
 
@@ -40,7 +41,7 @@ function parse(content: string, path: string): unknown {
 
 const text = (doc: unknown) => `${JSON.stringify(doc, null, 2)}\n`;
 
-function readTodos(raw: unknown, listId: number | null, path: string): Todo[] {
+function readTodos(raw: unknown, file: number | null, path: string): FiledTodo[] {
   const todos = (raw as { todos?: unknown } | null)?.todos;
   if (!Array.isArray(todos)) throw new Error(`${path} has no list of tasks`);
   return todos.map((t: Partial<StoredTodo>) => {
@@ -54,15 +55,16 @@ function readTodos(raw: unknown, listId: number | null, path: string): Todo[] {
       position: typeof t.position === "number" ? t.position : 0,
       dueAt: typeof t.dueAt === "number" ? t.dueAt : null,
       priority: t.priority === true,
-      listId,
+      listId: typeof t.listId === "number" || t.listId === null ? t.listId : file,
       createdAt: typeof t.createdAt === "string" ? t.createdAt : "",
       updatedAt: typeof t.updatedAt === "string" ? t.updatedAt : "",
+      file,
     };
   });
 }
 
-export function oneEach(todos: Todo[]): Todo[] {
-  const out = new Map<number, Todo>();
+export function oneEach(todos: FiledTodo[]): FiledTodo[] {
+  const out = new Map<number, FiledTodo>();
   let fresh = todos.reduce((max, t) => Math.max(max, t.id), 0) + 1;
   for (const todo of todos) {
     const held = out.get(todo.id);
@@ -82,7 +84,8 @@ export const todoFiles: DataStoreFiles<TodoState> = {
     const contents = new Map<string, string>();
     const versions = new Map<string, string | null>();
     const lists: TodoList[] = [];
-    const todos: Todo[] = [];
+    const deleted: TodoList[] = [];
+    const todos: FiledTodo[] = [];
 
     const entries = await data.list(LISTS_DIR);
     const listFiles = entries.filter((e) => e.type === "file" && LIST_FILE.test(e.name));
@@ -96,7 +99,7 @@ export const todoFiles: DataStoreFiles<TodoState> = {
       if (!file) continue;
       const doc = parse(file.content, path) as Partial<ListFile>;
       const id = Number(LIST_FILE.exec(path.slice(LISTS_DIR.length + 1))?.[1]);
-      lists.push({
+      (doc.deleted === true ? deleted : lists).push({
         id,
         name: typeof doc.name === "string" ? doc.name : `List ${id}`,
         position: typeof doc.position === "number" ? doc.position : 0,
@@ -119,41 +122,33 @@ export const todoFiles: DataStoreFiles<TodoState> = {
     const unique = oneEach(todos);
     const read = new Set(todos);
     return {
-      state: { todos: unique.sort(byPosition), lists: lists.sort(byPosition) },
+      state: {
+        todos: unique.sort(byPosition),
+        lists: lists.sort(byPosition),
+        ...(deleted.length > 0 ? { deleted } : {}),
+      },
       contents,
       versions,
-      repaired: unique.some((t) => !read.has(t)),
+      repaired: unique.length < todos.length || unique.some((t) => !read.has(t)),
     };
   },
 
   serialize(state: TodoState): Map<string, string> {
     const out = new Map<string, string>();
     const sorted = [...state.todos].sort(byPosition);
-    for (const list of [...state.lists].sort(byPosition)) {
-      const doc: ListFile = {
-        id: list.id,
-        name: list.name,
-        position: list.position,
-        todos: sorted.filter((t) => t.listId === list.id).map(stored),
-      };
-      out.set(listPath(list.id), text(doc));
+    const inFile = (file: number | null) => sorted.filter((t) => t.file === file).map(stored);
+    for (const { id, name, position } of [...state.lists].sort(byPosition)) {
+      const doc: ListFile = { id, name, position, todos: inFile(id) };
+      out.set(listPath(id), text(doc));
     }
-    const unfiled: UnfiledFile = { todos: sorted.filter((t) => t.listId === null).map(stored) };
+    for (const { id, name, position } of state.deleted ?? []) {
+      const todos = inFile(id);
+      const doc: ListFile = { id, name, position, deleted: true, todos };
+      if (todos.length > 0) out.set(listPath(id), text(doc));
+    }
+    const unfiled: UnfiledFile = { todos: inFile(null) };
     out.set(UNFILED, text(unfiled));
     return out;
-  },
-
-  writeFirst(_path, before, after) {
-    const ids = (s: string | undefined) => {
-      if (s === undefined) return new Set<number>();
-      try {
-        return new Set(((JSON.parse(s) as UnfiledFile).todos ?? []).map((t) => t.id));
-      } catch {
-        return new Set<number>();
-      }
-    };
-    const had = ids(before);
-    return [...ids(after)].some((id) => !had.has(id));
   },
 
   keep: new Set([UNFILED]),

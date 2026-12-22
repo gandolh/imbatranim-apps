@@ -1,5 +1,5 @@
 import { newId } from "../../../../../packages/shared/src/newId";
-import type { Filter, Todo, TodoInput, TodoList, TodoPatch } from "../types";
+import type { FiledTodo, Filter, Todo, TodoInput, TodoList, TodoPatch } from "../types";
 import type { TodoState } from "./todoFiles";
 
 export const MAX_TEXT = 500;
@@ -35,7 +35,9 @@ function assertList(state: TodoState, id: number): void {
 const nextPosition = (rows: { position: number }[]) => rows.reduce((max, r) => Math.max(max, r.position), 0) + 1;
 
 export function todosIn(state: TodoState, scope: Scope): Todo[] {
+  const lists = new Set(state.lists.map((l) => l.id));
   return state.todos
+    .map((t) => (t.listId === null || lists.has(t.listId) ? t : { ...t, listId: null }))
     .filter((t) => (scope.filter === "active" ? !t.completed : scope.filter === "completed" ? t.completed : true))
     .filter((t) => scope.listId === null || t.listId === scope.listId)
     .sort(byPosition);
@@ -47,7 +49,7 @@ export function createTodo(state: TodoState, id: number, input: TodoInput, now =
   const listId = input.listId ?? null;
   if (listId !== null) assertList(state, listId);
   const at = timestamp(now);
-  const todo: Todo = {
+  const todo: FiledTodo = {
     id,
     text: checkText(input.text),
     completed: false,
@@ -55,6 +57,7 @@ export function createTodo(state: TodoState, id: number, input: TodoInput, now =
     dueAt: input.dueAt ?? null,
     priority: input.priority ?? false,
     listId,
+    file: listId,
     createdAt: at,
     updatedAt: at,
   };
@@ -65,7 +68,7 @@ export function updateTodo(state: TodoState, id: number, patch: TodoPatch, now =
   const existing = state.todos.find((t) => t.id === id);
   if (!existing) throw new Error(`Todo ${id} not found`);
   if (patch.listId !== undefined && patch.listId !== null) assertList(state, patch.listId);
-  const updated: Todo = {
+  const updated: FiledTodo = {
     ...existing,
     ...(patch.text !== undefined ? { text: checkText(patch.text) } : {}),
     ...(patch.completed !== undefined ? { completed: patch.completed } : {}),
@@ -124,14 +127,11 @@ export function renameList(state: TodoState, id: number, name: string): Change<T
   return { next: { ...state, lists }, result: lists.find((l) => l.id === id) as TodoList };
 }
 
-export function deleteList(state: TodoState, id: number, now = new Date()): Change<{ unfiled: number }> {
+export function deleteList(state: TodoState, id: number): Change<{ unfiled: number }> {
   assertList(state, id);
-  let unfiled = 0;
-  const at = timestamp(now);
-  const todos = state.todos.map((t) => {
-    if (t.listId !== id) return t;
-    unfiled += 1;
-    return { ...t, listId: null, updatedAt: at };
-  });
-  return { next: { todos, lists: state.lists.filter((l) => l.id !== id) }, result: { unfiled } };
+  const deleted = [...(state.deleted ?? []), ...state.lists.filter((l) => l.id === id)];
+  return {
+    next: { ...state, lists: state.lists.filter((l) => l.id !== id), deleted },
+    result: { unfiled: state.todos.filter((t) => t.listId === id).length },
+  };
 }

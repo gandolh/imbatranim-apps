@@ -10,6 +10,8 @@ export type Todo = {
   updatedAt: string;
 };
 
+export type FiledTodo = Todo & { file: number | null };
+
 export type TodoList = {
   id: number;
   name: string;

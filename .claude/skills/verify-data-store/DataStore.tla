@@ -2,9 +2,9 @@
 (* Todo's tasks as files in the app's folder, changed by two windows.        *)
 (*                                                                           *)
 (* Covers packages/shared/src/dataStore.ts (createDataStore: load, save,     *)
-(* change) and Todo's side of it, todoFiles.ts (load, oneEach, serialize,    *)
-(* writeFirst) and todoOps.ts (createTodo, updateTodo, deleteTodo,           *)
-(* deleteList).                                                              *)
+(* readRepaired, change) and Todo's side of it, todoFiles.ts (load, oneEach, *)
+(* serialize) and todoOps.ts (createTodo, updateTodo, deleteTodo,            *)
+(* deleteList, todosIn).                                                     *)
 (*                                                                           *)
 (* One action is the code between two awaits: one answer of the desktop's    *)
 (* file service and all the window does with it. The service runs one write  *)
@@ -27,11 +27,11 @@ CONSTANTS
   Stamp0,      \* updatedAt of the task at the start
   Ticks,       \* TRUE: every change is stamped later than the one before. FALSE: all in one second
   \* The code today is FALSE for the next two.
-  OneWrite,    \* a task stays in its file and says which list it is on, so a move is one write
   SameId,      \* oneEach takes two copies with one id for one task, whatever their text
+  NewFileFirst, \* save writes the file that receives a task before the one that loses it, as it did while a move was two
   \* The code today is TRUE for the next three.
   OwnIds,      \* an id is drawn once per change and never used again (newId), not the highest one plus one
-  NewFileFirst, \* save writes the file that receives a task before the one that loses it
+  OneWrite,    \* a task stays in its file and says which list it is on, so a move is one write
   PutBack       \* change shows what the files hold after a change that failed
 
 OneList == <<"work">>
@@ -95,16 +95,16 @@ Fold(todo, i, acc) ==
 Read(c) == LET all == UNION {{Copy(t, p) : t \in c[p].tasks} : p \in Paths}
            IN Fold(all, 1, [out |-> {}, fresh |-> Max({t.id : t \in all}) + 1, renumbered |-> FALSE, dropped |-> FALSE])
 
-(* todoFiles.load, the part after the last read. `repaired` today means a task got a new id; with OneWrite also *)
-(* that a second copy was left out.                                                                              *)
+(* todoFiles.load, the part after the last read. `repaired` means that a task got a new id, and with OneWrite also *)
+(* that a second copy was left out.                                                                                 *)
 StateOf(c) == [tasks |-> Read(c).out, lists |-> {l \in ListSet : c[l].there /\ ~c[l].gone}]
 Repaired(c) == Read(c).renumbered \/ (OneWrite /\ Read(c).dropped)
 
-(* Where a task is shown: one whose list is gone is unfiled. *)
+(* todosIn, where a task is shown: one whose list is gone is unfiled. *)
 PlaceOf(t, s) == IF t.place \in s.lists THEN t.place ELSE Unfiled
 
-(* todoFiles.serialize: the file a task goes to is its list's; with OneWrite, the one it is in. There a deleted *)
-(* list whose file still holds tasks keeps the file, marked `gone`.                                              *)
+(* todoFiles.serialize: with OneWrite a task goes to the file it is in, and a deleted list whose file still holds *)
+(* tasks keeps the file, marked `gone` (`deleted` in the code). Without it a task goes to its list's file.          *)
 Bare(t) == [id |-> t.id, uid |-> t.uid, text |-> t.text, done |-> t.done, stamp |-> t.stamp, place |-> t.place]
 FileOf(t) == IF OneWrite THEN t.home ELSE t.place
 Holds(s, p) ==
@@ -299,8 +299,9 @@ Landed(w) == files' = [files EXCEPT ![Head(queue[w]).path] = Head(queue[w]).file
 Fits(w, base) == \/ files[Head(queue[w]).path] = base[Head(queue[w]).path]
                  \/ ~Head(queue[w]).file.there /\ ~files[Head(queue[w]).path].there
 
-(* One write or removal of the save inside load. When it is refused, load goes on with what it read.  *)
-(* With OneWrite it reads again, so a change never starts from a task that is in two files.             *)
+(* One write or removal of the save in readRepaired. When it is refused, load reads again, so a change never starts  *)
+(* from a task that is in two files. The code gives up after the third, and goes on with what it read. No config     *)
+(* gets there: the other window would have to write three times. Without OneWrite load went on at once.              *)
 Repair(w) ==
   /\ pc[w] = "repair"
   /\ LET step == Head(queue[w])
