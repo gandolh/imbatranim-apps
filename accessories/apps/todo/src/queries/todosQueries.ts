@@ -7,6 +7,7 @@ import {
   useDataStore,
   type Action,
 } from "../../../../../packages/shared/src/dataStore";
+import { newId } from "../../../../../packages/shared/src/newId";
 import { todoFiles, type TodoState } from "../store/todoFiles";
 import * as ops from "../store/todoOps";
 import type { Scope } from "../store/todoOps";
@@ -55,14 +56,17 @@ export function useListsQuery(): { data: TodoList[] | undefined } {
 }
 
 function useChange<V, R>(
-  change: (state: TodoState, vars: V) => { next: TodoState; result: R },
+  change: (state: TodoState, vars: V, id: number) => { next: TodoState; result: R },
   failure: string,
 ): Action<V, R> {
   const system = useSystem();
   return useMemo(
     () =>
       action(
-        (vars: V) => todoStore.change(dataOf(system), (state) => change(state, vars)),
+        (vars: V) => {
+          const id = newId();
+          return todoStore.change(dataOf(system), (state) => change(state, vars, id));
+        },
         () => reportFailure(system, failure),
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -71,7 +75,7 @@ function useChange<V, R>(
 }
 
 export function useCreateTodoMutation() {
-  return useChange((s, input: TodoInput) => ops.createTodo(s, input), "add that task");
+  return useChange((s, input: TodoInput, id) => ops.createTodo(s, id, input), "add that task");
 }
 
 export function useUpdateTodoMutation() {

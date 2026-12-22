@@ -21,13 +21,15 @@ Bookmarks has no model of its own. It keeps one file, so each change is one writ
 
 ## What it found
 
-The code of 2026-12-22 keeps `ToldAndShown`. It breaks the other three. With one window changing and the other only
-reading, and nothing failing, all four hold (`DataStore.today.cfg`).
+Today's code keeps `ToldAndShown`. It breaks the other three. With one window changing and the other only reading, and
+nothing failing, all four hold (`DataStore.today.cfg`).
 
-- **A window that hasn't read again changes another task** (`today-old-id`). A new row gets the highest id plus one. So
-  a task added after the last one was deleted has the deleted one's id, and a window that still shows the old task
-  deletes or ticks the new one. In Bookmarks it is a folder with everything in it.
-  [Task 32](../../../corpus/briefs/todo/32-an-id-is-never-used-twice.md), first.
+- **A window that hadn't read again changed another task** (`only-one-write`). A new row got the highest id plus one. So
+  a task added after the last one was deleted had the deleted one's id, and a window that still showed the old task
+  deleted or ticked the new one. In Bookmarks it was a folder with everything in it. Fixed by
+  [task 32](../../../corpus/briefs/done/32-an-id-is-never-used-twice.md): an id is random, and a task's is drawn once
+  per change. `today-old-id` and `today-added-twice` (a window that read between a move's two writes added a task, and
+  it was added twice) hold since then.
 - **A move is two writes, and between them the task is in two files.**
   [Task 33](../../../corpus/briefs/todo/33-moving-a-task-is-one-write.md).
   - `today-lost`: a window that read there moves the task back later, and it is in no file.
@@ -35,7 +37,6 @@ reading, and nothing failing, all four hold (`DataStore.today.cfg`).
   - `today-rename`: a new name given there makes two tasks. `today-network`: so does a connection that drops there,
     with one window.
   - `today-tick` and `today-delete`: a tick made there is gone, a task deleted there is back.
-  - `today-added-twice`: a window that read there adds a task, and it is added twice. Task 32 closes this one too.
 
 `text-and-list` is what a new name and a new list in one change would do, stopped between its two writes: two tasks.
 `updateTodo` allows it, but no screen sends both, so it isn't a finding.
@@ -75,8 +76,8 @@ model of its own.
 ## When a finding is fixed
 
 1. Remove `.fails` from its replays.
-2. Set the constant (`OwnIds` for task 32, `OneWrite` for task 33) to `TRUE` in every `today` config, because each of
-   them describes the code as it is. In `model.json` the configs of the fixed rules become `holds`.
+2. Set the constant (`OneWrite` for task 33) to `TRUE` in every `today` config, because each of them describes the code
+   as it is. In `model.json` the configs of the fixed rules become `holds`.
 3. Keep one config with the old value that still breaks the rule: `only-one-write` for the ids, `only-ids` for the
    move. A config that now says the same as another one can go.
 4. Move the constant in the model's comment to the ones the code has today.

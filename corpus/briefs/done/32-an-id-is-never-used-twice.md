@@ -7,7 +7,7 @@
 **Before you start:** run `brief-board guide`.
 
 Filed 2026-12-22 by task 28. TLC found the path and a test does it on the real store. Fix this one before
-[task 33](33-moving-a-task-is-one-write.md).
+[task 33](../todo/33-moving-a-task-is-one-write.md).
 
 ## Context
 
@@ -68,3 +68,24 @@ All settled. None is open.
 - The four replays pass as plain tests.
 - `node vendor/house-style/bin/check-models.mjs run` gives the recorded result for every config.
 - `npm run check` exits 0. Deploy step: the apps' release, the owner's.
+
+## Outcome
+
+Built 2026-12-22, in the commit whose subject ends in (brief 32). `newId` in `packages/shared/src/newId.ts` gives every
+new task, list, bookmark and folder a random id from 1 to 2^52. `useChange` draws one id per change, before the store
+tries it, and `createTodo(state, id, input)` returns the task that has this id already.
+
+- `createTodo` looks for the task before it looks for the list. So a second attempt is "saved" also when the list went
+  in between; the model does it in the same order.
+- The four replays passed after they had failed without the fix. A test on the real screen adds one task through a save
+  that is refused halfway, and fails when the id is drawn per attempt.
+- The model: `OwnIds` is `TRUE` in the `today` configs, and in the three that are today's code with one thing changed.
+  `today-old-id` and `today-added-twice` hold now. `only-one-write` keeps the old ids and still breaks `InAFile`.
+- A folder and a bookmarks file written by the code of 79c3fff open as they were, and nothing in them is rewritten.
+
+**Deviations:** the test for one id per change is in Todo's `App.test.tsx`, which this brief doesn't list, because the id
+is drawn in the hook. `types.ts` didn't need a change.
+
+**Checks run:** `check:fast`, the tests of Todo, Bookmarks and `packages/shared` (255 pass, 7 expected to fail until
+task 33), and all 22 configs with the recorded result. **Checks skipped:** `npm run check`, which ran after task 33.
+**Owner steps:** the apps' release.

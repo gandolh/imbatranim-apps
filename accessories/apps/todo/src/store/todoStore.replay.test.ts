@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { createFakeSystem } from "@imbatranim-office/shared/testing";
 import type { SystemData } from "@imbatranim/ui";
 import { createDataStore } from "../../../../../packages/shared/src/dataStore";
+import { newId } from "../../../../../packages/shared/src/newId";
 import { todoFiles, type TodoState } from "./todoFiles";
 import * as ops from "./todoOps";
 import type { Todo } from "../types";
@@ -95,10 +96,10 @@ const remove =
   (id: number): Op =>
   (s) =>
     ops.deleteTodo(s, id);
-const add =
-  (text: string, listId: number | null, second = 2): Op =>
-  (s) =>
-    ops.createTodo(s, { text, listId }, at(second));
+const add = (text: string, listId: number | null, second = 2): Op => {
+  const id = newId();
+  return (s) => ops.createTodo(s, id, { text, listId }, at(second));
+};
 
 const texts = (todos: Todo[]) => todos.map((t) => t.text).sort();
 const refused = () => undefined;
@@ -236,7 +237,7 @@ describe("a window reads in the middle of the other one's move", () => {
     expect(todos.map((t) => [t.text, t.listId])).toEqual([["Call Ana", null]]);
   });
 
-  it.fails("can add a task (today: it is there twice)", async () => {
+  it("can add a task", async () => {
     const todos = await steps((two) => two.change(add("Pay the rent", WORK, 30)));
     expect(texts(todos)).toEqual(["Call Ana", "Pay the rent"]);
   });
@@ -276,7 +277,7 @@ describe("a window deletes a task that the other one has already deleted", () =>
     expect(texts(await steps(async () => undefined))).toEqual(["Call Ana"]);
   });
 
-  it.fails("leaves alone a task that was added since (today: it has the same id, and goes)", async () => {
+  it("leaves alone a task that was added since", async () => {
     expect(texts(await steps((one) => one.change(add("Buy milk", null))))).toEqual(["Buy milk", "Call Ana"]);
   });
 });

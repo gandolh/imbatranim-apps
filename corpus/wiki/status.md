@@ -118,6 +118,8 @@ Brief 20 (2026-12-01): research only, [ai-tells.md](ai-tells.md) lists what an u
 
 Brief 28 (2026-12-22): a TLA+ model of the apps' data store, run by `check:conventions` through house-style 1.11.0's `check-models.mjs`, with a replay of each broken path on the real store; [data-store.md](data-store.md) says what it found. [User flows](../../docs/user-flows.md) has three charts. No product code changed; the fixes are briefs 32 to 34, 32 first.
 
+Brief 32 (2026-12-22): a new task, list, bookmark or folder gets a random id, so a deleted one's never comes back; ids from before stay. Reaches the OS with its next pin.
+
 Open todos are in [todos/](../todos/).
 
 Test files for the walks: [test-files.md](test-files.md).

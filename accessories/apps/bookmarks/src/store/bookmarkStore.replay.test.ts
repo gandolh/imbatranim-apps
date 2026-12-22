@@ -1,5 +1,4 @@
-// A path the model in .claude/skills/verify-data-store found in the shared store, on Bookmarks' own file. The plain
-// test does the steps, and the ones that are expected to fail name the rule they break.
+// A path the model in .claude/skills/verify-data-store found in the shared store, on Bookmarks' own file.
 import { describe, expect, it } from "vitest";
 import { createFakeSystem } from "@imbatranim-office/shared/testing";
 import type { SystemData } from "@imbatranim/ui";
@@ -45,7 +44,7 @@ describe("a window deletes what the other one has already deleted", () => {
     expect(await stored()).toEqual([["Work", "Work page"]]);
   });
 
-  it.fails("leaves alone a folder made since (today: it has the same id, and goes with its bookmarks)", async () => {
+  it("leaves alone a folder made since, with its bookmarks", async () => {
     const { one, two, stored } = await twoWindows();
     await one((g) => ops.deleteGroup(g, 2));
     const { id } = await one((g) => ops.createGroup(g, { name: "Recipes" }));
@@ -57,7 +56,7 @@ describe("a window deletes what the other one has already deleted", () => {
     ]);
   });
 
-  it.fails("leaves alone a bookmark added since", async () => {
+  it("leaves alone a bookmark added since", async () => {
     const { one, two, stored } = await twoWindows();
     await one((g) => ops.deleteLink(g, 2));
     await one((g) => ops.createLink(g, { groupId: 1, title: "Bread", url: "https://example.com/bread" }));

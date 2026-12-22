@@ -26,11 +26,11 @@ CONSTANTS
   Fails,       \* how often the network fails under a change
   Stamp0,      \* updatedAt of the task at the start
   Ticks,       \* TRUE: every change is stamped later than the one before. FALSE: all in one second
-  \* The code today is FALSE for the next three.
-  OwnIds,      \* an id is drawn once per change and never used again
+  \* The code today is FALSE for the next two.
   OneWrite,    \* a task stays in its file and says which list it is on, so a move is one write
   SameId,      \* oneEach takes two copies with one id for one task, whatever their text
-  \* The code today is TRUE for the next two.
+  \* The code today is TRUE for the next three.
+  OwnIds,      \* an id is drawn once per change and never used again (newId), not the highest one plus one
   NewFileFirst, \* save writes the file that receives a task before the one that loses it
   PutBack       \* change shows what the files hold after a change that failed
 
@@ -136,12 +136,12 @@ Apply(s, o, stamp) ==
       in(new) == [new EXCEPT !.home = FileOf(new)]
       with(new) == [ok |-> TRUE, state |-> [s EXCEPT !.tasks = (@ \ {t}) \cup {in(new)}]]
   IN CASE o.kind = "add" ->                                             \* createTodo
-            IF o.to # Unfiled /\ o.to \notin s.lists THEN Refused
+            IF OwnIds /\ mine # {} THEN [ok |-> TRUE, state |-> s]
+            ELSE IF o.to # Unfiled /\ o.to \notin s.lists THEN Refused
             ELSE LET id == IF OwnIds THEN o.id ELSE Max({x.id : x \in s.tasks}) + 1
-                 IN IF OwnIds /\ mine # {} THEN [ok |-> TRUE, state |-> s]
-                    ELSE [ok |-> TRUE, state |-> [s EXCEPT !.tasks = @ \cup
-                           {[id |-> id, uid |-> o.uid, text |-> "new", done |-> FALSE, stamp |-> stamp,
-                             place |-> o.to, home |-> o.to]}]]
+                 IN [ok |-> TRUE, state |-> [s EXCEPT !.tasks = @ \cup
+                      {[id |-> id, uid |-> o.uid, text |-> "new", done |-> FALSE, stamp |-> stamp,
+                        place |-> o.to, home |-> o.to]}]]
        [] o.kind = "delete list" ->                                     \* deleteList
             IF o.to \notin s.lists THEN Refused
             ELSE [ok |-> TRUE, state |->

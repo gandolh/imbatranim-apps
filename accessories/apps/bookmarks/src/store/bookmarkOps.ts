@@ -1,3 +1,4 @@
+import { newId } from "../../../../../packages/shared/src/newId";
 import type { ParsedFolder } from "../netscape";
 import type {
   BookmarkGroup,
@@ -49,7 +50,6 @@ function requireGroup(groups: Groups, id: number): BookmarkGroup {
 }
 
 const allLinks = (groups: Groups) => groups.flatMap((g) => g.links);
-const nextId = (rows: { id: number }[]) => rows.reduce((max, r) => Math.max(max, r.id), 0) + 1;
 const nextPosition = (rows: { position: number }[]) => rows.reduce((max, r) => Math.max(max, r.position), 0) + 1;
 const childrenOf = (groups: Groups, parentId: number | null) => groups.filter((g) => g.parentId === parentId);
 
@@ -82,7 +82,7 @@ export function createGroup(groups: Groups, input: CreateGroupInput): Change<Boo
   const parentId = input.parentId ?? null;
   if (parentId !== null) requireGroup(groups, parentId);
   const group: BookmarkGroup = {
-    id: nextId(groups),
+    id: newId(),
     name: checkName(input.name),
     icon: null,
     parentId,
@@ -117,7 +117,7 @@ export function deleteGroup(groups: Groups, id: number): Change<void> {
 export function createLink(groups: Groups, input: CreateLinkInput): Change<BookmarkLink> {
   const group = requireGroup(groups, input.groupId);
   const link: BookmarkLink = {
-    id: nextId(allLinks(groups)),
+    id: newId(),
     groupId: group.id,
     title: checkTitle(input.title),
     url: checkUrl(input.url),
@@ -165,15 +165,13 @@ export function importTree(
   if (parent !== null) requireGroup(groups, parent);
   if (folders.length > MAX_SIBLINGS) throw new Error(`An import holds at most ${MAX_SIBLINGS} folders at one level`);
   const added: BookmarkGroup[] = [];
-  let groupId = nextId(groups);
-  let linkId = nextId(allLinks(groups));
   const counts = { folders: 0, links: 0 };
 
   const walk = (folder: ParsedFolder, under: number | null, position: number): void => {
     if (folder.links.length > MAX_SIBLINGS || folder.folders.length > MAX_SIBLINGS) {
       throw new Error(`An import holds at most ${MAX_SIBLINGS} items in one folder`);
     }
-    const id = groupId++;
+    const id = newId();
     added.push({
       id,
       name: checkName(folder.name),
@@ -181,7 +179,7 @@ export function importTree(
       parentId: under,
       position,
       links: folder.links.map((link, index) => ({
-        id: linkId++,
+        id: newId(),
         groupId: id,
         title: checkTitle(link.title),
         url: checkUrl(link.url),

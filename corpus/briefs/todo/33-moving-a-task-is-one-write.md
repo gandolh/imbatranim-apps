@@ -1,6 +1,6 @@
 # Task 33: moving a task is one write
 
-**Depends on:** [task 32](32-an-id-is-never-used-twice.md). Without it a window that hasn't read again still reaches
+**Depends on:** [task 32](../done/32-an-id-is-never-used-twice.md). Without it a window that hasn't read again still reaches
 another task (`DataStore.only-one-write.cfg`).
 
 **Builder:** Opus: it changes how a moved task is stored.

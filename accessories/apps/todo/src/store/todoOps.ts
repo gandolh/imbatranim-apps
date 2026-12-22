@@ -1,3 +1,4 @@
+import { newId } from "../../../../../packages/shared/src/newId";
 import type { Filter, Todo, TodoInput, TodoList, TodoPatch } from "../types";
 import type { TodoState } from "./todoFiles";
 
@@ -31,7 +32,6 @@ function assertList(state: TodoState, id: number): void {
   if (!state.lists.some((l) => l.id === id)) throw new Error(`List ${id} not found`);
 }
 
-const nextId = (rows: { id: number }[]) => rows.reduce((max, r) => Math.max(max, r.id), 0) + 1;
 const nextPosition = (rows: { position: number }[]) => rows.reduce((max, r) => Math.max(max, r.position), 0) + 1;
 
 export function todosIn(state: TodoState, scope: Scope): Todo[] {
@@ -41,12 +41,14 @@ export function todosIn(state: TodoState, scope: Scope): Todo[] {
     .sort(byPosition);
 }
 
-export function createTodo(state: TodoState, input: TodoInput, now = new Date()): Change<Todo> {
+export function createTodo(state: TodoState, id: number, input: TodoInput, now = new Date()): Change<Todo> {
+  const held = state.todos.find((t) => t.id === id);
+  if (held) return { next: state, result: held };
   const listId = input.listId ?? null;
   if (listId !== null) assertList(state, listId);
   const at = timestamp(now);
   const todo: Todo = {
-    id: nextId(state.todos),
+    id,
     text: checkText(input.text),
     completed: false,
     position: nextPosition(state.todos),
@@ -108,7 +110,7 @@ export function clearCompleted(state: TodoState, listId: number | null): Change<
 
 export function createList(state: TodoState, name: string): Change<TodoList> {
   const list: TodoList = {
-    id: nextId(state.lists),
+    id: newId(),
     name: checkListName(name),
     position: nextPosition(state.lists),
   };

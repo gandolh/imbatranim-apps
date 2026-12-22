@@ -142,10 +142,10 @@ describe("reading what a tab can trip over", () => {
 });
 
 describe("Todo's rules", () => {
-  it("numbers a new task after every other, in the list it was added to", () => {
-    const { next, result } = ops.createTodo(state([todo(4, null)]), { text: "new", listId: 1 }, AT);
+  it("puts a new task after every other, in the list it was added to, with the id it was given", () => {
+    const { next, result } = ops.createTodo(state([todo(4, null)]), 77, { text: "new", listId: 1 }, AT);
     expect(result).toMatchObject({
-      id: 5,
+      id: 77,
       position: 5,
       listId: 1,
       createdAt: "2026-11-09 10:00:00",
@@ -153,8 +153,23 @@ describe("Todo's rules", () => {
     expect(next.todos).toHaveLength(2);
   });
 
+  it("adds a task once when a save is done again, also when its list has gone since", () => {
+    const added = todo(77, null, { text: "new" });
+    const before = state([todo(4, null), added], []);
+    const { next, result } = ops.createTodo(before, 77, { text: "new", listId: 1 }, AT);
+    expect(next).toEqual(before);
+    expect(result).toEqual(added);
+  });
+
+  it("gives a new list an id that a deleted list didn't have", () => {
+    const { next } = ops.deleteList(state([]), 1, AT);
+    const { result } = ops.createList(next, "Home");
+    expect(result).toMatchObject({ name: "Home", position: 1 });
+    expect(result.id).not.toBe(1);
+  });
+
   it("refuses a task for a list that is gone", () => {
-    expect(() => ops.createTodo(state([]), { text: "x", listId: 9 })).toThrow("List 9 not found");
+    expect(() => ops.createTodo(state([]), 77, { text: "x", listId: 9 })).toThrow("List 9 not found");
   });
 
   it("reorders a filtered view in the slots it held, leaving hidden rows in place", () => {
