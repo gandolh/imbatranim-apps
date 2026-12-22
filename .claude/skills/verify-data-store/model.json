@@ -1,0 +1,43 @@
+{
+  "covers": [
+    "packages/shared/src/dataStore.ts",
+    "accessories/apps/todo/src/store/todoFiles.ts",
+    "accessories/apps/todo/src/store/todoOps.ts",
+    "accessories/apps/bookmarks/src/store/bookmarkFiles.ts",
+    "accessories/apps/bookmarks/src/store/bookmarkOps.ts"
+  ],
+  "runs": {
+    "DataStore.today.cfg": "holds",
+    "DataStore.today-screen.cfg": "holds",
+    "DataStore.today-rename.cfg": "OnceEach",
+    "DataStore.today-network.cfg": "OnceEach",
+    "DataStore.today-tick.cfg": "NotUndone",
+    "DataStore.today-delete.cfg": "NotUndone",
+    "DataStore.today-lost.cfg": "InAFile",
+    "DataStore.today-second.cfg": "InAFile",
+    "DataStore.today-added-twice.cfg": "OnceEach",
+    "DataStore.today-old-id.cfg": "InAFile",
+    "DataStore.text-and-list.cfg": "OnceEach",
+    "DataStore.old-file-first.cfg": "InAFile",
+    "DataStore.not-put-back.cfg": "ToldAndShown",
+    "DataStore.only-ids.cfg": "InAFile",
+    "DataStore.only-one-write.cfg": "InAFile",
+    "DataStore.only-same-id.cfg": "NotUndone",
+    "DataStore.fixed.cfg": "holds",
+    "DataStore.fixed-second.cfg": "holds",
+    "DataStore.fixed-leftover.cfg": "holds",
+    "DataStore.fixed-network.cfg": "holds",
+    "DataStore.fixed-old-id.cfg": "holds",
+    "DataStore.fixed-two-lists.cfg": "holds"
+  },
+  "confirmed": {
+    "code": {
+      "packages/shared/src/dataStore.ts": "90d693eb97d310fc127787413ea18996ed33af8c",
+      "accessories/apps/todo/src/store/todoFiles.ts": "3590a5551b401ef861aeabb53c74650bf27884af",
+      "accessories/apps/todo/src/store/todoOps.ts": "b026d5b4b7a98a61386a5c47d68356b06750e526",
+      "accessories/apps/bookmarks/src/store/bookmarkFiles.ts": "ba508bd14cd006952dff48886e7ffab9a05f6fd3",
+      "accessories/apps/bookmarks/src/store/bookmarkOps.ts": "80cd3679c1f8a96a7c12823f0532fa49271a4f15"
+    },
+    "model": "6070bfcc030a1e1ec2214e79fa84eefcc0e812cfa0a6be73f61499dc18f33db0"
+  }
+}

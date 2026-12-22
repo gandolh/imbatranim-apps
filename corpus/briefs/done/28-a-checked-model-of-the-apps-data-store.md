@@ -126,3 +126,39 @@ leaves out, and the commit it was read from.
 - Before: merge my-personal-skills' branch, push the tag `house-style-v1.11.0`, update the plugin to 0.98.0.
 - Before: Java 11 or later on the machine that builds this (`java -version`). TLC downloads itself.
 - After: read what broke, if anything did, and say which fix goes first.
+
+## Outcome
+
+Built 2026-12-22 in two commits: 9f34114 (house-style 1.11.0, with no new finding, so no product line changed) and the
+one ending in "(brief 28)" that starts "A checked model".
+
+`verify-data-store` holds one model with 22 configs. With one window changing and nothing failing, all four rules hold.
+Rule 4 holds everywhere. With two windows the code breaks the other three, in eight configs, and each path was done
+again on the real store.
+
+**The suspicions**
+
+1. Confirmed: a rename between the two writes of a move leaves two tasks. One window is enough when the connection drops
+   there.
+2. The store would do it, but no screen sends a new name and a new list in one change. A replay keeps it, and the fix
+   for the first closes it.
+
+**Found besides**
+
+- A window that read in the middle of a move can take the task out of every file. It is gone for good.
+- A tick made in the middle of a move is lost, a delete there comes back, and a task added after it is there twice.
+- A deleted row's id is used again, so a window that hasn't read since changes the wrong row. In Bookmarks a whole new
+  folder goes.
+
+**Filed:** [task 32](../todo/32-an-id-is-never-used-twice.md) (first),
+[task 33](../todo/33-moving-a-task-is-one-write.md) and, from the chart of adding a task,
+[task 34](../todo/34-a-task-that-couldnt-be-added-keeps-its-words.md). The model passes with 32 and 33 together, and not
+with either one alone.
+
+**Deviations:** a second replay file, `bookmarkStore.replay.test.ts`, because the id fault is worst in Bookmarks. A wiki
+page of its own, `data-store.md`, because no page described this code.
+
+**Checks run:** `npm run check` exit 0 (962 tests before, 971 now, 11 more that are expected to fail, 3 skipped). All 22
+configs give the recorded result. One line added to `dataStore.ts` made `check-models.mjs` exit 1; undone. The write
+order swapped in a scratch copy failed the replays. **Checks skipped:** the charts on GitHub itself, since nothing is
+pushed; Mermaid 11.17.2 draws all three. **Owner steps:** say which fix goes first.

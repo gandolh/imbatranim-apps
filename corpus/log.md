@@ -789,7 +789,7 @@ From 8.3.5. GHSA-p4f5-76q4-ffq7 (critical): a dev server reachable from the netw
 
 ## [2026-12-22] todo | Task 28 filed: a checked model of the apps' data store, and charts of the main flows
 
-My-personal-skills read this repo for code whose steps can happen in more than one order. What qualifies: the data store. The reading left two suspicions, none run yet. The brief also asks for `docs/user-flows.md` and takes house-style 1.11.0. See [the brief](briefs/todo/28-a-checked-model-of-the-apps-data-store.md).
+My-personal-skills read this repo for code whose steps can happen in more than one order. What qualifies: the data store. The reading left two suspicions, none run yet. The brief also asks for `docs/user-flows.md` and takes house-style 1.11.0. See [the brief](briefs/done/28-a-checked-model-of-the-apps-data-store.md).
 
 ## [2026-12-22] todo | Tasks 29 to 31 filed: an improvements sweep
 
@@ -806,3 +806,7 @@ before it became a brief. Nothing was built.
 ## [2026-12-22] done | Dependencies: faulty packages moved
 
 From a dependency audit. `parse5` 8.0.1 to 8.1.1 (GHSA-wp8c-jm64-5g84, tests), with `entities` 8.1.0 to 9.0.0, and `semver` 6.3.1 to 6.3.2 and 7.8.5 to 7.8.6 (GHSA-rfgr-cjwv-66j6), in the lockfile only, through `npm audit fix` rather than `npm update`: no other package moved. The 7.x copy under `fastify` compares plugin versions, not outside input. `npm run check` passes (962 tests, 3 skipped) and the OS builds. It reaches the OS with its next pin.
+
+## [2026-12-22] done | Task 28: a checked model of the apps' data store, and charts of the main flows
+
+house-style 1.11.0 (9f34114), and the `verify-data-store` skill: a TLA+ model of the store with a replay of each broken path. With the desktop open in two places a task can be lost, doubled or changed back, because a move is two writes and a deleted row's id is used again. Tasks [32](briefs/todo/32-an-id-is-never-used-twice.md), [33](briefs/todo/33-moving-a-task-is-one-write.md) and [34](briefs/todo/34-a-task-that-couldnt-be-added-keeps-its-words.md) filed. `check:conventions` ends with `check-models.mjs`. [User flows](../docs/user-flows.md) has three charts. No product code changed. See [data-store.md](wiki/data-store.md) and [the brief](briefs/done/28-a-checked-model-of-the-apps-data-store.md).

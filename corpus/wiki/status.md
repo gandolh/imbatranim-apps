@@ -1,6 +1,6 @@
 ---
 summary: Current snapshot (2026-11-05), per app. All five apps built on main and walked in the OS; imbatranimOS retired its built-in Docs, Slides, Sheets and PDF apps on 2026-10-28 and pins this repo in its catalog. Since 2026-11-05 Save as opens in the file's folder (Slides, CAD) and the suite is a service whose server only CAD starts, on its first DWG; imbatranimOS's catalog pins `1b4394f` (moved 2026-11-05). Briefs 01-03 are done. Three more groups beside Office: Games (2026-11-06), Accessories, Todo and Bookmarks with their data in system.data files, and Developer, Git GUI and the REST API Client (both 2026-11-09). Owner steps. Since 2026-11-11 the repo is formatted at width 120 and gated by `npm run check` (the house-style harness).
-updated: 2026-12-01
+updated: 2026-12-22
 ---
 
 # Status — 2026-11-05
@@ -48,6 +48,8 @@ are not pushed; brief numbering restarted at 01 on 2026-11-02 (see
   for Developer) is the store the window and the hooks share. Todo exports
   `Background`, Bookmarks `commandSources`. Not pushed; the walk in the OS
   is owed.
+  Since 2026-12-22 a checked model covers the store: two windows can lose or
+  double a task ([data-store.md](data-store.md)), tasks 32 and 33.
 - **Kit** (2026-11-19). The snapshot is at imbatranimOS `a2e7636`; the apps' focus workarounds the kit now covers are gone, CAD's menu guard and the REST sidebar's width wrapper with them ([log.md](../log.md)).
 - **Developer** (2026-11-09, `4ef5f5a`): Git GUI and the REST API Client,
   from the OS's built-ins (imbatranimOS brief 76). Git and the request proxy
@@ -113,6 +115,8 @@ Brief 16 (2026-11-19, `75d037b` and `5ba7f07`): Slides' Delete, Backspace and ar
 Brief 18 (2026-11-19, `a0d71c0`): the REST client sidebar no longer scrolls sideways when Tab lands on a long entry; names truncate. Pinned by the OS only after the owner moves the developer descriptor.
 
 Brief 20 (2026-12-01): research only, [ai-tells.md](ai-tells.md) lists what an unslop pass would change in the apps' text and look (16 Change, 7 Owner, 22 Keep in the words; 2 Change, 1 Owner, 9 Keep in the look); the Change rows wait in [the todo](../todos/unslop-the-ui.md) for the owner's go.
+
+Brief 28 (2026-12-22): a TLA+ model of the apps' data store, run by `check:conventions` through house-style 1.11.0's `check-models.mjs`, with a replay of each broken path on the real store; [data-store.md](data-store.md) says what it found. [User flows](../../docs/user-flows.md) has three charts. No product code changed; the fixes are briefs 32 to 34, 32 first.
 
 Open todos are in [todos/](../todos/).
 
