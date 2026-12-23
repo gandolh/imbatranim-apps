@@ -18,6 +18,9 @@ against a real build:
   the app's vendor stylesheets in declared order), each file present after
   `npm run build:os`;
 - `build` is `npm ci`, then `npm run build:os`, writing `dist/os`;
+- `server.install` is `npm ci --omit=dev --workspace=server`: after the build
+  the OS installs the server's own dependencies again without the build tools,
+  and keeps only what the server runs on;
 - `sharedKit` is the `SHARED_KIT_VERSION` in `vendor/imbatranim-ui/COMMIT`.
 
 `capabilities` are what the app's code reaches for through `useSystem()`;

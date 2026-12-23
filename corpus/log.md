@@ -883,3 +883,7 @@ Text boxes and form fields are drawn with Helvetica, or with the letters they ne
 ## [2026-12-23] done | Task 39: A browser's bookmarks import whole
 
 A long title or folder name is shortened and ends in an ellipsis, an address over 2,048 characters is skipped and counted, and one folder can take more than 500. The notice says how many were skipped and shortened. A folder of 2,000 takes 2.5 s to fill the page after the click, with React's production build on a busy laptop. See [the brief](briefs/done/39-a-browsers-bookmarks-import-whole.md).
+
+## [2026-12-23] descriptor | The Office template carries the server's install line
+
+`os/descriptor.template.json` now has `server.install` (`npm ci --omit=dev --workspace=server`), as the OS's catalog file has had it since 2026-11-24. The two files differed in that one line, so a pin move that copied the template over the catalog file would have dropped it. `osBuild.test.ts` and `os/README.md` name the line.

@@ -242,7 +242,7 @@ describe("this repo's own build", () => {
   it("runs the suite's server from source, and serves only pdf.js's three decoders as WebAssembly", () => {
     const template = JSON.parse(readFileSync(join(repoRoot, "os", "descriptor.template.json"), "utf8")) as {
       type: string;
-      server: { command: string[]; portEnv: string; health: string };
+      server: { command: string[]; install: string[]; portEnv: string; health: string };
       apps: { id: string; opens: string[] }[];
     };
     // A service whose server starts only when CAD asks for it, on a window's
@@ -250,9 +250,12 @@ describe("this repo's own build", () => {
     // LibreDWG's wasm runs on the server, which Node starts from the build's
     // root with its types stripped; nothing of it is in dist/os.
     // PDF's decoders are the one WebAssembly the build ships.
+    // After the build the OS installs the server's own dependencies again without the build tools, so the folder it
+    // keeps holds only what the server runs on.
     expect(template.type).toBe("service");
     expect(template.server).toEqual({
       command: ["node", "server/src/server.ts"],
+      install: ["npm", "ci", "--omit=dev", "--workspace=server"],
       portEnv: "PORT",
       health: "/health",
     });
