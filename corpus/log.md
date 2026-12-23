@@ -834,3 +834,7 @@ Three faults left beside brief 29's, each shown by a test before the fix. In Sli
 ## [2026-12-22] done | Task 31: exports nobody uses go
 
 Eighteen exports with no user are deleted, with `pointAtParam` and Todo's `renameList` behind them. Todo has no way to rename a list; whether it should is a question for the owner. See [the brief](briefs/done/31-exports-nobody-uses-go.md).
+
+## [2026-12-23] todo | Task 35: Todo renames a list
+
+From the owner's answer: the open list gets a button that renames it, the way Bookmarks renames a folder. See [the brief](briefs/todo/35-todo-renames-a-list.md).
