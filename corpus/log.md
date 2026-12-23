@@ -865,3 +865,13 @@ A formula filled down stays a formula in every cell, a cell with two lines or a 
 ## [2026-12-23] done | Task 38: Sheets keeps widths, merges and hidden columns
 
 A workbook opens with its column widths, row heights, merged cells, frozen panes and hidden rows, columns and sheets, and a save writes them. The warning no longer names merged cells or frozen panes. An undo that takes something back turns Save on. See [the brief](briefs/done/38-sheets-keeps-widths-merges-and-hidden-columns.md) and [sheets-app.md](wiki/sheets-app.md).
+
+## [2026-12-23] todo | Task 39 filed: a browser's bookmarks import whole
+
+From the third improvements sweep, filed once Sheets' tasks were out of the checkout. One bookmark with a long title
+or a long address stops a whole import, and so does a folder of 501. The fault was run in a copy before filing.
+Nothing was built.
+
+- [Task 39](briefs/todo/39-a-browsers-bookmarks-import-whole.md), A browser's bookmarks import whole: long titles and
+  names are shortened, an address that is too long is skipped and counted, and the limit of 500 in one folder no
+  longer applies to an import.
