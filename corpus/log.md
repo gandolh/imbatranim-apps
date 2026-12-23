@@ -842,3 +842,18 @@ From the owner's answer: the open list gets a button that renames it, the way Bo
 ## [2026-12-23] done | Task 35: Todo renames a list
 
 The open list has a "Rename this list" button that opens the kit's prompt with the name in it; `renameList` and `useRenameListMutation` are back. See [the brief](briefs/done/35-todo-renames-a-list.md).
+
+## [2026-12-23] todo | Tasks 36 to 38 filed: the third improvements sweep
+
+Sheets and the PDF engine were run in a copy, in headless Chromium against the fake system, with made-up files, and
+each finding was run a second time and checked in the code before it became a brief. The saved PDF was drawn by
+pdf.js and by poppler. Nothing was built.
+
+- [Task 36](briefs/todo/36-sheets-saves-every-cell-as-it-is-shown.md), Sheets saves every cell as it is shown:
+  filled-down formulas stay formulas, a cell with two lines or a bold word is no longer dropped, and a date in a CSV
+  stays a date.
+- [Task 37](briefs/todo/37-text-typed-on-a-pdf-is-saved-whole.md), Text typed on a PDF is saved whole: accents and
+  long lines survive in PDF text boxes, and a form with a Romanian name can be saved.
+- [Task 38](briefs/todo/38-sheets-keeps-widths-merges-and-hidden-columns.md), Sheets keeps widths, merges and hidden
+  columns: a workbook opens with its column widths, row heights, merged cells, frozen panes and hidden rows and
+  columns, and keeps them after a save.
