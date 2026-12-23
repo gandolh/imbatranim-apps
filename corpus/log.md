@@ -837,4 +837,8 @@ Eighteen exports with no user are deleted, with `pointAtParam` and Todo's `renam
 
 ## [2026-12-23] todo | Task 35: Todo renames a list
 
-From the owner's answer: the open list gets a button that renames it, the way Bookmarks renames a folder. See [the brief](briefs/todo/35-todo-renames-a-list.md).
+From the owner's answer: the open list gets a button that renames it, the way Bookmarks renames a folder. See [the brief](briefs/done/35-todo-renames-a-list.md).
+
+## [2026-12-23] done | Task 35: Todo renames a list
+
+The open list has a "Rename this list" button that opens the kit's prompt with the name in it; `renameList` and `useRenameListMutation` are back. See [the brief](briefs/done/35-todo-renames-a-list.md).

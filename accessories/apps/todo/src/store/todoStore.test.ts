@@ -262,6 +262,33 @@ describe("Todo's rules", () => {
     expect(result.id).not.toBe(1);
   });
 
+  it("renames a list and leaves its id, its place and its tasks as they were", () => {
+    const before = state(
+      [todo(4, 1), todo(5, null)],
+      [
+        { id: 1, name: "Work", position: 1 },
+        { id: 2, name: "Home", position: 2 },
+      ],
+    );
+    const { next, result } = ops.renameList(before, 1, "Office");
+    expect(result).toEqual({ id: 1, name: "Office", position: 1 });
+    expect(next.lists).toEqual([
+      { id: 1, name: "Office", position: 1 },
+      { id: 2, name: "Home", position: 2 },
+    ]);
+    expect(next.todos).toEqual([todo(4, 1), todo(5, null)]);
+  });
+
+  it("takes a list name of 100 characters, and refuses an empty one and one of 101", () => {
+    expect(ops.renameList(state([]), 1, "n".repeat(100)).result.name).toHaveLength(100);
+    expect(() => ops.renameList(state([]), 1, "  ")).toThrow("A list needs a name");
+    expect(() => ops.renameList(state([]), 1, "n".repeat(101))).toThrow("A list name is at most 100 characters");
+  });
+
+  it("refuses to rename a list that is gone", () => {
+    expect(() => ops.renameList(state([]), 9, "Office")).toThrow("List 9 not found");
+  });
+
   it("refuses a task for a list that is gone", () => {
     expect(() => ops.createTodo(state([]), 77, { text: "x", listId: 9 })).toThrow("List 9 not found");
   });

@@ -120,11 +120,13 @@ Brief 18 (2026-11-19, `a0d71c0`): the REST client sidebar no longer scrolls side
 
 Brief 20 (2026-12-01): research only, [ai-tells.md](ai-tells.md) lists what an unslop pass would change in the apps' text and look (16 Change, 7 Owner, 22 Keep in the words; 2 Change, 1 Owner, 9 Keep in the look); the Change rows wait in [the todo](../todos/unslop-the-ui.md) for the owner's go.
 
-Brief 28 (2026-12-22): a TLA+ model of the apps' data store, run by `check:conventions` through house-style 1.11.0's `check-models.mjs`, with a replay of each broken path on the real store; [data-store.md](data-store.md) says what it found. [User flows](../../docs/user-flows.md) has three charts. No product code changed; the fixes are briefs 32 to 34, 32 first. Brief 34: a task that can't be added gives its words back to the line. Brief 31: eighteen unused exports are gone; Todo has no way to rename a list.
+Brief 28 (2026-12-22): a TLA+ model of the apps' data store, run by `check:conventions` through house-style 1.11.0's `check-models.mjs`, with a replay of each broken path on the real store; [data-store.md](data-store.md) says what it found. [User flows](../../docs/user-flows.md) has three charts. No product code changed; the fixes are briefs 32 to 34, 32 first. Brief 34: a task that can't be added gives its words back to the line. Brief 31: eighteen unused exports are gone.
 
 Brief 32 (2026-12-22): a new task, list, bookmark or folder gets a random id, so a deleted one's never comes back; ids from before stay. Reaches the OS with its next pin.
 
 Brief 33 (2026-12-22): moving a task and deleting a list are one write each; a stored task has a `listId` when it isn't on its file's own list. Every rule of the store's model holds now. Reaches the OS with its next pin; a tab that is open then must be loaded again.
+
+Brief 35 (2026-12-23): Todo's open list has a "Rename this list" button before "Delete this list". Reaches the OS with its next pin.
 
 Open todos are in [todos/](../todos/).
 

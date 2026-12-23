@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarClock, CheckCheck, FolderInput, ListPlus, Plus, Trash2, X } from "lucide-react";
+import { CalendarClock, CheckCheck, Edit2, FolderInput, ListPlus, Plus, Trash2, X } from "lucide-react";
 import { ScrollArea, Select, Toggle, cn, useConfirm, usePrompt, useSystem } from "@imbatranim/ui";
 import { TodoRow } from "./TodoRow";
 import { hasHiddenSelection, pruneSelection } from "./bulkSelection";
@@ -12,6 +12,7 @@ import {
   useDeleteListMutation,
   useDeleteTodoMutation,
   useListsQuery,
+  useRenameListMutation,
   useReorderTodosMutation,
   useTodosQuery,
   useUpdateTodoMutation,
@@ -63,6 +64,7 @@ export function Todo({ windowId: _windowId }: { windowId: string }) {
   const reorder = useReorderTodosMutation();
   const clearCompleted = useClearCompletedMutation();
   const createList = useCreateListMutation();
+  const renameList = useRenameListMutation();
   const deleteList = useDeleteListMutation();
 
   const [items, setItems] = useState<TodoItem[]>([]);
@@ -187,6 +189,19 @@ export function Todo({ windowId: _windowId }: { windowId: string }) {
     createList.mutate(name.trim(), { onSuccess: (created) => setListId(created.id) });
   }
 
+  async function handleRenameList() {
+    const current = lists?.find((l) => l.id === listId);
+    if (!current) return;
+    const name = await prompt({
+      title: "Rename list",
+      message: "List name",
+      initialValue: current.name,
+      confirmLabel: "Rename",
+    });
+    if (name === null || name === current.name) return;
+    renameList.mutate({ id: current.id, name });
+  }
+
   async function handleDeleteList() {
     const current = lists?.find((l) => l.id === listId);
     if (!current) return;
@@ -264,10 +279,21 @@ export function Todo({ windowId: _windowId }: { windowId: string }) {
         {listId !== null && (
           <button
             type="button"
+            onClick={() => void handleRenameList()}
+            aria-label="Rename this list"
+            title="Rename this list"
+            className="text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high rounded-control focus-visible:ring-primary ml-auto flex h-[28px] w-[28px] items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-inset"
+          >
+            <Edit2 size={16} />
+          </button>
+        )}
+        {listId !== null && (
+          <button
+            type="button"
             onClick={() => void handleDeleteList()}
             aria-label="Delete this list"
             title="Delete this list (tasks are kept)"
-            className="text-on-surface-variant hover:text-error hover:bg-surface-container-high rounded-control focus-visible:ring-primary ml-auto flex h-[28px] w-[28px] items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-inset"
+            className="text-on-surface-variant hover:text-error hover:bg-surface-container-high rounded-control focus-visible:ring-primary flex h-[28px] w-[28px] items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-inset"
           >
             <Trash2 size={16} />
           </button>

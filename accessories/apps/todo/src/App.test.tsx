@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { cleanupRendered, createFakeSystem, renderWithSystem, settle } from "@imbatranim-office/shared/testing";
+import {
+  cleanupRendered,
+  clickButton,
+  createFakeSystem,
+  renderWithSystem,
+  settle,
+} from "@imbatranim-office/shared/testing";
 import type { SystemData } from "@imbatranim/ui";
 import { fencedSystem } from "../../../shared/src/testing/fencedSystem";
 import { App, Background } from "./App";
@@ -133,5 +139,72 @@ describe("Todo as a kit app", () => {
     await settle();
     await settle();
     expect(todoStore.get()?.todos).toHaveLength(1);
+  });
+});
+
+describe("renaming the open list", () => {
+  const work = { id: 1, name: "Work", position: 1, todos: UNFILED.todos };
+
+  async function openWork(refuseWrites = false) {
+    const fake = createFakeSystem({ appId: "todo", appData: { "data:lists/1.json": JSON.stringify(work) } });
+    const data = fake.system.data as SystemData;
+    const written: string[] = [];
+    const write: SystemData["write"] = async (path, content, opts) => {
+      if (refuseWrites) throw new Error("no connection");
+      written.push(path);
+      return data.write(path, content, opts);
+    };
+    const system = { ...fake.system, data: { ...data, write } };
+    const { container } = renderWithSystem(<App windowId="window-1" host={host} />, fencedSystem(system, "todo"));
+    await settle();
+    clickButton("Work");
+    written.length = 0;
+    return { fake, container, written };
+  }
+
+  async function renameTo(name: string): Promise<void> {
+    act(() => (document.querySelector('[aria-label="Rename this list"]') as HTMLButtonElement).click());
+    const input = document.querySelector('[role="dialog"] input') as HTMLInputElement;
+    expect(input.value).toBe("Work");
+    act(() => {
+      const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+      setValue?.call(input, name);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    clickButton("Rename");
+    await settle();
+  }
+
+  const buttons = () => [...document.querySelectorAll("button")].map((b) => b.textContent);
+  const addLine = (container: HTMLElement) => container.querySelector('input[placeholder^="Add "]') as HTMLInputElement;
+
+  it("gives the row, the add line and a task's choice of lists the new name, writing only the list's file", async () => {
+    const { fake, container, written } = await openWork();
+    await renameTo("Office");
+    expect(buttons()).toContain("Office");
+    expect(buttons()).not.toContain("Work");
+    expect(addLine(container).placeholder).toBe("Add to Office…");
+    act(() => (document.querySelector('[aria-label="Move Walk the dog to a list"]') as HTMLButtonElement).click());
+    expect(buttons().filter((text) => text === "Office")).toHaveLength(2);
+    expect(written).toEqual(["lists/1.json"]);
+    const saved = JSON.parse(fake.appData.get("data:lists/1.json") as string);
+    expect(saved).toMatchObject({ id: 1, name: "Office", position: 1 });
+    expect(saved.todos.map((t: { text: string }) => t.text)).toEqual(["Walk the dog"]);
+  });
+
+  it("writes nothing for the same name", async () => {
+    const { written } = await openWork();
+    await renameTo("Work");
+    expect(written).toEqual([]);
+  });
+
+  it("puts the old name back and says so once when the list can't be saved", async () => {
+    const { fake, container } = await openWork(true);
+    await renameTo("Office");
+    await settle();
+    expect(buttons()).toContain("Work");
+    expect(buttons()).not.toContain("Office");
+    expect(addLine(container).placeholder).toBe("Add to Work…");
+    expect(fake.notifications.map((n) => n.title)).toEqual(["Could not rename that list"]);
   });
 });

@@ -67,3 +67,15 @@ All settled. None is open.
 - `accessories/apps/todo/src/store/todoStore.replay.test.ts` passes unchanged, and so do the tests `App.test.tsx` and
   `todoStore.test.ts` have today.
 - `npm run check` exits 0, with the model's check in it. Deploy step: the apps' release, the owner's.
+
+## Outcome
+
+Built 2026-12-23, in the commit whose subject ends in (brief 35). `renameList` and `useRenameListMutation` are back as
+they were, and `Todo.tsx` has the button and its prompt. Three store tests and three screen tests (the new name in the
+row, the add line and a task's choice of lists with one write; the same name writes nothing; a refused write brings the
+old name back with one notice) failed before the change and pass now. The sentence in `verify-data-store`'s `SKILL.md`
+names `renameList` again, and its `sync` passed every config as recorded.
+
+**Checks run:** `npm run check`, exit 0; the model's sync; screenshots of the row and the prompt at 360 by 480, the app
+alone over a stand-in for the desktop's files. **Checks skipped:** a walk in the OS.
+**Owner steps:** the apps' release.

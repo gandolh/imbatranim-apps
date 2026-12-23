@@ -62,7 +62,7 @@ desktop's files. A path that still breaks a rule is an `it.fails` test there; wh
    gives its recorded result. Run it only after steps 1 and 2.
 
 A change to `useDataStore`, `action`, `inFolder` or `dataOf` in `dataStore.ts` needs only step 3, and so does one to a
-length limit, `reorderTodos` or `clearCompleted`. If Bookmarks gets a second file, it needs a model of its
+length limit, `reorderTodos`, `clearCompleted` or `renameList`. If Bookmarks gets a second file, it needs a model of its
 own.
 
 ## When a finding is fixed
