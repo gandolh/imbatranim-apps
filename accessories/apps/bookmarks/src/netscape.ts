@@ -1,3 +1,6 @@
+import { MAX_NAME, MAX_TITLE } from "./store/bookmarkLimits";
+import { MAX_URL_LENGTH } from "./store/bookmarkUrl";
+
 export type ParsedLink = { title: string; url: string };
 
 export type ParsedFolder = {
@@ -10,6 +13,7 @@ export type ParseResult = {
   folders: ParsedFolder[];
   looseLinks: ParsedLink[];
   skipped: number;
+  shortened: number;
   flattened: number;
 };
 
@@ -24,7 +28,7 @@ export const MAX_DEPTH = 20;
 
 function usableUrl(raw: string): string | null {
   const trimmed = raw.trim();
-  if (trimmed === "") return null;
+  if (trimmed === "" || trimmed.length > MAX_URL_LENGTH) return null;
   let parsed: URL;
   try {
     parsed = new URL(trimmed);
@@ -34,6 +38,13 @@ function usableUrl(raw: string): string | null {
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
   if (parsed.hostname === "") return null;
   return trimmed;
+}
+
+/** Cuts to `max` characters ending in "…", never between the two halves of a surrogate pair. */
+function cut(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const head = text.slice(0, max - 1);
+  return `${/[\uD800-\uDBFF]$/.test(head) ? head.slice(0, -1) : head}…`;
 }
 
 const ENTITIES: Record<string, string> = {
@@ -82,7 +93,14 @@ export function parseNetscape(html: string): ParseResult {
   let pending: ParsedFolder | null = null;
   let depth = 0;
   let skipped = 0;
+  let shortened = 0;
   let flattened = 0;
+
+  const fit = (text: string, max: number) => {
+    const fitted = cut(text, max);
+    if (fitted !== text) shortened += 1;
+    return fitted;
+  };
 
   const current = () => stack[stack.length - 1].folder;
 
@@ -105,6 +123,7 @@ export function parseNetscape(html: string): ParseResult {
       if (pending === null) {
         stack.push({ folder: current(), counts: false });
       } else if (depth < MAX_DEPTH) {
+        pending.name = fit(pending.name, MAX_NAME);
         current().folders.push(pending);
         stack.push({ folder: pending, counts: true });
         depth += 1;
@@ -127,20 +146,29 @@ export function parseNetscape(html: string): ParseResult {
       skipped += 1;
       continue;
     }
-    current().links.push({ title: textOf(match[4] ?? "") || url, url });
+    current().links.push({ title: fit(textOf(match[4] ?? "") || url, MAX_TITLE), url });
   }
 
-  return { folders: root.folders, looseLinks: root.links, skipped, flattened };
+  return { folders: root.folders, looseLinks: root.links, skipped, shortened, flattened };
 }
 
-export function describeImport(result: { folders: number; links: number; skipped: number; flattened: number }): string {
+export function describeImport(result: {
+  folders: number;
+  links: number;
+  skipped: number;
+  shortened: number;
+  flattened: number;
+}): string {
   const parts = [
     `${result.links} bookmark${result.links === 1 ? "" : "s"}`,
     `${result.folders} folder${result.folders === 1 ? "" : "s"}`,
   ];
   let text = `Imported ${parts.join(" in ")}.`;
   if (result.skipped > 0) {
-    text += ` ${result.skipped} skipped (not a web address).`;
+    text += ` ${result.skipped} skipped (not a web address, or too long).`;
+  }
+  if (result.shortened > 0) {
+    text += ` ${result.shortened} long name${result.shortened === 1 ? "" : "s"} shortened.`;
   }
   if (result.flattened > 0) {
     text += ` ${result.flattened} deeply nested folder${result.flattened === 1 ? "" : "s"} flattened.`;

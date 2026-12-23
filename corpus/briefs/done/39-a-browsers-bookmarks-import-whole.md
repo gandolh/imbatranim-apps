@@ -101,3 +101,47 @@ All settled. None is open.
   bookmarks in 1 folder.", and the folder opens. The outcome note gives the time from the click on the folder to the
   list being there.
 - `npm run check` exits 0. Deploy step: the apps' release, the owner's.
+
+## Outcome
+
+Built 2026-12-23, in the commit whose subject ends in (brief 39). `parseNetscape` cuts long titles and folder names,
+skips an address over 2,048 characters and counts both; `importTree` no longer stops at 500. A folder name is counted
+when the folder is kept, so one flattened away is not.
+
+Each file was imported in the app, in a harness page around it with a fake system handle, in headless Chromium. "Plain"
+is one folder of 200 ordinary bookmarks; every other row adds to it.
+
+| File | Imported | Skipped | Shortened |
+| --- | --- | --- | --- |
+| plain | 200 | 0 | 0 |
+| a title of 320 | 201 | 0 | 1 |
+| no title, an address of 350 | 201 | 0 | 1 |
+| an address of 2,048 | 201 | 0 | 0 |
+| an address of 2,049, and one of 5,000 | 200 | 1 | 0 |
+| a folder name of 250 | 201 in 2 folders | 0 | 1 |
+| a folder of 501 | 701 in 2 folders | 0 | 0 |
+| all of them together | 711 in 3 folders | 2 | 9 |
+
+No file had a folder nested deep enough to flatten. The notice for all of them together: "Imported 711 bookmarks in 3
+folders. 2 skipped (not a web address, or too long). 9 long names shortened."
+
+Where the cut falls inside something longer than one code unit:
+
+- An emoji of one code point: removed whole, the title is 299 long. So is a half of a flag's first letter.
+- A flag, cut between its two code points: the first letter stays alone.
+- A letter with a combining mark: the letter stays and loses the mark.
+- A family joined with zero-width joiners: a smaller family stays, or one person and a joiner with nothing after it.
+
+The task decides only for pairs; the other three are left as they are.
+
+**The folder of 2,000.** The notice says "Imported 2000 bookmarks in 1 folder." A new folder is already open, so it was
+closed and clicked open. From the click to all 2,000 rows in the page: 3.5 s, and 4.8 s to the next frame, with React's
+development build; 2.5 s and 3.4 s with the production one. One run each, on a busy laptop (load about 14).
+
+Every new test but the direct 301-character one failed first; that one pins a check that stays. 15 rules were broken
+once and caught. `MAX_NAME` and `MAX_TITLE` moved to `store/bookmarkLimits.ts`, because taking them from
+`bookmarkOps.ts` made a cycle. The data-store model was run and synced, clean.
+
+**Checks run:** `npm run check`, exit 0.
+**Checks skipped:** a walk in the OS.
+**Owner steps:** the apps' release.

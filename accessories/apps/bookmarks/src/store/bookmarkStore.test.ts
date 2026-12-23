@@ -102,6 +102,23 @@ describe("Bookmarks' rules", () => {
     expect(next[1].links.map((l) => l.id)).toEqual([2, 1]);
   });
 
+  it("imports more than 500 bookmarks into one folder", () => {
+    const links = Array.from({ length: 501 }, (_, i) => ({ title: `Page ${i}`, url: `https://example.com/${i}` }));
+    const { result } = ops.importTree([], [{ name: "Big", links, folders: [] }]);
+    expect(result).toEqual({ folders: 1, links: 501 });
+  });
+
+  it("imports more than 500 folders, at the top and inside one folder", () => {
+    const many = Array.from({ length: 501 }, (_, i) => ({ name: `F${i}`, links: [], folders: [] }));
+    expect(ops.importTree([], many).result.folders).toBe(501);
+    expect(ops.importTree([], [{ name: "Big", links: [], folders: many }]).result.folders).toBe(502);
+  });
+
+  it("refuses a title of 301 characters given to it directly", () => {
+    const links = [{ title: "t".repeat(301), url: "https://example.com/" }];
+    expect(() => ops.importTree([], [{ name: "Big", links, folders: [] }])).toThrow("at most 300");
+  });
+
   it("imports a tree whole, or nothing when one URL is refused", () => {
     const groups = [group(1, null)];
     const tree = [

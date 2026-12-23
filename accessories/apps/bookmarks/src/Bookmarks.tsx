@@ -408,8 +408,12 @@ export function Bookmarks({ windowId: _windowId }: { windowId: string }) {
       system.notify({
         title: "Bookmarks imported",
         body:
-          describeImport({ ...result, skipped: parsed.skipped, flattened: parsed.flattened }) +
-          (duplicates > 0 ? ` ${duplicates} already here.` : ""),
+          describeImport({
+            ...result,
+            skipped: parsed.skipped,
+            shortened: parsed.shortened,
+            flattened: parsed.flattened,
+          }) + (duplicates > 0 ? ` ${duplicates} already here.` : ""),
         level: "success",
       });
     } catch (error) {

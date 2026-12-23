@@ -872,10 +872,14 @@ From the third improvements sweep, filed once Sheets' tasks were out of the chec
 or a long address stops a whole import, and so does a folder of 501. The fault was run in a copy before filing.
 Nothing was built.
 
-- [Task 39](briefs/todo/39-a-browsers-bookmarks-import-whole.md), A browser's bookmarks import whole: long titles and
+- [Task 39](briefs/done/39-a-browsers-bookmarks-import-whole.md), A browser's bookmarks import whole: long titles and
   names are shortened, an address that is too long is skipped and counted, and the limit of 500 in one folder no
   longer applies to an import.
 
 ## [2026-12-23] done | Task 37: Text typed on a PDF is saved whole
 
 Text boxes and form fields are drawn with Helvetica, or with the letters they need of Liberation Sans 2.1.5, which loads on the first text that needs it. A long line wraps, a box grows until its lines fit, and the screen shows the lines the file will have. A form with "Ștefan Țăran" saves. A letter the font lacks is refused when it is typed, by name. pdf.js and poppler read every letter back, also after a second save. See [the brief](briefs/done/37-text-typed-on-a-pdf-is-saved-whole.md) and [pdf-typed-text.md](wiki/pdf-typed-text.md).
+
+## [2026-12-23] done | Task 39: A browser's bookmarks import whole
+
+A long title or folder name is shortened and ends in an ellipsis, an address over 2,048 characters is skipped and counted, and one folder can take more than 500. The notice says how many were skipped and shortened. A folder of 2,000 takes 2.5 s to fill the page after the click, with React's production build on a busy laptop. See [the brief](briefs/done/39-a-browsers-bookmarks-import-whole.md).

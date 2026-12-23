@@ -8,11 +8,8 @@ import type {
   UpdateGroupInput,
   UpdateLinkInput,
 } from "../types";
+import { MAX_NAME, MAX_TITLE } from "./bookmarkLimits";
 import { isBookmarkUrl, MAX_URL_LENGTH } from "./bookmarkUrl";
-
-export const MAX_NAME = 200;
-export const MAX_TITLE = 300;
-export const MAX_SIBLINGS = 500;
 
 type Groups = BookmarkGroup[];
 type Change<R> = { next: Groups; result: R };
@@ -163,14 +160,10 @@ export function importTree(
 ): Change<{ folders: number; links: number }> {
   const parent = parentId ?? null;
   if (parent !== null) requireGroup(groups, parent);
-  if (folders.length > MAX_SIBLINGS) throw new Error(`An import holds at most ${MAX_SIBLINGS} folders at one level`);
   const added: BookmarkGroup[] = [];
   const counts = { folders: 0, links: 0 };
 
   const walk = (folder: ParsedFolder, under: number | null, position: number): void => {
-    if (folder.links.length > MAX_SIBLINGS || folder.folders.length > MAX_SIBLINGS) {
-      throw new Error(`An import holds at most ${MAX_SIBLINGS} items in one folder`);
-    }
     const id = newId();
     added.push({
       id,

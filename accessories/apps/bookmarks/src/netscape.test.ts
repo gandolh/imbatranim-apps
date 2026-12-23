@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MAX_DEPTH, decodeEntities, describeImport, parseNetscape, toNetscape } from "./netscape";
+import { importTree } from "./store/bookmarkOps";
 
 /** A file shaped the way Chrome actually writes one, unclosed <DT> and all. */
 const CHROME_EXPORT = `<!DOCTYPE NETSCAPE-Bookmark-file-1>
@@ -173,21 +174,109 @@ describe("toNetscape", () => {
   });
 });
 
+/** One folder of 200 ordinary bookmarks, then whatever lines the case adds. */
+function exportOf(extra: string, folderName = "Big", ordinary = 200): string {
+  const links = Array.from({ length: ordinary }, (_, i) => `<DT><A HREF="https://example.com/${i}">Page ${i}</A>`);
+  return `<DL><p>\n<DT><H3>${folderName}</H3>\n<DL><p>\n${links.join("\n")}\n${extra}\n</DL><p>\n</DL><p>`;
+}
+
+/** The whole import: the file is cleaned, then the store is asked to take it. */
+function importInto(html: string) {
+  const parsed = parseNetscape(html);
+  const { next, result } = importTree([], parsed.folders);
+  return { parsed, result, folder: next[0], last: next[0].links[next[0].links.length - 1] };
+}
+
+const link = (url: string, title: string) => `<DT><A HREF="${url}">${title}</A>`;
+const addressOf = (length: number) => `https://example.com/${"a".repeat(length - "https://example.com/".length)}`;
+const LONE_HALF = /\p{Surrogate}/u;
+
+describe("an import with a bookmark the store would refuse", () => {
+  it("shortens a title over 300 characters", () => {
+    const { parsed, result, last } = importInto(exportOf(link("https://example.org/", "t".repeat(320))));
+    expect(result.links).toBe(201);
+    expect(last.title).toBe(`${"t".repeat(299)}…`);
+    expect(parsed.shortened).toBe(1);
+  });
+
+  it("leaves a title of exactly 300 characters and a folder name of exactly 200", () => {
+    const html = exportOf(link("https://example.org/", "t".repeat(300)), "n".repeat(200));
+    const { parsed, folder, last } = importInto(html);
+    expect(last.title).toBe("t".repeat(300));
+    expect(folder.name).toBe("n".repeat(200));
+    expect(parsed.shortened).toBe(0);
+  });
+
+  it("shortens the address that stands in for a missing title, and keeps the address whole", () => {
+    const { result, last } = importInto(exportOf(link(addressOf(350), "")));
+    expect(result.links).toBe(201);
+    expect(last.title).toBe(`${addressOf(299)}…`);
+    expect(last.url).toBe(addressOf(350));
+  });
+
+  it("takes an address of 2,048 characters and skips one of 2,049", () => {
+    const at = importInto(exportOf(link(addressOf(2048), "At the limit")));
+    expect(at.last.url).toBe(addressOf(2048));
+    expect(at.parsed.skipped).toBe(0);
+
+    const over = importInto(exportOf(link(addressOf(2049), "One over")));
+    expect(over.result.links).toBe(200);
+    expect(over.parsed.skipped).toBe(1);
+  });
+
+  it("skips an address of 5,000 characters", () => {
+    const { parsed, result } = importInto(exportOf(link(addressOf(5000), "Long")));
+    expect(result.links).toBe(200);
+    expect(parsed.skipped).toBe(1);
+  });
+
+  it("shortens a folder name over 200 characters", () => {
+    const { parsed, folder } = importInto(exportOf("", "n".repeat(250)));
+    expect(folder.name).toBe(`${"n".repeat(199)}…`);
+    expect(parsed.shortened).toBe(1);
+  });
+
+  it("does not leave half of a pair where it cuts", () => {
+    const title = `${"t".repeat(298)}😀tail`;
+    const { last } = importInto(exportOf(link("https://example.org/", title)));
+    expect(last.title).not.toMatch(LONE_HALF);
+    expect(last.title).toBe(`${"t".repeat(298)}…`);
+  });
+
+  it("counts no cut for the name of a folder it flattens away", () => {
+    const deep = "<DT><H3>d</H3>\n<DL><p>\n".repeat(MAX_DEPTH);
+    const html = `<DL><p>\n${deep}<DT><H3>${"n".repeat(250)}</H3>\n<DL><p>\n`;
+    expect(parseNetscape(html)).toMatchObject({ flattened: 1, shortened: 0 });
+  });
+
+  it("takes 501 bookmarks in one folder", () => {
+    const { result, folder } = importInto(exportOf("", "Big", 501));
+    expect(result.links).toBe(501);
+    expect(folder.links).toHaveLength(501);
+  });
+});
+
 describe("describeImport", () => {
   it("says what happened, including what it refused", () => {
-    expect(describeImport({ folders: 2, links: 7, skipped: 3, flattened: 0 })).toBe(
-      "Imported 7 bookmarks in 2 folders. 3 skipped (not a web address).",
+    expect(describeImport({ folders: 2, links: 7, skipped: 3, shortened: 0, flattened: 0 })).toBe(
+      "Imported 7 bookmarks in 2 folders. 3 skipped (not a web address, or too long).",
     );
   });
 
-  it("gets the singulars right", () => {
-    expect(describeImport({ folders: 1, links: 1, skipped: 1, flattened: 1 })).toBe(
-      "Imported 1 bookmark in 1 folder. 1 skipped (not a web address). 1 deeply nested folder flattened.",
+  it("gets the singulars right, and keeps the order", () => {
+    expect(describeImport({ folders: 1, links: 1, skipped: 1, shortened: 1, flattened: 1 })).toBe(
+      "Imported 1 bookmark in 1 folder. 1 skipped (not a web address, or too long). 1 long name shortened. 1 deeply nested folder flattened.",
+    );
+  });
+
+  it("says how many names it shortened", () => {
+    expect(describeImport({ folders: 1, links: 2, skipped: 0, shortened: 2, flattened: 0 })).toBe(
+      "Imported 2 bookmarks in 1 folder. 2 long names shortened.",
     );
   });
 
   it("says nothing about skips when there were none", () => {
-    expect(describeImport({ folders: 1, links: 2, skipped: 0, flattened: 0 })).toBe(
+    expect(describeImport({ folders: 1, links: 2, skipped: 0, shortened: 0, flattened: 0 })).toBe(
       "Imported 2 bookmarks in 1 folder.",
     );
   });

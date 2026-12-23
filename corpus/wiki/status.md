@@ -132,6 +132,8 @@ Brief 35 (2026-12-23): Todo's open list has a "Rename this list" button before "
 
 Brief 37 (2026-12-23): text typed on a PDF is saved whole. Accents and Romanian, Greek and Cyrillic letters are drawn in text boxes and form fields, long lines wrap, and a box grows until they fit; a letter the font lacks is refused by name ([pdf-typed-text.md](pdf-typed-text.md)). Reaches the OS with its next pin.
 
+Brief 39 (2026-12-23): one long title or address no longer stops a whole bookmarks import. Long names are shortened, an address over 2,048 characters is skipped, and a folder can take more than 500; the notice says what was skipped and shortened. Reaches the OS with its next pin.
+
 Open todos are in [todos/](../todos/).
 
 Test files for the walks: [test-files.md](test-files.md).
