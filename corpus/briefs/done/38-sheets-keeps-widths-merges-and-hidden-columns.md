@@ -1,6 +1,6 @@
 # Task 38: Sheets keeps widths, merges and hidden columns
 
-**Depends on:** [task 36](../done/36-sheets-saves-every-cell-as-it-is-shown.md), which changes the same file.
+**Depends on:** [task 36](36-sheets-saves-every-cell-as-it-is-shown.md), which changes the same file.
 
 **Builder:** Sonnet: one mapping in both directions and its tests.
 
@@ -79,3 +79,26 @@ All settled. None is open.
 - The warning no longer names merged cells or frozen panes.
 - After a save, undoing a width change turns Save on again.
 - `npm run check` exits 0. Deploy step: the apps' release, the owner's.
+
+## Outcome
+
+Built 2026-12-23, in the commit whose subject ends in (brief 38). `engine/sheetLayout.ts` reads and writes the seven, and
+the two features are out of the warning. The tests are in `sheetLayout.test.ts`, built with ExcelJS instead of a binary
+fixture; `fidelity.test.ts` checks the merge and the frozen header of the old fixture.
+
+Decided while building:
+
+- An undo or a redo counts when it takes something back, seen by the mutations it runs. The bare command also fires on
+  Ctrl+Z in a workbook nobody touched, and closing it would then have asked to save.
+- A sheet's own default column width counts as the width of every shown column. Google Sheets writes one.
+- When the first sheet is hidden, the file says which sheet is open, and that sheet's rows are the ones fitted first.
+
+Every new test failed first, and 29 rules were broken once and caught. Walked in headless Chromium with a file openpyxl
+wrote: opened, saved untouched, then a wider column, a higher row, a hidden row, a merge and frozen panes, saved and
+opened again. All of it was read back with openpyxl: heights, merges, panes and hidden parts the same, widths within
+half a pixel.
+
+**Checks run:** `npm run check:fast` and the tests of `apps/sheets`; `npm run check`, exit 0, on the tree with briefs 36
+and 38.
+**Checks skipped:** a walk in the OS; Excel and LibreOffice, which weren't at hand.
+**Owner steps:** the apps' release.

@@ -8,8 +8,6 @@ export type LossyFeature =
   | "conditionalFormatting"
   | "dataValidation"
   | "definedNames"
-  | "mergedCells"
-  | "frozenPanes"
   | "autoFilter"
   | "hyperlinks";
 
@@ -25,8 +23,6 @@ export const FEATURE_INFO: Record<LossyFeature, { label: string; severity: Sever
   conditionalFormatting: { label: "conditional formatting", severity: "content" },
   dataValidation: { label: "data validation", severity: "content" },
   definedNames: { label: "named ranges", severity: "content" },
-  mergedCells: { label: "merged cells", severity: "content" },
-  frozenPanes: { label: "frozen panes", severity: "view" },
   autoFilter: { label: "filters", severity: "view" },
   hyperlinks: { label: "hyperlinks", severity: "content" },
 };
@@ -41,10 +37,8 @@ const REPORT_ORDER: LossyFeature[] = [
   "comments",
   "definedNames",
   "tables",
-  "mergedCells",
   "hyperlinks",
   "autoFilter",
-  "frozenPanes",
 ];
 
 const PART_EVIDENCE: { feature: LossyFeature; test: (name: string) => boolean }[] = [
@@ -65,10 +59,8 @@ const PART_EVIDENCE: { feature: LossyFeature; test: (name: string) => boolean }[
 const SHEET_EVIDENCE: { feature: LossyFeature; pattern: RegExp }[] = [
   { feature: "conditionalFormatting", pattern: /<conditionalFormatting[\s>]/ },
   { feature: "dataValidation", pattern: /<dataValidation[\s>]/ },
-  { feature: "mergedCells", pattern: /<mergeCell[\s>]/ },
   { feature: "autoFilter", pattern: /<autoFilter[\s>]/ },
   { feature: "hyperlinks", pattern: /<hyperlink[\s>]/ },
-  { feature: "frozenPanes", pattern: /<pane[^>]*state="frozen/ },
 ];
 
 const USER_DEFINED_NAME = /<definedName\s[^>]*name="(?!_xlnm\.)[^"]+"/;

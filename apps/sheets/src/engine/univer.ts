@@ -4,7 +4,7 @@ import { trackFirstCalculation, type CalculationEvents } from "./firstCalculatio
 import { expandSharedFormulas, type MoveFormula } from "./sharedFormulas";
 
 type UniverWorkbook = { dispose: () => void; save: () => IWorkbookData };
-type UniverCommand = { type: number; id: string; params?: { subUnitId?: string } };
+type UniverCommand = { type: number; id: string; params?: { subUnitId?: string; trigger?: string } };
 type UniverApi = {
   createWorkbook: (data: Partial<IWorkbookData>) => UniverWorkbook;
   onCommandExecuted: (cb: (command: UniverCommand) => void) => { dispose: () => void };
@@ -36,6 +36,12 @@ export const PROGRESS_STRINGS = {
 const FIT_ROWS = "sheet.operation.mark-dirty-row-auto-height";
 const SHEET_SHOWN = "sheet.operation.set-worksheet-active";
 const WRAP = 3;
+
+function isEdit({ id, params }: UniverCommand): boolean {
+  if (typeof id !== "string") return false;
+  const takesBack = params?.trigger === "univer.command.undo" || params?.trigger === "univer.command.redo";
+  return id.startsWith("sheet.command.") || (takesBack && !id.startsWith("doc."));
+}
 
 function rowsToFit(sheet: Partial<IWorksheetData>, styles: IWorkbookData["styles"] | undefined): number[] {
   const wraps = (cell: ICellData) =>
@@ -105,7 +111,7 @@ export async function createSheetEngine(container: HTMLElement, { dark = false }
 
   const commandSub = univerAPI.onCommandExecuted((command) => {
     if (command.id === SHEET_SHOWN) fitRows(command.params?.subUnitId);
-    if (typeof command.id === "string" && command.id.startsWith("sheet.command.") && !suppressEdits) {
+    if (isEdit(command) && !suppressEdits) {
       editCount++;
       editListeners.forEach((cb) => cb());
     }
@@ -122,7 +128,7 @@ export async function createSheetEngine(container: HTMLElement, { dark = false }
       unfitted = { ...data, sheets: { ...data.sheets } };
       setTimeout(() => {
         suppressEdits = false;
-        fitRows(data.sheetOrder?.[0]);
+        fitRows(data.sheetOrder?.find((id) => !data.sheets?.[id]?.hidden));
       }, 0);
     },
     snapshot: async () => {

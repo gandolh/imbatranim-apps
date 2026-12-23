@@ -286,6 +286,42 @@ describe("the Sheets engine", () => {
     });
   });
 
+  it("fits the rows of the first sheet that isn't hidden, since that is the one shown", async () => {
+    vi.useFakeTimers();
+    try {
+      const engine = await createSheetEngine(document.createElement("div"));
+      const sheets = sheetsOf({ 1: { 0: { p: lines("a", "b") } } }, { 3: { 0: { p: lines("c", "d") } } });
+      sheets.s1.hidden = 1;
+      engine.loadWorkbook({ id: "wb", sheetOrder: ["s1", "s2"], sheets });
+      vi.runAllTimers();
+      expect(u.fitted).toEqual([["s2", 3]]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("counts what an undo or a redo takes back as an edit, and one with nothing to take back as none", async () => {
+    vi.useFakeTimers();
+    try {
+      const engine = await createSheetEngine(document.createElement("div"));
+      engine.loadWorkbook({ id: "wb" });
+      vi.runAllTimers();
+      const run = (trigger: string, ...mutations: string[]) => {
+        for (const id of mutations) u.commandListener!({ type: 2, id, params: { trigger } });
+        u.commandListener!({ type: 0, id: trigger });
+      };
+      run("univer.command.undo");
+      run("univer.command.undo", "doc.mutation.rich-text-editing");
+      expect(engine.editCount()).toBe(0);
+      run("univer.command.undo", "sheet.mutation.set-worksheet-col-width");
+      expect(engine.editCount()).toBe(1);
+      run("univer.command.redo", "sheet.mutation.set-worksheet-col-width");
+      expect(engine.editCount()).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("counts commands as edits, and never the mutations recalculation sends back", async () => {
     vi.useFakeTimers();
     try {

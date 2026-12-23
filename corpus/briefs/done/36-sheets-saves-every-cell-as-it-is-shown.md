@@ -100,6 +100,7 @@ over D1 to D5 and E1 to E5, two lines, a bold word, pasted web text, a workbook 
 saved and opened again. The saved files were read cell by cell with openpyxl. What is still lost is listed in
 [sheets-app.md](../../wiki/sheets-app.md).
 
-**Checks run:** `npm run check:fast`, the tests of `apps/sheets`; `npm run check` once, after brief 37.
+**Checks run:** `npm run check:fast` and the tests of `apps/sheets`; `npm run check`, exit 0, on the tree with briefs 36
+and 38.
 **Checks skipped:** a walk in the OS; LibreOffice and Excel, which weren't at hand.
 **Owner steps:** the apps' release.

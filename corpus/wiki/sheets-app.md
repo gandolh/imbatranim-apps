@@ -1,5 +1,5 @@
 ---
-summary: How the Sheets app is built, moved in from the OS on 2026-10-22. Univer 0.25.1 with the ExcelJS bridge, the shared refcounted xlsx worker, Univer's formula engine in a worker of each window's own (2026-10-28), why each sheet is sized to its data and its formulas' references (the row-1000 bug), the main-thread task the owner accepted, the big first calculation (a save waits for it since 2026-11-05; the freezes stay, no Univer setting spaces the results), the formula bar's progress words, and the cell forms Univer saves that the two writers must read (shared formulas, documents, truth values, since 2026-12-23).
+summary: How the Sheets app is built, moved in from the OS on 2026-10-22. Univer 0.25.1 with the ExcelJS bridge, the shared refcounted xlsx worker, Univer's formula engine in a worker of each window's own (2026-10-28), why each sheet is sized to its data and its formulas' references (the row-1000 bug), the main-thread task the owner accepted, the big first calculation (a save waits for it since 2026-11-05; the freezes stay, no Univer setting spaces the results), the formula bar's progress words, and the cell forms Univer saves that the two writers must read (shared formulas, documents, truth values, since 2026-12-23), and the layout it keeps (widths, heights, merges, frozen panes, hidden parts).
 updated: 2026-12-23
 ---
 
@@ -54,13 +54,37 @@ both writers read them (2026-12-23):
 A CSV has a date or a time as shown (`numfmt`, the version Univer uses) and
 every other number with all its digits. Rows whose text wraps are fitted when
 their sheet is first shown, because a file from another program may have no
-heights.
+heights. A row with a height in the file keeps it.
 
 Still lost on opening, found 2026-12-23: an error that no formula made (`#N/A`
 typed as a value), the format, fill and border of an empty cell, a formula in a
 cell with a link (ExcelJS keeps only its last value), theme colours, and the
 spilled cells of an array formula, which Univer doesn't put in its snapshot. In
 a CSV, `+5` opens as the number 5.
+
+## The layout
+
+`engine/sheetLayout.ts` reads and writes widths, heights, hidden rows and
+columns, merges and frozen panes; `xlsxMapping.ts` hides the sheets
+(2026-12-23). Things that aren't plain from the types:
+
+- 7 px a character unit, 96 px to 72 pt. Widths become whole pixels; heights
+  don't, so 40 pt is 40 pt again after a save.
+- Univer marks a row whose height was set with `ia: 0`; only those are written.
+  A set height equal to its default has no `h`, and `ah` is Univer's own fit.
+- A sheet's default column width (Google Sheets writes one) becomes the width
+  of each shown column, because the snapshot has no word for it.
+- ExcelJS leaves out a column of exactly 9 characters and a hidden row with no
+  cells; the first gets 9.001, the second a height.
+- `freeze.startRow` is the first row that scrolls. When a person froze the
+  panes after scrolling it is more than `ySplit`, and the rows above would be
+  out of reach, so the file freezes them all.
+- Undoing a width runs no `sheet.command.`. An undo counts as an edit when one
+  of its mutations ran, so Ctrl+Z with nothing to undo leaves Save off.
+
+Not kept: a sheet's default row height, "hide all unused rows"
+(`zeroHeight`), grouped rows and columns, and a very hidden sheet, which
+becomes a hidden one. ExcelJS reads the first and drops the second.
 
 ## Sheet size: the row-1000 bug
 
@@ -71,8 +95,8 @@ save writes that as the cached value. Ranges are unaffected
 workbook about 95% of formulas were errors.
 
 Since 2026-10-28 `engine/extent.ts` sizes each sheet: `parse` notes every cell
-with data and every cell a formula anywhere in the workbook points at by a
-single-cell reference (own sheet or named, quoted names too), and sets
+with data, every merge and every cell a formula anywhere in the workbook points
+at by a single-cell reference (own sheet or named, quoted names too), and sets
 `rowCount` and `columnCount` from the furthest, never under 1,000 × 20 and
 never past Excel's 1,048,576 × 16,384. Not Excel's whole grid, because Univer
 lays out every row and column. `csvToUniver` gets a row per line. String

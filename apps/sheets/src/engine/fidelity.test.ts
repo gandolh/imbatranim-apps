@@ -26,10 +26,8 @@ describe("scanXlsx — what the fixture actually contains", () => {
       "dataValidation",
       "comments",
       "definedNames",
-      "mergedCells",
       "hyperlinks",
       "autoFilter",
-      "frozenPanes",
     ]);
   });
 
@@ -109,6 +107,18 @@ describe("the round-trip — what survives", () => {
   });
 });
 
+describe("the round-trip — the layout", () => {
+  it("keeps the merge, with its text in the first cell, and the frozen header, and warns about neither", async () => {
+    const { workbook, lossy } = await parse(fixtureBytes());
+    const second = (await parse(await serialize(workbook as IWorkbookData))).workbook;
+    const sheet = second.sheets?.[second.sheetOrder?.[0] ?? ""];
+    expect(cell(second, 0, 7, 0)?.v).toBe("merged header");
+    expect(sheet?.mergeData).toEqual([{ startRow: 7, startColumn: 0, endRow: 7, endColumn: 3 }]);
+    expect(sheet?.freeze).toMatchObject({ xSplit: 0, ySplit: 1, startRow: 1 });
+    expect(lossyWarning(lossy)).not.toMatch(/merged|frozen/);
+  });
+});
+
 describe("the round-trip — what is lost, and is therefore warned about", () => {
   it("loses every feature the scan reports, and the scan reports every loss", async () => {
     const before = await scanXlsx(fixtureBytes());
@@ -118,13 +128,6 @@ describe("the round-trip — what is lost, and is therefore warned about", () =>
 
     expect(before.length).toBeGreaterThan(0);
     for (const feature of before) expect(after).not.toContain(feature);
-  });
-
-  it("drops the merged cell as a merge, keeping only the anchor value", async () => {
-    const first = await parse(fixtureBytes());
-    expect(cell(first.workbook, 0, 7, 0)?.v).toBe("merged header");
-    const out = await serialize(first.workbook as IWorkbookData);
-    expect(await scanXlsx(out)).not.toContain("mergedCells");
   });
 
   it("does not smear a merged value across the cells it spanned", async () => {
@@ -149,15 +152,13 @@ describe("lossyWarning", () => {
   });
 
   it("keeps view-only losses out of the lead clause", () => {
-    const msg = lossyWarning(["charts", "frozenPanes"])!;
-    expect(msg.indexOf("charts")).toBeLessThan(msg.indexOf("frozen panes"));
-    expect(msg).toContain("It will also lose frozen panes.");
+    const msg = lossyWarning(["charts", "autoFilter"])!;
+    expect(msg.indexOf("charts")).toBeLessThan(msg.indexOf("filters"));
+    expect(msg).toContain("It will also lose filters.");
   });
 
   it("does not overclaim when only the view is affected", () => {
-    expect(lossyWarning(["frozenPanes", "autoFilter"])).toBe(
-      "Saving will not preserve this workbook’s frozen panes and filters.",
-    );
+    expect(lossyWarning(["autoFilter"])).toBe("Saving will not preserve this workbook’s filters.");
   });
 
   it("reads as English for one, two and three features", () => {

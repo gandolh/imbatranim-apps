@@ -38,7 +38,8 @@ are not pushed; brief numbering restarted at 01 on 2026-11-02 (see
   sized past row 1000 (both 2026-10-28); a save waits for the first
   calculation (2026-11-05); a refused file picked again is read again
   (2026-12-22); a save keeps filled formulas, lines, styled words and truth
-  values, and dates in a CSV (2026-12-23) ([sheets-app.md](sheets-app.md)).
+  values, dates in a CSV, widths, heights, merges, frozen panes and hidden
+  parts (2026-12-23) ([sheets-app.md](sheets-app.md)).
 - **PDF** (2026-10-22, walked 2026-10-28). PDF Viewer and norPDF in one app;
   first page 574 ms against PDF Viewer's 534 in the OS ([pdf.md](pdf.md)).
 

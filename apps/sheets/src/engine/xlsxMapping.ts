@@ -10,6 +10,7 @@ import type {
 import { cellValue, hasLines, resolveStyle, textRuns, toDocument, univerValue } from "./cellText";
 import { inspectXlsx, type LossyFeature } from "./xlsxScan";
 import { SheetExtents } from "./extent";
+import { Merges, readLayout, writeLayout } from "./sheetLayout";
 
 export type ParseResult = {
   workbook: Partial<IWorkbookData>;
@@ -201,15 +202,21 @@ export async function parse(bytes: ArrayBuffer): Promise<ParseResult> {
   const sheets: Record<string, Partial<IWorksheetData>> = {};
   const sheetOrder: string[] = [];
   const extents = new SheetExtents();
+  const worksheets = new Map<string, ExcelJS.Worksheet>();
 
   wb.eachSheet((ws, sheetIndex) => {
     const id = `sheet-${sheetIndex}`;
     sheetOrder.push(id);
+    worksheets.set(id, ws);
     const cellData: Record<number, Record<number, ICellData>> = {};
+    const merges = new Merges();
 
     ws.eachRow({ includeEmpty: false }, (row, rowNumber) => {
       row.eachCell({ includeEmpty: false }, (cell, colNumber) => {
-        if (cell.isMerged && cell.master !== cell) return;
+        if (cell.isMerged && cell.master !== cell) {
+          merges.include(cell);
+          return;
+        }
         const r = rowNumber - 1;
         const c = colNumber - 1;
         const uc: ICellData = { ...cellValueToUniver(cell) };
@@ -223,9 +230,16 @@ export async function parse(bytes: ArrayBuffer): Promise<ParseResult> {
       });
     });
 
-    sheets[id] = { id, name: ws.name, cellData };
+    const mergeData = merges.ranges();
+    for (const { endRow, endColumn } of mergeData) extents.include(ws.name, endRow, endColumn);
+    sheets[id] = { id, name: ws.name, cellData, mergeData, hidden: ws.state === "visible" ? 0 : 1 };
   });
-  for (const sheet of Object.values(sheets)) Object.assign(sheet, extents.size(sheet.name ?? ""));
+  for (const [id, ws] of worksheets) {
+    const size = extents.size(ws.name);
+    Object.assign(sheets[id], size, readLayout(ws, size));
+  }
+  const [first] = sheetOrder;
+  if (first && sheetOrder.every((id) => sheets[id].hidden)) sheets[first].hidden = 0;
 
   if (sheetOrder.length === 0) {
     sheets["sheet-1"] = { id: "sheet-1", name: "Sheet1", cellData: {} };
@@ -328,7 +342,7 @@ export async function serialize(snapshot: IWorkbookData): Promise<ArrayBuffer> {
   for (const sheetId of snapshot.sheetOrder) {
     const sd = snapshot.sheets[sheetId];
     if (!sd) continue;
-    const ws = wb.addWorksheet(sd.name || sheetId);
+    const ws = wb.addWorksheet(sd.name || sheetId, { state: sd.hidden ? "hidden" : "visible" });
     const cellData = sd.cellData ?? {};
     for (const rowKey of Object.keys(cellData)) {
       const r = Number(rowKey);
@@ -351,6 +365,11 @@ export async function serialize(snapshot: IWorkbookData): Promise<ArrayBuffer> {
         }
       }
     }
+    writeLayout(ws, sd);
+  }
+  const activeTab = wb.worksheets.findIndex((ws) => ws.state === "visible");
+  if (activeTab > 0) {
+    wb.views = [{ x: 0, y: 0, width: 12000, height: 24000, firstSheet: 0, activeTab, visibility: "visible" }];
   }
 
   const written: ArrayBuffer | Uint8Array = await wb.xlsx.writeBuffer();
