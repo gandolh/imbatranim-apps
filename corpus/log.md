@@ -852,7 +852,7 @@ pdf.js and by poppler. Nothing was built.
 - [Task 36](briefs/done/36-sheets-saves-every-cell-as-it-is-shown.md), Sheets saves every cell as it is shown:
   filled-down formulas stay formulas, a cell with two lines or a bold word is no longer dropped, and a date in a CSV
   stays a date.
-- [Task 37](briefs/todo/37-text-typed-on-a-pdf-is-saved-whole.md), Text typed on a PDF is saved whole: accents and
+- [Task 37](briefs/done/37-text-typed-on-a-pdf-is-saved-whole.md), Text typed on a PDF is saved whole: accents and
   long lines survive in PDF text boxes, and a form with a Romanian name can be saved.
 - [Task 38](briefs/done/38-sheets-keeps-widths-merges-and-hidden-columns.md), Sheets keeps widths, merges and hidden
   columns: a workbook opens with its column widths, row heights, merged cells, frozen panes and hidden rows and
@@ -875,3 +875,7 @@ Nothing was built.
 - [Task 39](briefs/todo/39-a-browsers-bookmarks-import-whole.md), A browser's bookmarks import whole: long titles and
   names are shortened, an address that is too long is skipped and counted, and the limit of 500 in one folder no
   longer applies to an import.
+
+## [2026-12-23] done | Task 37: Text typed on a PDF is saved whole
+
+Text boxes and form fields are drawn with Helvetica, or with the letters they need of Liberation Sans 2.1.5, which loads on the first text that needs it. A long line wraps, a box grows until its lines fit, and the screen shows the lines the file will have. A form with "Ștefan Țăran" saves. A letter the font lacks is refused when it is typed, by name. pdf.js and poppler read every letter back, also after a second save. See [the brief](briefs/done/37-text-typed-on-a-pdf-is-saved-whole.md) and [pdf-typed-text.md](wiki/pdf-typed-text.md).

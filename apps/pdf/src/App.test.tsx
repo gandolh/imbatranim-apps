@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { act } from "react";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import type { SystemHandle } from "@imbatranim/ui";
+import { setTextFontSource } from "@pdfcore/engine/worker";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   cleanupRendered,
@@ -424,5 +427,150 @@ describe("PDF, as a kit app", () => {
     const always = ["protocolVersion", "appId", "windowId", "window", "appearance", "on"];
     const capabilities = [...recorded.used].filter((p) => !always.includes(p)).sort();
     expect(capabilities).toEqual(["fs", "intents", "notify"]);
+  });
+});
+
+describe("text typed on the page", () => {
+  const FONT = join(import.meta.dirname, "../../../packages/pdfcore-engine/fonts/LiberationSans-Regular.ttf");
+  const MEETING = "The meeting moves to Thursday at ten, in the small room upstairs";
+
+  beforeEach(() => setTextFontSource(async () => new Uint8Array(readFileSync(FONT))));
+
+  async function openPage() {
+    const fake = createFakeSystem({ files: { [`home:${PATH}`]: await pdfBytes(1) }, intent: opened });
+    renderWithSystem(<App windowId="window-1" host={fakeHost()} />, fake.system);
+    await openDocument();
+    return fake;
+  }
+
+  const entryBox = () => document.querySelector<HTMLTextAreaElement>('textarea[placeholder="Text…"]');
+  const mark = () => document.querySelector("foreignObject");
+  const layer = () => document.querySelector<SVGSVGElement>("svg.overflow-visible")!;
+  const scale = () => Number(layer().getAttribute("width")) / 612;
+
+  /** Drags a box of 180 by 44 points at the top left of the page, and types in it. */
+  async function typeInBox(text: string) {
+    const textBox = () => document.querySelector<HTMLElement>('[role="radio"][aria-label="Text box"]');
+    if (!textBox()) clickButton("Annotate");
+    await until(() => !!textBox(), "the annotate toolbar");
+    act(() => textBox()!.click());
+    await until(() => !!layer(), "the layer over the page");
+    const at = { pointerdown: [40, 40], pointermove: [220, 84], pointerup: [220, 84] };
+    for (const [name, [x, y]] of Object.entries(at)) {
+      act(() => {
+        layer().dispatchEvent(new MouseEvent(name, { bubbles: true, clientX: x * scale(), clientY: y * scale() }));
+      });
+    }
+    retype(text);
+  }
+
+  function retype(text: string) {
+    const box = entryBox()!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(box, text);
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
+
+  async function savedBox(fake: ReturnType<typeof createFakeSystem>) {
+    press("s");
+    await until(() => fake.titles.at(-1) === "report.pdf", "the save");
+    const { PdfDoc } = await import("./app/engineModule");
+    const [box] = (await PdfDoc.load(new Uint8Array(fake.files.get(`home:${PATH}`)!))).annotate.list(1);
+    return box;
+  }
+
+  // The font stays loaded after the first time, so the two tests about loading it come first.
+  it("says that the font could not be loaded, and keeps the entry open", async () => {
+    setTextFontSource(() => Promise.reject(new Error("HTTP 503")));
+    const fake = await openPage();
+    await typeInBox("Ștefan");
+    clickButton("Add");
+    await until(() => fake.notifications.length > 0, "the notification");
+    expect(fake.notifications[0]).toMatchObject({ level: "error", title: "Text not added" });
+    expect(fake.notifications[0].body).toContain("could not be loaded (HTTP 503)");
+    expect(entryBox()?.value).toBe("Ștefan");
+    expect(mark()).toBeNull();
+  });
+
+  it("adds the text once, and not at all when it was cancelled while the font loaded", async () => {
+    let load: (() => void) | undefined;
+    const waiting = new Promise<void>((resolve) => (load = resolve));
+    setTextFontSource(async () => {
+      await waiting;
+      return new Uint8Array(readFileSync(FONT));
+    });
+    const fake = await openPage();
+    await typeInBox("Ștefan");
+    clickButton("Add");
+    expect(entryBox()?.readOnly).toBe(true);
+    clickButton("Cancel");
+    load!();
+    await settle();
+    expect(mark()).toBeNull();
+    expect(fake.titles.at(-1)).toBe("report.pdf");
+    await typeInBox("Țăran");
+    for (let twice = 0; twice < 2; twice++) {
+      act(() => {
+        entryBox()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true }));
+      });
+    }
+    await until(() => !!mark(), "the text on the page");
+    await settle();
+    expect(document.querySelectorAll("foreignObject")).toHaveLength(1);
+  });
+
+  it("shows the lines that the file will draw, and saves the text", async () => {
+    const fake = await openPage();
+    await typeInBox(MEETING);
+    clickButton("Add");
+    await until(() => !!mark(), "the text on the page");
+    expect(entryBox()).toBeNull();
+    expect(mark()!.textContent).toBe("The meeting moves to Thursday\nat ten, in the small room upstairs");
+    expect(await savedBox(fake)).toMatchObject({ type: "freeText", text: MEETING });
+  });
+
+  it("makes the box longer on the screen until every line fits", async () => {
+    const fake = await openPage();
+    await typeInBox("1\n2\n3\n4\n5\nș");
+    clickButton("Add");
+    await until(() => !!mark(), "the text on the page");
+    const height = Number(mark()!.getAttribute("height")) / scale();
+    expect(height).toBeCloseTo(86.5, 0);
+    const box = await savedBox(fake);
+    const [, bottom, , top] = (box as { rect: number[] }).rect;
+    expect(top).toBeCloseTo(792 - 40, 0);
+    expect(top - bottom).toBeCloseTo(height, 1);
+  });
+
+  it("names a letter it can't write, and keeps the entry open", async () => {
+    const fake = await openPage();
+    await typeInBox("Ana 😀");
+    clickButton("Add");
+    await until(() => fake.notifications.length > 0, "the notification");
+    expect(fake.notifications).toEqual([
+      expect.objectContaining({ level: "error", title: "Text not added", body: expect.stringContaining("“😀”") }),
+    ]);
+    expect(entryBox()?.value).toBe("Ana 😀");
+    expect(entryBox()?.readOnly).toBe(false);
+    expect(mark()).toBeNull();
+    expect(fake.titles.at(-1)).toBe("report.pdf");
+    retype("Ana");
+    clickButton("Add");
+    await until(() => !!mark(), "the text on the page");
+    expect(mark()!.textContent).toBe("Ana");
+  });
+
+  it("puts a letter a form can't hold in the panel's error line, and the rest still saves", async () => {
+    const fake = await openPage();
+    const [name] = await openForms(2);
+    type(name, "Ștefan");
+    type(name, "Ștefan 東");
+    expect(document.querySelector('[role="tabpanel"]')?.textContent).toContain("“東”");
+    expect(name.value).toBe("Ștefan");
+    press("s");
+    await until(() => fake.titles.at(-1) === "report.pdf", "the save");
+    const saved = await PDFDocument.load(fake.files.get(`home:${PATH}`)!);
+    expect(saved.getForm().getTextField("applicant").getText()).toBe("Ștefan");
   });
 });

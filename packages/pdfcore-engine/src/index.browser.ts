@@ -27,3 +27,10 @@ export type {
   DomStyleLike,
   DomDocumentLike,
 } from "./browser/text-layer.js";
+
+export {
+  layoutTextBox,
+  prepareTextBox,
+  TEXT_BOX_LEADING,
+  TEXT_BOX_PADDING,
+} from "./adapters/pdf-lib/text-font.js";

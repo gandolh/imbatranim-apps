@@ -31,7 +31,8 @@
     "./worker": {
       "types": "./src/browser/pdf-worker.ts",
       "default": "./src/browser/pdf-worker.ts"
-    }
+    },
+    "./fonts/*": "./fonts/*"
   },
   "imports": {
     "#pdfjs": {
@@ -40,6 +41,7 @@
     }
   },
   "dependencies": {
+    "@pdf-lib/fontkit": "1.1.1",
     "pdf-lib": "1.17.1",
     "pdfjs-dist": "6.4.299"
   },

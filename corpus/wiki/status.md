@@ -130,6 +130,8 @@ Brief 33 (2026-12-22): moving a task and deleting a list are one write each; a s
 
 Brief 35 (2026-12-23): Todo's open list has a "Rename this list" button before "Delete this list". Reaches the OS with its next pin.
 
+Brief 37 (2026-12-23): text typed on a PDF is saved whole. Accents and Romanian, Greek and Cyrillic letters are drawn in text boxes and form fields, long lines wrap, and a box grows until they fit; a letter the font lacks is refused by name ([pdf-typed-text.md](pdf-typed-text.md)). Reaches the OS with its next pin.
+
 Open todos are in [todos/](../todos/).
 
 Test files for the walks: [test-files.md](test-files.md).

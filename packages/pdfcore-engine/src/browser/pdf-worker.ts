@@ -30,3 +30,16 @@ export function setPdfjsWasmUrl(url: string | undefined): void {
 export function pdfjsWasmUrl(): string | undefined {
   return wasmUrl;
 }
+
+/** Where Liberation Sans is: its URL, or a function that reads it. */
+export type TextFontSource = string | (() => Promise<Uint8Array>);
+
+let fontSource: TextFontSource | undefined;
+
+export function setTextFontSource(source: TextFontSource | undefined): void {
+  fontSource = source;
+}
+
+export function textFontSource(): TextFontSource | undefined {
+  return fontSource;
+}

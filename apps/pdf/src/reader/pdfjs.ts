@@ -1,5 +1,8 @@
 import { installMapGetOrInsert } from "@imbatranim/ui";
-import { setPdfjsWasmUrl, sharedPdfWorker, startPdfjsWorker } from "@pdfcore/engine/worker";
+import { setPdfjsWasmUrl, setTextFontSource, sharedPdfWorker, startPdfjsWorker } from "@pdfcore/engine/worker";
+// `no-inline`: library mode would put the font, base64, in this chunk. The licence is imported to ship beside it.
+import textFontUrl from "@pdfcore/engine/fonts/LiberationSans-Regular.ttf?url&no-inline";
+import "@pdfcore/engine/fonts/LiberationSans-LICENSE.txt?url&no-inline";
 import pdfjsWasmDir from "virtual:pdfjs-wasm-dir";
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from "pdfjs-dist";
 import type { PageViewport, Platform, Render, RenderOptions, RenderResult, RenderTarget } from "@pdfcore/engine";
@@ -12,6 +15,7 @@ export function warmUpPdfjs(): Promise<Pdfjs> {
   if (!pdfjsPromise) {
     startPdfjsWorker();
     setPdfjsWasmUrl(pdfjsWasmDir);
+    setTextFontSource(textFontUrl);
     installMapGetOrInsert();
     const loading = import("pdfjs-dist");
     pdfjsPromise = loading;

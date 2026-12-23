@@ -90,3 +90,37 @@ All settled. None is open.
 - A form with "Ștefan Țăran" in a field saves, and opens again with that value.
 - A file where nobody typed such letters is saved without an embedded font.
 - `npm run check` exits 0. Deploy step: the apps' release, the owner's.
+
+## Outcome
+
+Built 2026-12-23, in the commit whose subject ends in (brief 37). `adapters/pdf-lib/text-font.ts` chooses the font,
+measures, wraps and embeds; `annotate.ts` and `forms.ts` draw with it, and the mark on the screen shows the same lines.
+[pdf-typed-text.md](../../wiki/pdf-typed-text.md) has the rules.
+
+Different from the brief, or decided while building:
+
+- **One font per save, not per document.** pdf-lib can't add letters to a font it has already written: with one font for
+  the document, the second save with new letters failed in the tests. Two saves with such letters add two small fonts,
+  and a save with nothing new adds none.
+- **A box that reaches the bottom of the page grows upwards**, or the page's edge would have cut the text.
+- **Hebrew is refused too.** Liberation Sans has the letters, but nothing here puts a right-to-left line in order.
+- **A list field is refused when any of its options has a letter that can't be drawn**, because pdf-lib draws them all. So
+  is flattening a value that was never drawn and can't be.
+- **The engine's own `annotate.add` still takes any letter**, as an older test asks, and draws □ for one it can't write.
+- **`packages/shared/src/build/` has no new plugin.** Vite's `?url&no-inline` ships the font as an ordinary asset; only a
+  test was added there.
+- The place of the font is set by `setTextFontSource` in `browser/pdf-worker.ts`, because the first page may not load
+  pdf-lib. That file wasn't in the brief's list.
+- One older test changed: it asked that a Japanese value fail at the save, and now asks that it is refused when set.
+
+The font is the file of the upstream release 2.1.5 (410,712 bytes, sha256 `76d04c18…`). fontkit is 835 KB in the build.
+Neither loads until a text needs it.
+
+The engine's tests came first: 28 of the first 30 failed on the old code. The other two, and the later ones, were
+seen to fail with a rule broken; 42 breaks in all, each caught. Walked in headless Chromium: text boxes in Romanian, Greek
+and Cyrillic, a form field, a refused emoji, a box at the foot of the page, and a second save with new letters. pdf.js and
+poppler read every letter back, and the pictures of the pages were looked at.
+
+**Checks run:** `npm run check:fast`, the tests of `apps/pdf`, the engine and the build; `npm run check`, exit 0.
+**Checks skipped:** a walk in the OS; Acrobat, which isn't at hand.
+**Owner steps:** the apps' release.

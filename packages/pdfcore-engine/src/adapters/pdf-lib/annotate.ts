@@ -11,12 +11,15 @@ import type {
   Annotation,
   AnnotationPatch,
   AnnotationSpec,
+  FreeTextAnnotationSpec,
 } from "../../capabilities/Annotate.js";
 import type { Color, Rect } from "../../api/types.js";
+import { boxToRect, normalizeBox, rectToBox } from "../../coords/index.js";
 import type { AnnotationModel } from "../../model/annotations.js";
 import { rawToSpec, type RawAnnotation } from "../pdfjs/read-annotations.js";
 import { NativeAnnotationWriter } from "../native/annotate.js";
 import type { PdfLibDocument } from "./document.js";
+import { layoutTextBox, loadTextBoxFont } from "./text-font.js";
 
 export class PdfLibAnnotate implements Annotate {
   #seeded = false;
@@ -32,7 +35,9 @@ export class PdfLibAnnotate implements Annotate {
 
   add(spec: AnnotationSpec): string {
     this.#ensureSeeded();
-    return this.model.add(spec);
+    return this.model.add(
+      spec.type === "freeText" ? { ...spec, rect: this.#grown(spec) } : spec,
+    );
   }
 
   update(id: string, patch: AnnotationPatch): void {
@@ -53,6 +58,7 @@ export class PdfLibAnnotate implements Annotate {
   async commit(): Promise<void> {
     this.#ensureSeeded();
     const pdf = this.doc.pdfLibDocument;
+    await this.#growTextBoxes();
 
     const toWrite = this.model.toWrite();
     const editedIds = new Set(
@@ -82,6 +88,26 @@ export class PdfLibAnnotate implements Annotate {
     }
 
     this.model.markCommitted();
+  }
+
+  async #growTextBoxes(): Promise<void> {
+    for (const ann of this.model.toWrite()) {
+      if (ann.type !== "freeText") continue;
+      await loadTextBoxFont(ann.text);
+      this.model.update(ann.id, { rect: this.#grown(ann) });
+    }
+  }
+
+  /** The box, made longer until its lines fit: down to the edge of the page, then upwards. */
+  #grown(box: FreeTextAnnotationSpec): Rect {
+    const [x1, y1, x2, y2] = boxToRect(normalizeBox(rectToBox(box.rect)));
+    const { height } = layoutTextBox(box.text, x2 - x1, box.fontSize ?? 12);
+    if (height <= y2 - y1) return box.rect;
+    const page = this.doc.pdfLibDocument.getPages()[box.page - 1]?.getCropBox();
+    const under = page ? page.y - (y2 - height) : 0;
+    const over = page ? page.y + page.height - y2 : 0;
+    const lift = Math.max(0, Math.min(under, over));
+    return [x1, y2 - height + lift, x2, y2 + lift];
   }
 
   #ensureSeeded(): void {

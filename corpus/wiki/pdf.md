@@ -1,6 +1,6 @@
 ---
 summary: PDF (apps/pdf), the OS's PDF Viewer and norPDF merged into one app, and @pdfcore/engine (packages/pdfcore-engine), moved from imbatranimOS 56e23b7 — what each module owns, the fast first page (pdf.js alone, the engine and editing tools after it), the shared pdf.js worker file, the save→reload cache contract, what the write path is proven to preserve, the timing (standalone, and in the OS where the suite is 40 ms behind PDF Viewer), and what is deliberately not supported.
-updated: 2026-11-06
+updated: 2026-12-23
 ---
 
 # PDF and `@pdfcore/engine`
@@ -35,7 +35,7 @@ OS's formatting (its own `.prettierrc.json`) and its stricter tsconfig
 | `index.ts` | nothing | consumers that only need types |
 | `index.browser.ts` (`@pdfcore/engine/browser`) | pdf.js render, the text layer | the app (its runtime imports name it) |
 | `index.node.ts` (`@pdfcore/engine/node`) | pdf.js render onto `@napi-rs/canvas` | the engine's own tests |
-| `browser/pdf-worker.ts` (`@pdfcore/engine/worker`) | the pdf.js worker, nothing else | the app's first page, and the engine |
+| `browser/pdf-worker.ts` (`@pdfcore/engine/worker`) | the pdf.js worker, and where the app keeps the decoders and the text font; no pdf-lib | the app's first page, and the engine |
 
 The bare `@pdfcore/engine` resolves by condition (`node` → the Node entry,
 `browser`/default → the browser one); Vite's browser build never takes `node`.
@@ -112,7 +112,7 @@ Read capabilities — `render`, `text`, `outline` — read the **current bytes**
 are cached per document. Write capabilities — `annotate`, `forms`, `pages`,
 `sign` — mutate in-memory models (`model/annotations.ts`, `model/forms.ts`);
 nothing touches the PDF until `PdfDoc.save()`, which commits every model and
-returns new bytes. A second `save()` with no further edits is a no-op.
+returns new bytes. A second `save()` with no further edits is a no-op. How typed text is drawn: [pdf-typed-text.md](pdf-typed-text.md).
 
 **The contract:** after `save()` the read caches are stale, so the app calls
 `reloadDocument()`, which takes the new `doc.render` as the reader's renderer

@@ -280,6 +280,29 @@ describe("this repo's own build", () => {
     expect(pdf).toMatch(/new URL\("\.", new URL\("[./]*pdfjs-wasm\/\w/);
   });
 
+  it("ships the font of the text typed on a PDF as a file with its licence, and loads nothing of it with the window", () => {
+    const source = join(repoRoot, "packages", "pdfcore-engine", "fonts");
+    const assets = files(out).filter((f) => /^assets\/LiberationSans-/.test(f));
+    expect(assets.map((f) => f.replace(/-[\w-]{8}\./, "."))).toEqual([
+      "assets/LiberationSans-LICENSE.txt",
+      "assets/LiberationSans-Regular.ttf",
+    ]);
+    const [licence, font] = assets;
+    expect(readFileSync(join(out, font))).toEqual(readFileSync(join(source, "LiberationSans-Regular.ttf")));
+    expect(readFileSync(join(out, licence))).toEqual(readFileSync(join(source, "LiberationSans-LICENSE.txt")));
+    // A URL beside the chunk, not the bytes in it: the desktop's CSP takes no data: URL in a fetch.
+    expect(loaded("pdf/app.mjs")).toContain(`new URL("../${font}", import.meta.url)`);
+    // The font reader is a chunk that only a dynamic import reaches.
+    const reader = files(out).filter((f) => /^chunks\/fontkit[\w.-]*\.mjs$/.test(f));
+    expect(reader).toHaveLength(1);
+    const name = reader[0].slice("chunks/".length);
+    const users = files(out).filter((f) => f.endsWith(".mjs") && readFileSync(join(out, f), "utf8").includes(name));
+    expect(users).toHaveLength(1);
+    const code = readFileSync(join(out, users[0]), "utf8");
+    expect(code).toContain(`import("./${name}")`);
+    expect(code).not.toContain(`from "./${name}"`);
+  });
+
   it("builds Docs with SuperDoc loaded on first open and SuperDoc's stylesheet beside it", () => {
     const entry = readFileSync(join(out, "docs", "app.mjs"), "utf8");
     const all = loaded("docs/app.mjs");

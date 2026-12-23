@@ -1,13 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { JSX } from "react";
 import {
+  layoutTextBox,
   pdfRectToScreenBox,
   pdfToScreenPoint,
+  prepareTextBox,
   screenBoxToPdfRect,
   screenToPdfPoint,
+  TEXT_BOX_LEADING,
+  TEXT_BOX_PADDING,
   toViewTransform,
 } from "@pdfcore/engine/browser";
 import type { Annotation, PageViewport, Point } from "@pdfcore/engine";
+import { useSystem } from "@imbatranim/ui";
 import { useReader } from "../app/context";
 import { useEditor } from "./context";
 import { cssColor } from "./util";
@@ -34,6 +39,7 @@ export interface PageAnnotateLayerProps {
 }
 
 export function PageAnnotateLayer({ page, vp }: PageAnnotateLayerProps): JSX.Element | null {
+  const system = useSystem();
   const { doc } = useReader();
   const editor = useEditor();
   const {
@@ -57,6 +63,7 @@ export function PageAnnotateLayer({ page, vp }: PageAnnotateLayerProps): JSX.Ele
   const [draft, setDraft] = useState<Draft>(null);
   const [entry, setEntry] = useState<TextEntry | null>(null);
   const [entryText, setEntryText] = useState("");
+  const [adding, setAdding] = useState(false);
 
   const drawing = tool !== "select";
   const w = vp.width;
@@ -172,7 +179,8 @@ export function PageAnnotateLayer({ page, vp }: PageAnnotateLayerProps): JSX.Ele
     });
   };
 
-  const commitEntry = () => {
+  const commitEntry = async () => {
+    if (adding) return;
     if (!entry || !doc) {
       setEntry(null);
       return;
@@ -186,6 +194,21 @@ export function PageAnnotateLayer({ page, vp }: PageAnnotateLayerProps): JSX.Ele
       const at = screenToPdfPoint(entry.at, t);
       addAnnotation({ type: "note", page, at, text, color });
     } else {
+      setAdding(true);
+      try {
+        await prepareTextBox(text);
+      } catch (err) {
+        system.notify({
+          level: "error",
+          title: "Text not added",
+          body: err instanceof Error ? err.message : String(err),
+        });
+        return;
+      } finally {
+        setAdding(false);
+      }
+      // Cancelled, or the page scrolled away, while the font was loading.
+      if (!entryRef.current) return;
       const b = entry.box ?? { w: 180, h: 44 };
       const rect = screenBoxToPdfRect({ x: entry.at.x, y: entry.at.y, w: b.w, h: b.h }, t);
       addAnnotation({ type: "freeText", page, rect, text, fontSize: 12, color });
@@ -265,12 +288,13 @@ export function PageAnnotateLayer({ page, vp }: PageAnnotateLayerProps): JSX.Ele
             ref={entryRef}
             className="border-outline-variant bg-surface-container-lowest text-on-surface font-ui focus:border-primary text-control min-h-[46px] resize-y border px-1.5 py-1 outline-none"
             value={entryText}
+            readOnly={adding}
             placeholder={entry.kind === "note" ? "Note…" : "Text…"}
             onChange={(ev) => setEntryText(ev.target.value)}
             onKeyDown={(ev) => {
               if (ev.key === "Enter" && (ev.metaKey || ev.ctrlKey)) {
                 ev.preventDefault();
-                commitEntry();
+                void commitEntry();
               }
               if (ev.key === "Escape") {
                 ev.preventDefault();
@@ -289,7 +313,8 @@ export function PageAnnotateLayer({ page, vp }: PageAnnotateLayerProps): JSX.Ele
             <button
               type="button"
               className="bg-primary text-on-primary font-ui text-label px-2 py-0.5 font-semibold hover:brightness-110"
-              onClick={commitEntry}
+              disabled={adding}
+              onClick={() => void commitEntry()}
             >
               Add
             </button>
@@ -424,15 +449,28 @@ function AnnotationMark({
       );
     }
     case "freeText": {
-      const b = pdfRectToScreenBox(ann.rect, t);
-      const size = (ann.fontSize ?? 12) * t.scale;
+      // Drawn as the save draws it: the same lines, from the corner where the page's own text starts.
+      const [left, bottom, right, top] = ann.rect;
+      const size = ann.fontSize ?? 12;
+      const corner = pdfToScreenPoint({ x: left, y: top }, t);
       return wrap(
-        <foreignObject x={b.x} y={b.y} width={Math.max(b.w, 12)} height={Math.max(b.h, 12)}>
+        <foreignObject
+          className="overflow-visible"
+          width={(right - left) * t.scale}
+          height={(top - bottom) * t.scale}
+          transform={`translate(${corner.x} ${corner.y}) rotate(${t.rotation ?? 0})`}
+        >
           <div
-            className="font-ui box-border h-full w-full overflow-hidden rounded-[2px] border border-dashed border-current px-[3px] py-[2px] leading-[1.25] [word-break:break-word] whitespace-pre-wrap"
-            style={{ color: stroke, fontSize: size, borderColor: stroke }}
+            className="box-border h-full w-full rounded-[2px] whitespace-pre outline-1 outline-dashed"
+            style={{
+              color: stroke,
+              fontFamily: "Helvetica, Arial, 'Liberation Sans', sans-serif",
+              fontSize: size * t.scale,
+              lineHeight: TEXT_BOX_LEADING,
+              paddingInline: TEXT_BOX_PADDING * t.scale,
+            }}
           >
-            {ann.text}
+            {layoutTextBox(ann.text, right - left, size).lines.join("\n")}
           </div>
         </foreignObject>,
       );

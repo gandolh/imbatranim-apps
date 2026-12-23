@@ -13,7 +13,8 @@ are not listed here. The kit snapshot in `vendor/imbatranim-ui` is imbatranimOS
 code under the same AGPL-3.0-only licence.
 
 No code has been translated from another project yet; the sections below are
-for test data, and for the one dependency whose licence differs from ours.
+for test data, for a font, and for the one dependency whose licence differs
+from ours.
 
 ## LibreDWG, as WebAssembly (the suite server's DWG reader)
 
@@ -46,6 +47,22 @@ for test data, and for the one dependency whose licence differs from ours.
 - Not shipped: `quickjs-eval.wasm`, which runs a PDF's own scripts, and the
   decoders' JavaScript fallbacks.
 - Where it runs: in the browser, in pdf.js's worker. Nothing is compiled here.
+
+## Liberation Sans (PDF, the font of typed text)
+
+- Source: <https://github.com/liberationfonts/liberation-fonts>, release 2.1.5,
+  `LiberationSans-Regular.ttf` from `liberation-fonts-ttf-2.1.5.tar.gz`,
+  unchanged (sha256
+  `76d04c18ea243f426b7de1f3ad208e927008f961dc5945e5aad352d0dfde8ee8`).
+- Here: `packages/pdfcore-engine/fonts/`, with the release's `LICENSE` beside it
+  as `LiberationSans-LICENSE.txt`. The build ships both files under `assets/`.
+- Licence: SIL Open Font License 1.1. Digitized data copyright (c) 2010 Google
+  Corporation with Reserved Font Arimo, Tinos and Cousine. Copyright (c) 2012
+  Red Hat, Inc. with Reserved Font Name Liberation. The full text is in the
+  licence file.
+- What for: text typed on a PDF that Helvetica can't write. A saved PDF gets
+  only the letters it uses; the licence puts no condition on such a document.
+- Not the copy inside `pdfjs-dist`, an older version under the GPL version 2.
 
 ## CADCraft: a sample drawing (CAD test fixture)
 

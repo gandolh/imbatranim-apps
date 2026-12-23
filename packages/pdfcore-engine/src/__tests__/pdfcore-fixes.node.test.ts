@@ -252,7 +252,7 @@ describe("forms — reads never mutate; save never re-encodes every field", () =
     );
   });
 
-  it("a value the default font cannot encode fails with a typed engine error", async () => {
+  it("a value no font here can draw is refused with a typed engine error, and the file still saves", async () => {
     const base = await PDFDocument.create();
     const page = base.addPage([300, 200]);
     const form = base.getForm();
@@ -261,8 +261,10 @@ describe("forms — reads never mutate; save never re-encodes every field", () =
     const bytes = await base.save();
 
     const doc = await loadPdf(bytes);
-    doc.forms.set("greeting", "日本語のテキスト");
-    await expect(doc.save()).rejects.toBeInstanceOf(PdfEngineError);
+    expect(() => doc.forms.set("greeting", "日本語のテキスト")).toThrow(
+      PdfEngineError,
+    );
+    await expect(doc.save()).resolves.toBeInstanceOf(Uint8Array);
   });
 });
 

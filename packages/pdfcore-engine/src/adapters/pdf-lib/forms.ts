@@ -29,6 +29,7 @@ import { PdfEngineError } from "../../api/errors.js";
 import type { Rect } from "../../api/types.js";
 import type { FormModel } from "../../model/forms.js";
 import type { PdfLibDocument } from "./document.js";
+import { assertDrawable, embeddedFontFor, loadTextFont } from "./text-font.js";
 import {
   readFormGeometry,
   type WidgetGeometry,
@@ -36,6 +37,8 @@ import {
 
 export class PdfLibForms implements Forms {
   #geometry: Map<string, WidgetGeometry[]> | undefined;
+  /** What the last save wrote: the model keeps its values, and drawing them again would add another font to the file. */
+  readonly #written = new Map<string, FieldValue>();
 
   private readonly doc: PdfLibDocument;
   private readonly model: FormModel;
@@ -62,11 +65,23 @@ export class PdfLibForms implements Forms {
       throw new PdfEngineError(`Unknown field "${name}".`);
     }
     const type = classify(field);
-    this.#validate(name, type, value, field);
-    this.model.set(name, value);
+    const typed =
+      typeof value === "string" && !optionsFor(field, type)?.includes(value)
+        ? value.normalize("NFC")
+        : value;
+    this.#validate(name, type, typed, field);
+    assertDrawable(drawnText(field, typed));
+    this.model.set(name, typed);
   }
 
   flatten(names?: string[]): void {
+    for (const field of this.#readForm()?.getFields() ?? []) {
+      const name = field.getName();
+      if (names?.length && !names.includes(name)) continue;
+      if (field.needsAppearancesUpdate()) {
+        assertDrawable(drawnText(field, this.model.pending(name)));
+      }
+    }
     this.model.queueFlatten(names);
   }
 
@@ -79,33 +94,46 @@ export class PdfLibForms implements Forms {
     if (!this.model.hasWork()) return;
     const form = this.#form();
 
-    const staged: PDFField[] = [];
-    for (const [name, value] of this.model.entries()) {
-      const field = form.getFieldMaybe(name);
-      if (field) {
-        applyValue(field, value);
-        staged.push(field);
-      }
+    const changed = this.model
+      .entries()
+      .filter(([name, value]) => this.#written.get(name) !== value)
+      .flatMap(([name, value]) => {
+        const field = form.getFieldMaybe(name);
+        return field ? [{ name, field, value }] : [];
+      });
+    for (const { field, value } of changed) {
+      await loadTextFont(drawnText(field, value));
+    }
+    for (const { name, field, value } of changed) {
+      applyValue(field, value);
+      await this.#draw(field);
+      this.#written.set(name, value);
     }
 
-    const font = form.getDefaultFont();
-    for (const field of staged) {
-      try {
-        field.defaultUpdateAppearances(font);
-      } catch (err) {
-        throw new PdfEngineError(
-          `Forms.commit: could not render appearance for field "${field.getName()}" with the default font (value may contain characters outside WinAnsi): ${err instanceof Error ? err.message : String(err)}`,
-        );
-      }
+    const flattened = form
+      .getFields()
+      .filter((f) => this.model.shouldFlatten(f.getName()));
+    for (const field of flattened) {
+      if (field.needsAppearancesUpdate()) await this.#draw(field);
     }
-
     if (this.model.flattenAll) {
-      form.flatten();
-    } else {
-      const subset = form
-        .getFields()
-        .filter((f) => this.model.shouldFlatten(f.getName()));
-      if (subset.length > 0) this.#flattenSubset(form, subset);
+      form.flatten({ updateFieldAppearances: false });
+    } else if (flattened.length > 0) {
+      this.#flattenSubset(form, flattened);
+    }
+  }
+
+  async #draw(field: PDFField): Promise<void> {
+    const font = await embeddedFontFor(
+      this.doc.pdfLibDocument,
+      drawnText(field),
+    );
+    try {
+      field.defaultUpdateAppearances(font ?? this.#form().getDefaultFont());
+    } catch (err) {
+      throw new PdfEngineError(
+        `Forms.commit: could not render appearance for field "${field.getName()}": ${err instanceof Error ? err.message : String(err)}`,
+      );
     }
   }
 
@@ -272,6 +300,14 @@ function readValue(field: PDFField, type: FieldType): FieldValue {
     case "signature":
       return "";
   }
+}
+
+/** The text of a field's appearance: pdf-lib draws every option of a list, chosen or not. */
+function drawnText(field: PDFField, value?: FieldValue): string {
+  if (field instanceof PDFTextField || field instanceof PDFDropdown) {
+    return String(value ?? readValue(field, classify(field)));
+  }
+  return field instanceof PDFOptionList ? field.getOptions().join("") : "";
 }
 
 function maxLengthOf(field: PDFField): number | undefined {

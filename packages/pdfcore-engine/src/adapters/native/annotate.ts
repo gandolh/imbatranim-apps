@@ -11,6 +11,12 @@ import type { Annotation } from "../../capabilities/Annotate.js";
 import { PdfEngineError } from "../../api/errors.js";
 import { normalizeBox, rectToBox } from "../../coords/index.js";
 import type { PdfLibDocument } from "../pdf-lib/document.js";
+import {
+  boxFont,
+  layoutTextBox,
+  TEXT_BOX_LEADING,
+  TEXT_BOX_PADDING,
+} from "../pdf-lib/text-font.js";
 
 export class NativeAnnotationWriter {
   private readonly doc: PdfLibDocument;
@@ -63,7 +69,7 @@ export class NativeAnnotationWriter {
       case "arrow":
         return this.#line(ctx, ann, common);
       case "freeText":
-        return this.#freeText(ctx, ann, common);
+        return this.#freeText(ctx, pdf, ann, common);
       case "note":
         return this.#note(ann, common);
       case "stamp":
@@ -240,11 +246,12 @@ export class NativeAnnotationWriter {
     return dict;
   }
 
-  #freeText(
+  async #freeText(
     ctx: PDFContext,
+    pdf: PDFDocument,
     ann: Extract<Annotation, { type: "freeText" }>,
     common: (rect: Rect) => Record<string, unknown>,
-  ): Record<string, unknown> {
+  ): Promise<Record<string, unknown>> {
     const color = ann.color ?? { r: 0, g: 0, b: 0 };
     const size = ann.fontSize ?? 12;
     const bounds = ann.rect;
@@ -256,26 +263,18 @@ export class NativeAnnotationWriter {
     dict.DA = PDFString.of(`/Helv ${fmt(size)} Tf ${rgb(color)} rg`);
     dict.C = [color.r, color.g, color.b];
 
-    const lines = ann.text.split(/\r\n|\r|\n/);
-    const leading = size * 1.2;
-    const x = box.x + 2;
-    const y = box.y + box.h - size;
+    const { lines } = layoutTextBox(ann.text, box.w, size);
+    const font = await boxFont(pdf, lines);
     const body: string[] = [
       "BT",
-      `/Helv ${fmt(size)} Tf`,
-      `${fmt(leading)} TL`,
+      `/${font.name} ${fmt(size)} Tf`,
+      `${fmt(size * TEXT_BOX_LEADING)} TL`,
       `${rgb(color)} rg`,
-      `${fmt(x)} ${fmt(y)} Td`,
+      `${fmt(box.x + TEXT_BOX_PADDING)} ${fmt(box.y + box.h - size)} Td`,
+      ...lines.map((line, i) => `${i ? "T* " : ""}${font.encode(line)} Tj`),
+      "ET",
     ];
-    lines.forEach((ln, i) => {
-      body.push(
-        i === 0 ? `(${escapeText(ln)}) Tj` : `T* (${escapeText(ln)}) Tj`,
-      );
-    });
-    body.push("ET");
-    const resources = {
-      Font: { Helv: { Type: "Font", Subtype: "Type1", BaseFont: "Helvetica" } },
-    };
+    const resources = { Font: { [font.name]: font.resource } };
     dict.AP = {
       N: makeForm(ctx, bounds, `q\n${body.join("\n")}\nQ`, resources),
     };
@@ -354,10 +353,6 @@ function rgb(c: Color): string {
 
 function lineWidth(w: number | undefined): number {
   return Math.max(0.1, w ?? 1);
-}
-
-function escapeText(s: string): string {
-  return s.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
 }
 
 function pointsBounds(pts: Point[]): Rect {
