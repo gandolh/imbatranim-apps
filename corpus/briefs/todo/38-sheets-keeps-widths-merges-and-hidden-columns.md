@@ -1,6 +1,6 @@
 # Task 38: Sheets keeps widths, merges and hidden columns
 
-**Depends on:** [task 36](36-sheets-saves-every-cell-as-it-is-shown.md), which changes the same file.
+**Depends on:** [task 36](../done/36-sheets-saves-every-cell-as-it-is-shown.md), which changes the same file.
 
 **Builder:** Sonnet: one mapping in both directions and its tests.
 

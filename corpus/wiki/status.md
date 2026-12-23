@@ -1,6 +1,6 @@
 ---
 summary: Current snapshot (2026-11-05), per app. All five apps built on main and walked in the OS; imbatranimOS retired its built-in Docs, Slides, Sheets and PDF apps on 2026-10-28 and pins this repo in its catalog. Since 2026-11-05 Save as opens in the file's folder (Slides, CAD) and the suite is a service whose server only CAD starts, on its first DWG; imbatranimOS's catalog pins `1b4394f` (moved 2026-11-05). Briefs 01-03 are done. Three more groups beside Office: Games (2026-11-06), Accessories, Todo and Bookmarks with their data in system.data files, and Developer, Git GUI and the REST API Client (both 2026-11-09). Owner steps. Since 2026-11-11 the repo is formatted at width 120 and gated by `npm run check` (the house-style harness).
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 # Status — 2026-11-05
@@ -37,7 +37,8 @@ are not pushed; brief numbering restarted at 01 on 2026-11-02 (see
 - **Sheets** (2026-10-22, walked 2026-10-27). Formulas in a worker and sheets
   sized past row 1000 (both 2026-10-28); a save waits for the first
   calculation (2026-11-05); a refused file picked again is read again
-  (2026-12-22) ([sheets-app.md](sheets-app.md)).
+  (2026-12-22); a save keeps filled formulas, lines, styled words and truth
+  values, and dates in a CSV (2026-12-23) ([sheets-app.md](sheets-app.md)).
 - **PDF** (2026-10-22, walked 2026-10-28). PDF Viewer and norPDF in one app;
   first page 574 ms against PDF Viewer's 534 in the OS ([pdf.md](pdf.md)).
 

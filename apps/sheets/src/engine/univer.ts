@@ -1,13 +1,17 @@
-import type { IWorkbookData } from "@univerjs/presets";
+import type { ICellData, IWorkbookData, IWorksheetData } from "@univerjs/presets";
+import { resolveStyle } from "./cellText";
 import { trackFirstCalculation, type CalculationEvents } from "./firstCalculation";
+import { expandSharedFormulas, type MoveFormula } from "./sharedFormulas";
 
 type UniverWorkbook = { dispose: () => void; save: () => IWorkbookData };
-type UniverCommand = { type: number; id: string };
+type UniverCommand = { type: number; id: string; params?: { subUnitId?: string } };
 type UniverApi = {
   createWorkbook: (data: Partial<IWorkbookData>) => UniverWorkbook;
   onCommandExecuted: (cb: (command: UniverCommand) => void) => { dispose: () => void };
+  syncExecuteCommand: (id: string, params: object) => boolean;
   getFormula: () => CalculationEvents & {
     onCalculationResultApplied: (timeout?: number) => Promise<void>;
+    moveFormulaRefOffset: MoveFormula;
   };
   toggleDarkMode?: (dark: boolean) => void;
 };
@@ -28,6 +32,18 @@ export const PROGRESS_STRINGS = {
     },
   },
 };
+
+const FIT_ROWS = "sheet.operation.mark-dirty-row-auto-height";
+const SHEET_SHOWN = "sheet.operation.set-worksheet-active";
+const WRAP = 3;
+
+function rowsToFit(sheet: Partial<IWorksheetData>, styles: IWorkbookData["styles"] | undefined): number[] {
+  const wraps = (cell: ICellData) =>
+    resolveStyle(cell.s, styles)?.tb === WRAP || (cell.p?.body?.paragraphs?.length ?? 0) > 1;
+  return Object.entries(sheet.cellData ?? {})
+    .filter(([, row]) => Object.values(row as Record<string, ICellData>).some(wraps))
+    .map(([row]) => Number(row));
+}
 
 export type SheetEngine = {
   loadWorkbook: (data: Partial<IWorkbookData>) => void;
@@ -71,7 +87,24 @@ export async function createSheetEngine(container: HTMLElement, { dark = false }
   let editCount = 0;
   let suppressEdits = true;
 
+  let unfitted: Partial<IWorkbookData> = {};
+
+  const fitRows = (sheetId: string | undefined) => {
+    const sheet = sheetId && unfitted.sheets?.[sheetId];
+    if (!sheet) return;
+    delete unfitted.sheets?.[sheetId];
+    const ranges = rowsToFit(sheet, unfitted.styles).map((row) => ({
+      startRow: row,
+      endRow: row,
+      startColumn: 0,
+      endColumn: 0,
+    }));
+    if (ranges.length === 0) return;
+    univerAPI.syncExecuteCommand(FIT_ROWS, { unitId: unfitted.id, subUnitId: sheetId, id: FIT_ROWS, ranges });
+  };
+
   const commandSub = univerAPI.onCommandExecuted((command) => {
+    if (command.id === SHEET_SHOWN) fitRows(command.params?.subUnitId);
     if (typeof command.id === "string" && command.id.startsWith("sheet.command.") && !suppressEdits) {
       editCount++;
       editListeners.forEach((cb) => cb());
@@ -86,8 +119,10 @@ export async function createSheetEngine(container: HTMLElement, { dark = false }
       suppressEdits = true;
       firstCalculation.reset();
       workbook = univerAPI.createWorkbook(data);
+      unfitted = { ...data, sheets: { ...data.sheets } };
       setTimeout(() => {
         suppressEdits = false;
+        fitRows(data.sheetOrder?.[0]);
       }, 0);
     },
     snapshot: async () => {
@@ -98,7 +133,9 @@ export async function createSheetEngine(container: HTMLElement, { dark = false }
         await firstCalculation.whenDone(FIRST_CALCULATION_WAIT_MS);
         await formula.onCalculationResultApplied(CALCULATION_WAIT_MS);
       }
-      return workbook?.save() ?? null;
+      const snapshot = workbook?.save() ?? null;
+      if (snapshot) expandSharedFormulas(snapshot, formula.moveFormulaRefOffset.bind(formula));
+      return snapshot;
     },
     firstCalculationPending: () => workbook !== null && firstCalculation.pending(),
     onEdit: (cb) => {

@@ -17,6 +17,7 @@ import {
 } from "@imbatranim/ui";
 import { createSheetEngine, type SheetEngine } from "./engine/univer";
 import { FirstCalculationTimeoutError } from "./engine/firstCalculation";
+import { LostFormulaError } from "./engine/sharedFormulas";
 import { retainXlsxWorker, univerToXlsx, xlsxToUniver } from "./engine/xlsxBridge";
 import { csvToUniver, univerToCsv } from "./engine/csv";
 import { lossyWarning, type LossyFeature } from "./engine/xlsxScan";
@@ -139,7 +140,7 @@ export function Sheets({ windowId: _windowId }: { windowId: string }) {
     try {
       snapshot = await engine.snapshot();
     } catch (err) {
-      if (err instanceof FirstCalculationTimeoutError) {
+      if (err instanceof FirstCalculationTimeoutError || err instanceof LostFormulaError) {
         system.notify({ level: "error", title: "Not saved", body: err.message });
         setError(err.message);
         setSaving(false);

@@ -1,16 +1,22 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ICellData, IWorkbookData } from "@univerjs/presets";
+import { LostFormulaError } from "./sharedFormulas";
 import { CALCULATION_WAIT_MS, type PROGRESS_STRINGS, createSheetEngine } from "./univer";
+
+type FitRows = { subUnitId: string; ranges: { startRow: number; endRow: number }[] };
 
 const u = vi.hoisted(() => ({
   presetConfig: null as null | Record<string, unknown>,
-  commandListener: null as null | ((c: { type: number; id: string }) => void),
+  commandListener: null as null | ((c: { type: number; id: string; params?: object }) => void),
   waits: [] as (number | undefined)[],
   calculation: Promise.resolve<void>(undefined),
   saved: 0,
   univerDisposed: false,
   order: [] as string[],
   values: undefined as string | undefined,
+  sheets: undefined as IWorkbookData["sheets"] | undefined,
+  fitted: [] as [string, number][],
   starts: [] as ((force: boolean) => void)[],
   ends: [] as ((state: number) => void)[],
   options: null as null | { locales: Record<string, unknown> },
@@ -38,16 +44,27 @@ vi.mock("@univerjs/presets", () => ({
           save: () => {
             u.saved++;
             u.order.push("save");
+            if (u.sheets) return { id: "wb", sheetOrder: Object.keys(u.sheets), sheets: u.sheets };
             return u.values === undefined
               ? { id: "wb", sheetOrder: [] }
               : { id: "wb", sheetOrder: [], values: u.values };
           },
         }),
-        onCommandExecuted: (cb: (c: { type: number; id: string }) => void) => {
+        onCommandExecuted: (cb: (c: { type: number; id: string; params?: object }) => void) => {
           u.commandListener = cb;
           return { dispose: () => {} };
         },
+        syncExecuteCommand: (id: string, { subUnitId, ranges }: FitRows) => {
+          if (id !== "sheet.operation.mark-dirty-row-auto-height") return false;
+          for (const { startRow, endRow } of ranges) {
+            for (let row = startRow; row <= endRow; row++) u.fitted.push([subUnitId, row]);
+          }
+          u.commandListener?.({ type: 1, id });
+          return true;
+        },
         getFormula: () => ({
+          moveFormulaRefOffset: (formula: string, columns: number, rows: number) =>
+            `${formula} moved ${columns} right and ${rows} down`,
           onCalculationResultApplied: (timeout?: number) => {
             u.waits.push(timeout);
             u.order.push("wait");
@@ -106,6 +123,8 @@ beforeEach(() => {
     univerDisposed: false,
     order: [],
     values: undefined,
+    sheets: undefined,
+    fitted: [],
     starts: [],
     ends: [],
     options: null,
@@ -187,6 +206,72 @@ describe("the Sheets engine", () => {
     expect(engine.firstCalculationPending()).toBe(false);
     await engine.snapshot();
     expect(u.waits).toEqual([CALCULATION_WAIT_MS]);
+  });
+
+  const sheetsOf = (...cellData: Record<number, Record<number, ICellData>>[]) =>
+    Object.fromEntries(
+      cellData.map((cells, i) => [`s${i + 1}`, { id: `s${i + 1}`, name: `Sheet${i + 1}`, cellData: cells }]),
+    ) as unknown as IWorkbookData["sheets"];
+
+  it("hands out a snapshot in which each cell of a fill has its own formula", async () => {
+    const engine = await createSheetEngine(document.createElement("div"));
+    engine.loadWorkbook({ id: "wb" });
+    u.sheets = sheetsOf({ 0: { 3: { f: "=B1", si: "a" } }, 2: { 3: { si: "a", v: 120 }, 4: { si: "a" } } });
+    const snapshot = await engine.snapshot();
+    expect(snapshot?.sheets.s1.cellData).toMatchObject({
+      0: { 3: { f: "=B1" } },
+      2: { 3: { f: "=B1 moved 0 right and 2 down", v: 120 }, 4: { f: "=B1 moved 1 right and 2 down" } },
+    });
+  });
+
+  it("fails the snapshot when a filled cell's formula is nowhere in the workbook", async () => {
+    const engine = await createSheetEngine(document.createElement("div"));
+    engine.loadWorkbook({ id: "wb" });
+    u.sheets = sheetsOf({ 2: { 3: { si: "gone", v: 120 } } });
+    await expect(engine.snapshot()).rejects.toThrow(LostFormulaError);
+  });
+
+  const lines = (...text: string[]) => {
+    const ends = text.map((_, i) => text.slice(0, i + 1).join("\r").length);
+    return {
+      id: "d",
+      documentStyle: {},
+      body: { dataStream: `${text.join("\r")}\r\n`, paragraphs: ends.map((startIndex) => ({ startIndex })) },
+    };
+  };
+
+  it("fits the rows whose text wraps or has lines once each sheet is first shown, and counts no edit", async () => {
+    vi.useFakeTimers();
+    try {
+      const engine = await createSheetEngine(document.createElement("div"));
+      const wraps = { tb: 3 };
+      engine.loadWorkbook({
+        id: "wb",
+        styles: { wrapped: wraps, bold: { bl: 1 } },
+        sheetOrder: ["s1", "s2", "s3"],
+        sheets: sheetsOf(
+          { 0: { 0: { v: "short" } }, 2: { 0: { v: "x" }, 1: { v: "two\nlines", s: wraps } } },
+          { 4: { 0: { v: "long", s: "wrapped" } }, 5: { 0: { v: "bold", s: "bold" } } },
+          { 0: { 0: { v: "one line" }, 1: { p: lines("bold word") } }, 7: { 0: { p: lines("one", "two") } } },
+        ),
+      });
+      expect(u.fitted).toEqual([]);
+      vi.runAllTimers();
+      expect(u.fitted).toEqual([["s1", 2]]);
+
+      const show = (subUnitId: string) =>
+        u.commandListener!({ type: 1, id: "sheet.operation.set-worksheet-active", params: { subUnitId } });
+      show("s2");
+      expect(u.fitted).toEqual([
+        ["s1", 2],
+        ["s2", 4],
+      ]);
+      for (const id of ["s3", "s1", "s2", "s3"]) show(id);
+      expect(u.fitted.slice(2)).toEqual([["s3", 7]]);
+      expect(engine.editCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("gives the formula bar words for its progress", async () => {

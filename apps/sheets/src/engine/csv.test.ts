@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { IWorkbookData, ICellData } from "@univerjs/presets";
+import type { IWorkbookData, ICellData, ITextRun } from "@univerjs/presets";
 import { csvToUniver, parseCsv, univerToCsv } from "./csv";
 
 const cellsOf = (wb: Partial<IWorkbookData>) => {
@@ -97,11 +97,34 @@ describe("csvToUniver", () => {
   });
 });
 
+describe("a CSV field with a line break", () => {
+  it("opens as two lines in Univer's own form, and is written as it was", () => {
+    const text = 'Ana,"one\ntwo ""x"""\r\n';
+    const workbook = csvToUniver(text);
+    expect(cellsOf(workbook)?.[0]?.[1]).toEqual({
+      p: {
+        id: "d",
+        documentStyle: {},
+        body: {
+          dataStream: 'one\rtwo "x"\r\n',
+          textRuns: [],
+          paragraphs: [{ startIndex: 3 }, { startIndex: 11 }],
+        },
+      },
+    });
+    expect(univerToCsv(workbook as IWorkbookData)).toBe(text);
+  });
+});
+
 describe("univerToCsv", () => {
-  const workbook = (cellData: Record<number, Record<number, ICellData>>): IWorkbookData =>
+  const workbook = (
+    cellData: Record<number, Record<number, ICellData>>,
+    styles: IWorkbookData["styles"] = {},
+  ): IWorkbookData =>
     ({
       id: "w",
       name: "w",
+      styles,
       sheetOrder: ["sheet-1"],
       sheets: { "sheet-1": { id: "sheet-1", name: "S", cellData } },
     }) as unknown as IWorkbookData;
@@ -123,6 +146,43 @@ describe("univerToCsv", () => {
 
   it("writes an empty string for a formula with no cached value", () => {
     expect(univerToCsv(workbook({ 0: { 0: { f: "=B1+C1" }, 1: { v: 1 } } }))).toBe(",1\r\n");
+  });
+
+  it("writes a date and a time as they are shown, wherever the format is kept", () => {
+    const styles = { day: { n: { pattern: "yyyy-mm-dd" } }, hour: { n: { pattern: "hh:mm" } } };
+    const cells = { 0: { v: 46359, t: 2, s: "day" }, 1: { v: 0.4375, t: 2, s: "hour" } };
+    expect(univerToCsv(workbook({ 0: cells }, styles))).toBe("2026-12-03,10:30\r\n");
+    const both = { f: "=NOW()", v: 46359.4375, s: { n: { pattern: "dd/mm/yyyy hh:mm" } } };
+    expect(univerToCsv(workbook({ 0: { 0: both } }))).toBe("03/12/2026 10:30\r\n");
+  });
+
+  it("writes every other number with all its digits, whatever its format shows", () => {
+    const as = (v: number, pattern: string) => ({ v, t: 2, s: { n: { pattern } } });
+    const cells = { 0: as(1234.5, "#,##0.00"), 1: as(0.12345, "0.0%"), 2: as(9.876, '"day" 0'), 3: as(7, "bad[") };
+    expect(univerToCsv(workbook({ 0: cells }))).toBe("1234.5,0.12345,9.876,7\r\n");
+  });
+
+  it("writes text in a date's cell, and a number no date can hold, as they are", () => {
+    const s = { n: { pattern: "yyyy-mm-dd" } };
+    expect(univerToCsv(workbook({ 0: { 0: { v: "later", s }, 1: { v: 99999999, s } } }))).toBe("later,99999999\r\n");
+  });
+
+  it("writes the lines and words of a cell kept as a document, without its styles", () => {
+    const p = (dataStream: string, textRuns: ITextRun[] = []) => ({
+      id: "d",
+      documentStyle: {},
+      body: { dataStream, textRuns },
+    });
+    const cells = { 0: { p: p("two\rlines\r\n") }, 1: { p: p("plain bold\r\n", [{ st: 6, ed: 10, ts: { bl: 1 } }]) } };
+    expect(univerToCsv(workbook({ 0: cells }))).toBe('"two\nlines",plain bold\r\n');
+    const link = { p: p("see \u001fexample.test\u001e\r\n") };
+    const formula = { f: "=1+1", v: 2, p: p("old text\r\n") };
+    expect(univerToCsv(workbook({ 0: { 0: link, 1: formula } }))).toBe("see example.test,2\r\n");
+  });
+
+  it("writes TRUE and FALSE, in Univer's form of them and in JavaScript's", () => {
+    const cells = { 0: { v: 1, t: 3 }, 1: { v: 0, t: 3 }, 2: { v: true }, 3: { v: 1, t: 2 } };
+    expect(univerToCsv(workbook({ 0: cells }))).toBe("TRUE,FALSE,TRUE,1\r\n");
   });
 
   it("returns an empty string for an empty sheet", () => {

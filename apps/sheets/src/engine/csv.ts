@@ -1,4 +1,6 @@
+import { format, isDateFormat } from "numfmt";
 import type { ICellData, IWorkbookData, IWorksheetData } from "@univerjs/presets";
+import { cellValue, hasLines, resolveStyle, textRuns, toDocument } from "./cellText";
 import { sheetSize } from "./extent";
 
 export function parseCsv(text: string): string[][] {
@@ -75,7 +77,7 @@ export function csvToUniver(text: string, sheetName = "Sheet1"): Partial<IWorkbo
   rows.forEach((cols, r) => {
     cols.forEach((raw, c) => {
       if (raw === "") return;
-      (cellData[r] ||= {})[c] = { v: coerce(raw) };
+      (cellData[r] ||= {})[c] = hasLines(raw) ? { p: toDocument([{ text: raw }]) } : { v: coerce(raw) };
       if (r > maxRow) maxRow = r;
       if (c > maxCol) maxCol = c;
     });
@@ -98,6 +100,20 @@ export function csvToUniver(text: string, sheetName = "Sheet1"): Partial<IWorkbo
 function quote(value: string): string {
   if (!/[",\n\r]/.test(value)) return value;
   return `"${value.replace(/"/g, '""')}"`;
+}
+
+function shownText(cell: ICellData | undefined, styles: IWorkbookData["styles"] | undefined): string {
+  if (!cell) return "";
+  if (cell.p && !cell.f) {
+    return textRuns(cell.p)
+      .map((run) => run.text)
+      .join("");
+  }
+  const value = cellValue(cell);
+  if (value === undefined || value === null) return "";
+  if (typeof value === "boolean") return value ? "TRUE" : "FALSE";
+  const pattern = typeof value === "number" && resolveStyle(cell.s, styles)?.n?.pattern;
+  return pattern && isDateFormat(pattern) ? format(pattern, value) : String(value);
 }
 
 export function univerToCsv(snapshot: IWorkbookData): string {
@@ -123,9 +139,7 @@ export function univerToCsv(snapshot: IWorkbookData): string {
     const row = cellData[r] ?? {};
     const cols: string[] = [];
     for (let c = 0; c <= lastCol; c++) {
-      const cell = row[c];
-      const v = cell?.v;
-      cols.push(v === undefined || v === null ? "" : quote(String(v)));
+      cols.push(quote(shownText(row[c], snapshot.styles)));
     }
     lines.push(cols.join(","));
   }

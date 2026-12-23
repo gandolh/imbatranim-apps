@@ -80,3 +80,26 @@ All settled. None is open.
 - A CSV with 2026-12-03 and 10:30 typed into it holds those two texts. A price of 1234.5 shown as 1,234.50 is written
   as `1234.5`.
 - `npm run check` exits 0. Deploy step: the apps' release, the owner's.
+
+## Outcome
+
+Built 2026-12-23, in the commit whose subject ends in (brief 36). `engine/sharedFormulas.ts` gives every filled cell its
+own formula before a snapshot leaves the engine, and an `si` without a first cell stops the save with a message that
+names the cell. `engine/cellText.ts` reads and makes Univer's document form, for both writers and both readers.
+
+Three things the text above doesn't say:
+
+- Text with a line break also **opens** as a document, from an `.xlsx` and a `.csv`. As a plain value it lost the break
+  at the next edit of the cell, and a CSV's two lines were shown as one.
+- Rows whose text wraps or has lines are fitted when their sheet is first shown. ExcelJS writes no height for them, and
+  the second line was hidden after a reload. It counts as no edit.
+- The text of a cell with a link is read like any other value, so rich text there is no longer `[object Object]`.
+
+The new tests failed against the old code, and each rule was broken once and caught. Walked in headless Chromium: a fill
+over D1 to D5 and E1 to E5, two lines, a bold word, pasted web text, a workbook with every kind of cell and a CSV, each
+saved and opened again. The saved files were read cell by cell with openpyxl. What is still lost is listed in
+[sheets-app.md](../../wiki/sheets-app.md).
+
+**Checks run:** `npm run check:fast`, the tests of `apps/sheets`; `npm run check` once, after brief 37.
+**Checks skipped:** a walk in the OS; LibreOffice and Excel, which weren't at hand.
+**Owner steps:** the apps' release.

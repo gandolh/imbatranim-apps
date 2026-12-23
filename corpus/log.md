@@ -849,7 +849,7 @@ Sheets and the PDF engine were run in a copy, in headless Chromium against the f
 each finding was run a second time and checked in the code before it became a brief. The saved PDF was drawn by
 pdf.js and by poppler. Nothing was built.
 
-- [Task 36](briefs/todo/36-sheets-saves-every-cell-as-it-is-shown.md), Sheets saves every cell as it is shown:
+- [Task 36](briefs/done/36-sheets-saves-every-cell-as-it-is-shown.md), Sheets saves every cell as it is shown:
   filled-down formulas stay formulas, a cell with two lines or a bold word is no longer dropped, and a date in a CSV
   stays a date.
 - [Task 37](briefs/todo/37-text-typed-on-a-pdf-is-saved-whole.md), Text typed on a PDF is saved whole: accents and
@@ -857,3 +857,7 @@ pdf.js and by poppler. Nothing was built.
 - [Task 38](briefs/todo/38-sheets-keeps-widths-merges-and-hidden-columns.md), Sheets keeps widths, merges and hidden
   columns: a workbook opens with its column widths, row heights, merged cells, frozen panes and hidden rows and
   columns, and keeps them after a save.
+
+## [2026-12-23] done | Task 36: Sheets saves every cell as it is shown
+
+A formula filled down stays a formula in every cell, a cell with two lines or a bold word is in the file, TRUE is saved as TRUE, and a CSV has its dates and times as they are shown. Text with a line break opens in Univer's own form too, because the next edit of a plain value drops the break. A formula that can't be read stops the save and names its cell. Read with openpyxl, a file with every kind of cell comes back the same, except for what [sheets-app.md](wiki/sheets-app.md) lists as still lost. See [the brief](briefs/done/36-sheets-saves-every-cell-as-it-is-shown.md).

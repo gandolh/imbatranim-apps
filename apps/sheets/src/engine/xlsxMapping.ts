@@ -1,5 +1,13 @@
 import type ExcelJS from "exceljs";
-import type { IWorkbookData, ICellData, IStyleData, IWorksheetData } from "@univerjs/presets";
+import type {
+  IWorkbookData,
+  ICellData,
+  IDocumentData,
+  IStyleData,
+  ITextStyle,
+  IWorksheetData,
+} from "@univerjs/presets";
+import { cellValue, hasLines, resolveStyle, textRuns, toDocument, univerValue } from "./cellText";
 import { inspectXlsx, type LossyFeature } from "./xlsxScan";
 import { SheetExtents } from "./extent";
 
@@ -20,8 +28,10 @@ function argbToHex(argb?: string | null): string | undefined {
   const h = argb.replace(/^#/, "");
   return "#" + h.slice(-6).toUpperCase();
 }
-function hexToArgb(hex?: string | null): string | undefined {
-  if (!hex) return undefined;
+function hexToArgb(color?: string | null): string | undefined {
+  if (!color) return undefined;
+  const channels = /^rgba?\((\d+)\D+(\d+)\D+(\d+)/.exec(color)?.slice(1);
+  const hex = channels ? channels.map((n) => Number(n).toString(16).padStart(2, "0")).join("") : color;
   return "FF" + hex.replace(/^#/, "").slice(-6).toUpperCase();
 }
 
@@ -75,9 +85,10 @@ const EDGES = [
   { univer: "l", excel: "left" },
 ] as const;
 
-function cellToUniverStyle(cell: ExcelJS.Cell): IStyleData | undefined {
-  const st: IStyleData = {};
-  const font = cell.font;
+const DEFAULT_FONT = { name: "Calibri", size: 11 };
+
+function fontToStyle(font: Partial<ExcelJS.Font> | undefined): ITextStyle {
+  const st: ITextStyle = {};
   if (font?.bold) st.bl = 1;
   if (font?.italic) st.it = 1;
   if (font?.underline) st.ul = { s: 1 };
@@ -86,6 +97,21 @@ function cellToUniverStyle(cell: ExcelJS.Cell): IStyleData | undefined {
   if (typeof font?.size === "number" && font.size > 0) st.fs = font.size;
   const fontColor = argbToHex(font?.color?.argb);
   if (fontColor) st.cl = { rgb: fontColor };
+  return st;
+}
+
+function isDefaultFont(font: Partial<ExcelJS.Font> | undefined): boolean {
+  const { ff, fs, ...own } = fontToStyle(font);
+  const named = ff === DEFAULT_FONT.name && fs === DEFAULT_FONT.size;
+  return named && font?.scheme === "minor" && Object.keys(own).length === 0;
+}
+
+function cellFontToStyle(cell: ExcelJS.Cell): ITextStyle {
+  return isDefaultFont(cell.font) ? {} : fontToStyle(cell.font);
+}
+
+function cellToUniverStyle(cell: ExcelJS.Cell): IStyleData | undefined {
+  const st: IStyleData = cellFontToStyle(cell);
 
   const fill = cell.fill;
   if (fill && fill.type === "pattern" && fill.pattern === "solid") {
@@ -128,28 +154,42 @@ function dateToExcelSerial(d: Date): number {
   return 25569 + d.getTime() / (24 * 3600 * 1000);
 }
 
-function cellValueToUniver(cell: ExcelJS.Cell): Pick<ICellData, "v" | "f"> {
-  const v = cell.value;
+function richTextToUniver(cell: ExcelJS.Cell, richText: ExcelJS.RichText[]): Pick<ICellData, "v" | "p"> {
+  const cellStyle = cellFontToStyle(cell);
+  const runs = richText.map(({ text, font }) => {
+    if (!font) return { text, style: cellStyle };
+    const style = fontToStyle(font);
+    if (!cellStyle.ff && style.ff === DEFAULT_FONT.name) delete style.ff;
+    if (!cellStyle.fs && style.fs === DEFAULT_FONT.size) delete style.fs;
+    return { text, style };
+  });
+  const text = runs.map((run) => run.text).join("");
+  const plain = runs.every((run) => JSON.stringify(run.style) === JSON.stringify(cellStyle));
+  return plain && !hasLines(text) ? { v: text } : { p: toDocument(runs) };
+}
+
+function cellValueToUniver(
+  cell: ExcelJS.Cell,
+  v: ExcelJS.CellValue = cell.value,
+): Pick<ICellData, "v" | "t" | "f" | "p"> {
   if (v == null) return {};
   if (typeof v === "object") {
     if ("formula" in v || "sharedFormula" in v) {
       const formula = cell.formula;
-      const out: Pick<ICellData, "v" | "f"> = formula ? { f: "=" + formula } : {};
-      const result = (v as { result?: unknown }).result;
-      if (result != null && typeof result !== "object") {
-        out.v = result as string | number | boolean;
-      }
+      const out: Pick<ICellData, "v" | "t" | "f"> = formula ? { f: "=" + formula } : {};
+      const result = cell.result;
+      if (result != null && typeof result !== "object") Object.assign(out, univerValue(result));
       return out;
     }
     if ("richText" in v && Array.isArray(v.richText)) {
-      return { v: v.richText.map((r) => r.text).join("") };
+      return richTextToUniver(cell, v.richText);
     }
-    if ("text" in v) return { v: String((v as { text: unknown }).text) };
+    if ("text" in v) return cellValueToUniver(cell, v.text ?? null);
     if ("hyperlink" in v) return { v: String((v as { hyperlink: unknown }).hyperlink) };
     if (v instanceof Date) return { v: dateToExcelSerial(v) };
     return {};
   }
-  return { v: v };
+  return typeof v === "string" ? richTextToUniver(cell, [{ text: v }]) : univerValue(v);
 }
 
 export async function parse(bytes: ArrayBuffer): Promise<ParseResult> {
@@ -175,7 +215,7 @@ export async function parse(bytes: ArrayBuffer): Promise<ParseResult> {
         const uc: ICellData = { ...cellValueToUniver(cell) };
         const style = cellToUniverStyle(cell);
         if (style) uc.s = style;
-        if (uc.v !== undefined || uc.f !== undefined || uc.s !== undefined) {
+        if (uc.v !== undefined || uc.p !== undefined || uc.f !== undefined || uc.s !== undefined) {
           (cellData[r] ||= {})[c] = uc;
           extents.include(ws.name, r, c);
           if (typeof uc.f === "string") extents.includeReferences(ws.name, uc.f);
@@ -198,12 +238,6 @@ export async function parse(bytes: ArrayBuffer): Promise<ParseResult> {
   };
 }
 
-function resolveStyle(raw: ICellData["s"], styles: IWorkbookData["styles"] | undefined): IStyleData | undefined {
-  if (!raw) return undefined;
-  if (typeof raw === "string") return (styles?.[raw] as IStyleData) ?? undefined;
-  return raw;
-}
-
 function decorationOn(d: IStyleData["ul" | "st"]): boolean {
   return !!d && typeof d === "object" && d.s === 1;
 }
@@ -214,9 +248,8 @@ function rgbOf(color: unknown): string | undefined {
   return typeof rgb === "string" ? rgb : undefined;
 }
 
-function applyUniverStyle(cell: ExcelJS.Cell, st: IStyleData | undefined): void {
-  if (!st) return;
-
+function styleToFont(st: ITextStyle | undefined): Partial<ExcelJS.Font> | undefined {
+  if (!st) return undefined;
   const font: Partial<ExcelJS.Font> = {};
   if (st.bl) font.bold = true;
   if (st.it) font.italic = true;
@@ -226,7 +259,30 @@ function applyUniverStyle(cell: ExcelJS.Cell, st: IStyleData | undefined): void 
   if (typeof st.fs === "number" && st.fs > 0) font.size = st.fs;
   const cl = hexToArgb(rgbOf(st.cl));
   if (cl) font.color = { argb: cl };
-  if (Object.keys(font).length) cell.font = font;
+  return Object.keys(font).length ? font : undefined;
+}
+
+function documentToExcel(
+  document: IDocumentData,
+  cellStyle: IStyleData | undefined,
+): string | ExcelJS.CellRichTextValue {
+  const cellFont = styleToFont(cellStyle);
+  const runs = textRuns(document).map(({ text, style }) => ({ text, font: styleToFont(style) }));
+  if (runs.every(({ font }) => JSON.stringify(font) === JSON.stringify(cellFont))) {
+    return runs.map((run) => run.text).join("");
+  }
+  return {
+    richText: runs.map(({ text, font }) =>
+      font || cellFont ? { text, font: { ...DEFAULT_FONT, ...font } } : { text },
+    ),
+  };
+}
+
+function applyUniverStyle(cell: ExcelJS.Cell, st: IStyleData | undefined): void {
+  if (!st) return;
+
+  const font = styleToFont(st);
+  if (font) cell.font = font;
 
   const bgArgb = hexToArgb(rgbOf(st.bg));
   if (bgArgb) {
@@ -282,15 +338,17 @@ export async function serialize(snapshot: IWorkbookData): Promise<ArrayBuffer> {
         const uc = rowCells[Number(colKey)];
         if (!uc) continue;
         const cell = ws.getCell(r + 1, c + 1);
+        const style = resolveStyle(uc.s, snapshot.styles);
+        const value = cellValue(uc);
+        applyUniverStyle(cell, style);
         if (uc.f) {
-          cell.value = {
-            formula: String(uc.f).replace(/^=/, ""),
-            result: uc.v ?? undefined,
-          };
-        } else if (uc.v !== undefined && uc.v !== null) {
-          cell.value = uc.v;
+          cell.value = { formula: String(uc.f).replace(/^=/, ""), result: value ?? undefined };
+        } else if (uc.p) {
+          cell.value = documentToExcel(uc.p, style);
+          if (cell.text.includes("\n")) cell.alignment = { ...cell.alignment, wrapText: true };
+        } else if (value !== undefined && value !== null) {
+          cell.value = value;
         }
-        applyUniverStyle(cell, resolveStyle(uc.s, snapshot.styles));
       }
     }
   }

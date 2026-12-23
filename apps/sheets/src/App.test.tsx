@@ -11,6 +11,7 @@ import {
   settle,
 } from "@imbatranim-office/shared/testing";
 import { App } from "./App";
+import { LostFormulaError } from "./engine/sharedFormulas";
 
 const engine = vi.hoisted(() => ({
   created: [] as {
@@ -174,6 +175,26 @@ describe("Sheets, as a kit app", () => {
     clickButton("Cancel");
     await openSheet();
     expect(new TextDecoder().decode(fake.files.get("home:Documents/book.xlsx"))).toBe("theirs");
+    expect(fake.titles.at(-1)).toBe("book.xlsx •");
+  });
+
+  it("writes nothing when a formula can't be read, and says which cell it is", async () => {
+    engine.snapshot = () => Promise.reject(new LostFormulaError("Budget", 2, 3));
+    const fake = createFakeSystem({
+      files: { "home:Documents/book.xlsx": "PK fake" },
+      intent: { root: "home", openPath: "Documents/book.xlsx" },
+    });
+    const view = renderWithSystem(<App windowId="window-1" host={fakeHost()} />, fake.system);
+    await openSheet();
+    act(() => engine.created[0].edit());
+    clickButton("Save");
+    await openSheet();
+
+    const words =
+      'The formula in D3 of "Budget" could not be read, so the spreadsheet was not saved. Type it again and save.';
+    expect(view.container.textContent).toContain(words);
+    expect(fake.notifications).toMatchObject([{ level: "error", title: "Not saved", body: words }]);
+    expect(new TextDecoder().decode(fake.files.get("home:Documents/book.xlsx"))).toBe("PK fake");
     expect(fake.titles.at(-1)).toBe("book.xlsx •");
   });
 

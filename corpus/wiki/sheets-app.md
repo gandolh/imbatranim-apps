@@ -1,6 +1,6 @@
 ---
-summary: How the Sheets app is built, moved in from the OS on 2026-10-22. Univer 0.25.1 with the ExcelJS bridge, the shared refcounted xlsx worker, Univer's formula engine in a worker of each window's own (2026-10-28), why each sheet is sized to its data and its formulas' references (the row-1000 bug), the main-thread task the owner accepted, the big first calculation (a save waits for it since 2026-11-05; the freezes stay, no Univer setting spaces the results), and the formula bar's progress words.
-updated: 2026-11-05
+summary: How the Sheets app is built, moved in from the OS on 2026-10-22. Univer 0.25.1 with the ExcelJS bridge, the shared refcounted xlsx worker, Univer's formula engine in a worker of each window's own (2026-10-28), why each sheet is sized to its data and its formulas' references (the row-1000 bug), the main-thread task the owner accepted, the big first calculation (a save waits for it since 2026-11-05; the freezes stay, no Univer setting spaces the results), the formula bar's progress words, and the cell forms Univer saves that the two writers must read (shared formulas, documents, truth values, since 2026-12-23).
+updated: 2026-12-23
 ---
 
 # Sheets
@@ -32,6 +32,35 @@ One task of 210–285 ms stays after the grid draws: Univer's `WHEN_EMPTY` scan
 in `TriggerCalculationController._initialExecuteFormula`. The owner accepted
 it on 2026-10-28; `CalculationMode.FORCED` and an upstream report were not
 tried.
+
+## What a saved cell looks like
+
+`f` and `v` are not the whole cell. Univer's snapshot has three more forms, and
+both writers read them (2026-12-23):
+
+- **A shared formula.** A fill or a paste stores the formula once, with an id
+  in `si`; the other cells have the `si` and no `f`. `engine/sharedFormulas.ts`
+  gives each cell its own `f` before `snapshot()` hands the workbook out. An
+  `si` without its first cell throws `LostFormulaError`, which names the cell,
+  and nothing is written. Univer moves the `f` on when the first cell is
+  overwritten or deleted, so this should be rare.
+- **A document**, `p`, for text with a line break or with mixed styles; `v` is
+  null. Lines are paragraphs (`\r`), styles are runs. The `.xlsx` gets rich
+  text, and wrapped text when there is more than one line; a CSV gets the plain
+  text. Opening makes the same form: Univer's editor drops a line break that
+  sits in `v`. A run is drawn without the cell's style, so it carries all of it.
+- **A truth value**, `v: 1` or `0` with `t: 3`.
+
+A CSV has a date or a time as shown (`numfmt`, the version Univer uses) and
+every other number with all its digits. Rows whose text wraps are fitted when
+their sheet is first shown, because a file from another program may have no
+heights.
+
+Still lost on opening, found 2026-12-23: an error that no formula made (`#N/A`
+typed as a value), the format, fill and border of an empty cell, a formula in a
+cell with a link (ExcelJS keeps only its last value), theme colours, and the
+spilled cells of an array formula, which Univer doesn't put in its snapshot. In
+a CSV, `+5` opens as the number 5.
 
 ## Sheet size: the row-1000 bug
 
