@@ -891,3 +891,9 @@ A long title or folder name is shortened and ends in an ellipsis, an address ove
 ## [2026-12-24] done | Task 30: Compare with HEAD opens the right file
 
 With a folder inside a repository open, Git GUI's "Compare with HEAD" opens the file that is listed: its path is the status answer's new `top` joined with the listed path. A system that gives no `top` gets the opened folder, as before. Once a status has named the top, every git call asks there, so a switch to a branch without the opened folder no longer ends in "not found"; the window keeps the opened folder's name. See [the brief](briefs/done/30-compare-with-head-opens-the-right-file.md).
+
+## [2026-12-24] todo | Git, what the Compare brief left
+
+Five things task 30's builder noticed and left: a stash can't be made without a label, a slow answer still fills
+another repository's list, a recent folder that a branch removed, who the fix reaches, and a test helper that passes
+on a missing button. [The todo](todos/git-what-the-compare-brief-left.md).
