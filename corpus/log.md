@@ -897,3 +897,46 @@ With a folder inside a repository open, Git GUI's "Compare with HEAD" opens the 
 Five things task 30's builder noticed and left: a stash can't be made without a label, a slow answer still fills
 another repository's list, a recent folder that a branch removed, who the fix reaches, and a test helper that passes
 on a missing button. [The todo](todos/git-what-the-compare-brief-left.md).
+
+## [2026-12-24] todo | Tasks 40 to 52 filed: the open todos become briefs
+
+The owner had the Backlog's open todos read on 2026-12-24 and asked for every item to be built, with two rules: stored
+data stays as it is, and a person sees no difference without an approved drawing. Each item was checked again in the
+code before it became a brief. Nothing was built.
+
+- [Task 40](briefs/todo/40-a-late-git-answer-never-fills-another-repository.md), A late git answer never fills another
+  repository: a slow answer for a repository that was left no longer fills the lists of the one now open in Git GUI.
+- [Task 41](briefs/blocked/41-a-stash-can-be-made-without-a-label.md), waits for its drawing, A stash can be made
+  without a label: Git GUI's Stash dialog takes an empty label, as git does.
+- [Task 42](briefs/todo/42-a-test-fails-when-its-button-cannot-be-pressed.md), A test fails when its button can't be
+  pressed: the tests' click helper throws on a disabled button, and no test clicks through a question mark any more.
+- [Task 43](briefs/todo/43-sheets-keeps-excels-theme-colours.md), Sheets keeps Excel's theme colours: colours that a
+  workbook takes from its theme or from Excel's numbered palette are shown and saved.
+- [Task 44](briefs/todo/44-sheets-keeps-error-values-and-the-look-of-empty-cells.md), Sheets keeps error values and
+  the look of empty cells: an error typed as a value, a fill or border on an empty cell and the borders of a merged
+  cell are kept.
+- [Task 45](briefs/todo/45-a-csv-number-is-saved-as-it-was-written.md), A CSV number is saved as it was written: a
+  number in a CSV that nobody changed goes back as its own characters, a plus sign and end zeros included.
+- [Task 46](briefs/todo/46-sheets-keeps-default-heights-groups-and-very-hidden-sheets.md), Sheets keeps default
+  heights, groups and very hidden sheets: a sheet's own default row height, its groups of rows and columns, and a very
+  hidden sheet survive a save.
+- [Task 47](briefs/todo/47-a-formula-in-a-cell-with-a-link-stays-a-formula.md), A formula in a cell with a link stays
+  a formula: a formula in a cell that also has a link opens and is saved as a formula.
+- [Task 48](briefs/blocked/48-the-sheets-warning-names-hidden-unused-rows.md), waits for its drawing, The Sheets
+  warning names hidden unused rows: the warning on opening says that a sheet's "hide all unused rows" setting will be
+  lost.
+- [Task 49](briefs/todo/49-newer-excel-functions-compute-and-are-saved-by-excels-names.md), Newer Excel functions
+  compute, and are saved by Excel's names: XLOOKUP, STDEV.S and the other functions Excel stores with a prefix compute
+  in Sheets, and Excel knows them after a save.
+- [Task 50](briefs/todo/50-an-array-formula-stays-an-array-formula.md), An array formula stays an array formula: an
+  array formula from Excel recomputes in Sheets instead of turning into #SPILL!, and is saved with its range and
+  values.
+- [Task 51](briefs/todo/51-a-link-stays-on-its-cell-through-a-save.md), A link stays on its cell through a save: web
+  links, places in the workbook and their tips stay on their cells when Sheets saves.
+- [Task 52](briefs/blocked/52-the-sheets-warning-no-longer-names-links.md), waits for its drawing, The Sheets warning
+  no longer names links: Sheets no longer warns that hyperlinks will be lost, because a save keeps them.
+
+## [2026-12-24] todo | Sheets, what a save drops without a word
+
+Protection, print settings and about a dozen looks go at a save, and the bar doesn't name them. Found while tasks 43
+to 52 were written. In [the todo](todos/sheets-what-a-save-drops-without-a-word.md), for a later choice.

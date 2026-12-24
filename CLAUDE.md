@@ -36,6 +36,13 @@ Accessories, Developer), and the small server some of them use. Read
 - `apps/pdf/src/App.test.tsx`'s `beforeAll` warms the engine and pdf.js's
   first parse, and its first test waits for the text layer. Don't raise its
   timeout; if it times out again, find the cold path it missed.
+- Univer runs without a browser through `@univerjs/preset-sheets-node-core`,
+  enough to see what the formula engine does. It needs `opentype.js` stubbed
+  and runs in one thread; the app runs it in a worker.
+- ExcelJS drops `customHeight` and `zeroHeight` of `sheetFormatPr`, a formula
+  under a link, and a grouped row that has neither cells nor a height. A
+  `custom` field on a cell, a row, a column or a sheet does survive Univer's
+  `save()`; clearing a cell removes that cell's.
 - The desktop starts the server with `node server/src/server.ts`; that path is
   in `os/descriptor.template.json`, `server/package.json` and `osBuild.test.ts`.
 

@@ -1,0 +1,23 @@
+---
+title: Sheets, what a save drops without a word
+created: 2026-12-24
+status: open
+tags: [sheets]
+---
+
+# Sheets, what a save drops without a word
+
+Found while [tasks 43 to 52](../briefs/todo/43-sheets-keeps-excels-theme-colours.md) were written, by opening and
+saving invented workbooks with the repo's own reader and writer and reading the result with openpyxl. A workbook that
+has one of these opens without a warning, and one save takes it out of the file. None of it is in a task yet.
+
+1. **The two a person would miss most:** a sheet's protection with a cell's "unlocked" mark, and the print settings
+   (print area, repeated title rows, header and footer, landscape). A form that was locked can be typed over after a
+   save, and a sheet that was set up for paper prints as a plain grid.
+2. **How a cell looks:** indent, text rotation, fill patterns, double underline, superscript, and centring across
+   cells.
+3. **How a sheet looks:** a tab's colour, hidden gridlines, the zoom, and the style of a whole column.
+4. **What the file says about itself:** its author and title.
+
+To settle, item by item: keep it through a save, or name it in the bar that warns about losses. New words in that bar
+need a drawing. A save never writes less than it does today.
