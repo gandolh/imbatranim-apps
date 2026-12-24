@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
-import type { ICellData, IDocumentData, IStyleData, ITextRun, IWorkbookData } from "@univerjs/presets";
+import type { ICellData, IDocumentData, IStyleData, ITextRun, IWorkbookData, IWorksheetData } from "@univerjs/presets";
 import { parse, serialize } from "./xlsxMapping";
 
 type Cells = Record<number, Record<number, ICellData>>;
@@ -28,11 +28,15 @@ async function savedCell(cell: ICellData): Promise<ExcelJS.Cell> {
   return wb.worksheets[0].getCell("A1");
 }
 
-async function openedCell(fill: (cell: ExcelJS.Cell) => void): Promise<ICellData | undefined> {
+async function openedSheet(fill: (ws: ExcelJS.Worksheet) => void): Promise<Partial<IWorksheetData> | undefined> {
   const wb = new ExcelJS.Workbook();
-  fill(wb.addWorksheet("S").getCell("A1"));
+  fill(wb.addWorksheet("S"));
   const { workbook: opened } = await parse(await wb.xlsx.writeBuffer());
-  return opened.sheets?.["sheet-1"]?.cellData?.[0]?.[0];
+  return opened.sheets?.["sheet-1"];
+}
+
+async function openedCell(fill: (cell: ExcelJS.Cell) => void): Promise<ICellData | undefined> {
+  return (await openedSheet((ws) => fill(ws.getCell("A1"))))?.cellData?.[0]?.[0];
 }
 
 const PLAIN = { name: "Calibri", size: 11 };
@@ -122,6 +126,87 @@ describe("a formula with one of Excel's newer functions", () => {
   it("is saved by the name Excel looks for, a typed one too", async () => {
     const cell = await savedCell({ f: "=SUM(SORT(B1:B3))+XLOOKUP(1,B1:B3,C1:C3)", v: 7 });
     expect(cell.value).toEqual({ formula: "SUM(_xlfn._xlws.SORT(B1:B3))+_xlfn.XLOOKUP(1,B1:B3,C1:C3)", result: 7 });
+  });
+});
+
+describe("an error", () => {
+  const WORDS = ["#N/A", "#REF!", "#NAME?", "#DIV/0!", "#NULL!", "#VALUE!", "#NUM!"] as const;
+
+  it("that no formula made opens as its word, with a mark that it is one", async () => {
+    expect(await openedCell((cell) => (cell.value = { error: "#N/A" }))).toEqual({
+      v: "#N/A",
+      custom: { error: true },
+    });
+  });
+
+  it.each(WORDS)("%s is saved as an error, a cell's own and a formula's", async (error) => {
+    expect((await savedCell({ v: error, custom: { error: true } })).value).toEqual({ error });
+    expect((await savedCell({ f: "=1/0", v: error })).value).toEqual({ formula: "1/0", result: { error } });
+  });
+
+  it("is only text where a person wrote the word, or wrote something else over the error", async () => {
+    expect((await savedCell({ v: "#N/A" })).value).toBe("#N/A");
+    expect((await savedCell({ v: "none", custom: { error: true } })).value).toBe("none");
+    expect((await savedCell({ v: 7, custom: { error: true } })).value).toBe(7);
+  });
+
+  it("that the file format has no error for stays a formula's text", async () => {
+    expect((await savedCell({ f: "=SEQUENCE(3)", v: "#SPILL!" })).result).toBe("#SPILL!");
+  });
+});
+
+describe("the look of a cell without a value", () => {
+  const YELLOW: ExcelJS.Fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFCC00" } };
+  const line = { style: "thin", color: { argb: "FF963634" } } as const;
+  const side = { s: 1, cl: { rgb: "#963634" } };
+
+  it("opens, in a row of its own and beside a value, and no other cell appears", async () => {
+    const sheet = await openedSheet((ws) => {
+      ws.getCell("B2").fill = YELLOW;
+      ws.getCell("A4").value = 5;
+      ws.getCell("D4").border = { bottom: line };
+      ws.getCell("E4").alignment = {};
+    });
+    expect(sheet?.cellData).toEqual({
+      1: { 1: { s: { bg: { rgb: "#FFCC00" } } } },
+      3: { 0: { v: 5 }, 3: { s: { bd: { b: side } } } },
+    });
+  });
+
+  it("is saved", async () => {
+    const saved = await savedCell({ s: { bg: { rgb: "#FFCC00" }, bd: { b: side } } });
+    expect(saved.value).toBeNull();
+    expect(saved.fill).toMatchObject({ pattern: "solid", fgColor: { argb: "FFFFCC00" } });
+    expect(saved.border.bottom).toEqual(line);
+  });
+
+  it("counts for the sheet's size", async () => {
+    const sheet = await openedSheet((ws) => (ws.getCell("AD1200").fill = YELLOW));
+    expect([sheet?.rowCount, sheet?.columnCount]).toEqual([1200, 30]);
+  });
+
+  it("is the border alone in a merged cell's other cells, whose values are never read", async () => {
+    const sheet = await openedSheet((ws) => {
+      ws.getCell("B8").value = "Merged";
+      ws.getCell("B8").border = { top: line, bottom: line, left: line };
+      ws.mergeCellsWithoutStyle("B8:D8");
+      ws.getCell("C8").border = { top: line, bottom: line };
+      ws.getCell("C8").fill = YELLOW;
+      ws.getCell("D8").border = { top: line, bottom: line, right: line };
+      ws.mergeCellsWithoutStyle("B10:C10");
+      ws.getCell("C10").fill = YELLOW;
+    });
+    expect(sheet?.cellData).toEqual({
+      7: {
+        1: { v: "Merged", s: { bd: { t: side, b: side, l: side } } },
+        2: { s: { bd: { t: side, b: side } } },
+        3: { s: { bd: { t: side, b: side, r: side } } },
+      },
+    });
+    const saved = new ExcelJS.Workbook();
+    await saved.xlsx.load(await serialize({ ...workbook({}), sheets: { "sheet-1": sheet! } }));
+    expect(saved.worksheets[0].getCell("D8").border).toEqual({ top: line, bottom: line, right: line });
+    expect(saved.worksheets[0].getCell("D8").master.address).toBe("B8");
   });
 });
 

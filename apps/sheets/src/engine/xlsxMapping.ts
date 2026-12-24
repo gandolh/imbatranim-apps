@@ -181,7 +181,7 @@ function cellValueToUniver(
   cell: ExcelJS.Cell,
   palette: Palette,
   v: ExcelJS.CellValue = cell.value,
-): Pick<ICellData, "v" | "t" | "f" | "p"> {
+): Pick<ICellData, "v" | "t" | "f" | "p" | "custom"> {
   if (v == null) return {};
   if (typeof v === "object") {
     if ("formula" in v || "sharedFormula" in v) {
@@ -196,10 +196,25 @@ function cellValueToUniver(
     }
     if ("text" in v) return cellValueToUniver(cell, palette, v.text ?? null);
     if ("hyperlink" in v) return { v: String((v as { hyperlink: unknown }).hyperlink) };
+    if ("error" in v) return { v: v.error, custom: { error: true } };
     if (v instanceof Date) return { v: dateToExcelSerial(v) };
     return {};
   }
   return typeof v === "string" ? richTextToUniver(cell, [{ text: v }], palette) : univerValue(v);
+}
+
+function isInsideMerge(cell: ExcelJS.Cell): boolean {
+  return cell.isMerged && cell.master !== cell;
+}
+
+function cellToUniver(cell: ExcelJS.Cell, palette: Palette): ICellData | undefined {
+  if (isInsideMerge(cell)) {
+    const borders = cellToUniverBorders(cell, palette);
+    return borders ? { s: { bd: borders } } : undefined;
+  }
+  const style = cellToUniverStyle(cell, palette);
+  const uc: ICellData = { ...cellValueToUniver(cell, palette), ...(style && { s: style }) };
+  return Object.keys(uc).length ? uc : undefined;
 }
 
 export async function parse(bytes: ArrayBuffer): Promise<ParseResult> {
@@ -221,24 +236,19 @@ export async function parse(bytes: ArrayBuffer): Promise<ParseResult> {
     const cellData: Record<number, Record<number, ICellData>> = {};
     const merges = new Merges();
 
-    ws.eachRow({ includeEmpty: false }, (row, rowNumber) => {
-      row.eachCell({ includeEmpty: false }, (cell, colNumber) => {
-        if (cell.isMerged && cell.master !== cell) {
-          merges.include(cell);
-          return;
-        }
-        const r = rowNumber - 1;
-        const c = colNumber - 1;
-        const uc: ICellData = { ...cellValueToUniver(cell, palette) };
-        const style = cellToUniverStyle(cell, palette);
-        if (style) uc.s = style;
-        if (uc.v !== undefined || uc.p !== undefined || uc.f !== undefined || uc.s !== undefined) {
-          (cellData[r] ||= {})[c] = uc;
-          extents.include(ws.name, r, c);
-          if (typeof uc.f === "string") extents.includeReferences(ws.name, uc.f);
-        }
-      });
-    });
+    for (let r = 0; r < ws.rowCount; r++) {
+      const row = ws.findRow(r + 1);
+      for (let c = 0; row && c < row.cellCount; c++) {
+        const cell = row.findCell(c + 1);
+        if (!cell) continue;
+        if (isInsideMerge(cell)) merges.include(cell);
+        const uc = cellToUniver(cell, palette);
+        if (!uc) continue;
+        (cellData[r] ||= {})[c] = uc;
+        extents.include(ws.name, r, c);
+        if (typeof uc.f === "string") extents.includeReferences(ws.name, uc.f);
+      }
+    }
 
     const mergeData = merges.ranges();
     for (const { endRow, endColumn } of mergeData) extents.include(ws.name, endRow, endColumn);
@@ -330,6 +340,20 @@ function applyUniverStyle(cell: ExcelJS.Cell, st: IStyleData | undefined): void 
   if (st.n && typeof st.n === "object" && st.n.pattern) cell.numFmt = st.n.pattern;
 }
 
+const EXCEL_ERRORS: ReadonlySet<unknown> = new Set<ExcelJS.CellErrorValue["error"]>([
+  "#N/A",
+  "#REF!",
+  "#NAME?",
+  "#DIV/0!",
+  "#NULL!",
+  "#VALUE!",
+  "#NUM!",
+]);
+
+function isExcelError(value: unknown): value is ExcelJS.CellErrorValue["error"] {
+  return EXCEL_ERRORS.has(value);
+}
+
 function univerToExcelBorders(bd: IStyleData["bd"]): Partial<ExcelJS.Borders> | undefined {
   if (!bd || typeof bd !== "object") return undefined;
   const out: Record<string, ExcelJS.Border> = {};
@@ -366,10 +390,15 @@ export async function serialize(snapshot: IWorkbookData): Promise<ArrayBuffer> {
         const value = cellValue(uc);
         applyUniverStyle(cell, style);
         if (uc.f) {
-          cell.value = { formula: toExcelNames(String(uc.f).replace(/^=/, "")), result: value ?? undefined };
+          cell.value = {
+            formula: toExcelNames(String(uc.f).replace(/^=/, "")),
+            result: isExcelError(value) ? { error: value } : (value ?? undefined),
+          };
         } else if (uc.p) {
           cell.value = documentToExcel(uc.p, style);
           if (cell.text.includes("\n")) cell.alignment = { ...cell.alignment, wrapText: true };
+        } else if (uc.custom?.error && isExcelError(value)) {
+          cell.value = { error: value };
         } else if (value !== undefined && value !== null) {
           cell.value = value;
         }

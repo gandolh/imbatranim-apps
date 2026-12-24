@@ -35,7 +35,7 @@ tried.
 
 ## What a saved cell looks like
 
-`f` and `v` are not the whole cell. Univer's snapshot has three more forms, and
+`f` and `v` are not the whole cell. Univer's snapshot has more forms, and
 both writers read them (2026-12-23):
 
 - **A shared formula.** A fill or a paste stores the formula once, with an id
@@ -50,17 +50,26 @@ both writers read them (2026-12-23):
   text. Opening makes the same form: Univer's editor drops a line break that
   sits in `v`. A run is drawn without the cell's style, so it carries all of it.
 - **A truth value**, `v: 1` or `0` with `t: 3`.
+- **An error that no formula made** is its word in `v`, with `error: true` in the
+  cell's `custom` field (2026-12-24). Univer's engine takes the word for an
+  error by itself; the mark is for the save, which writes an error only for a
+  marked cell with one of Excel's seven words. `custom` is the app's own field:
+  Univer keeps it when a person types in the cell or adds a row above, and drops
+  it when the cell is cleared.
 
 A CSV has a date or a time as shown (`numfmt`, the version Univer uses) and
 every other number with all its digits. Rows whose text wraps are fitted when
 their sheet is first shown, because a file from another program may have no
 heights. A row with a height in the file keeps it.
 
-Still lost on opening, found 2026-12-23: an error that no formula made (`#N/A`
-typed as a value), the format, fill and border of an empty cell, a formula in a
-cell with a link (ExcelJS keeps only its last value), and the spilled cells of
-an array formula, which Univer doesn't put in its snapshot. In a CSV, `+5`
-opens as the number 5.
+The reader goes over the cells that the file has, so an empty one with a style is
+kept and counts for the sheet's size. Of a merged cell's other cells it takes the
+border only: Excel keeps the merge's right and bottom border there, and Univer
+draws it from there.
+
+Still lost on opening, found 2026-12-23: a formula in a cell with a link (ExcelJS
+keeps only its last value), and the spilled cells of an array formula, which
+Univer doesn't put in its snapshot. In a CSV, `+5` opens as the number 5.
 
 **Colours** (2026-12-24). `engine/palette.ts` finds a colour of the theme by its
 number and tint in the file's own `theme1.xml`, and a numbered one in the file's

@@ -140,6 +140,8 @@ Brief 49 (2026-12-24): Excel's newer functions (XLOOKUP, IFS, STDEV.S and 140 mo
 
 Brief 43 (2026-12-24): Sheets shows and saves the colours a workbook takes from its theme or from the numbered palette (`engine/palette.ts`); the save writes RGB. Reaches the OS with its next pin.
 
+Brief 44 (2026-12-24): Sheets keeps error values, the look of empty cells and a merged cell's borders. Reaches the OS with its next pin.
+
 Open todos are in [todos/](../todos/).
 
 Test files for the walks: [test-files.md](test-files.md).

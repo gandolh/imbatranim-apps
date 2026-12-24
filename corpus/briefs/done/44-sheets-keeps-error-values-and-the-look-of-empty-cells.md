@@ -74,3 +74,36 @@ All settled. None is open.
 - On a copy of an invented workbook with values, formulas, formats, widths, heights, merges and hidden parts, a save
   from before the change and one from after it, both read with openpyxl, differ only in those things.
 - `npm run check` exits 0.
+
+## Outcome
+
+Built 2026-12-24, in the commit whose subject ends in (brief 44), all of it in `engine/xlsxMapping.ts`. An error keeps
+`custom: { error: true }`; the reader goes over the rows and cells the file has.
+
+An error word outside Excel's seven that a file holds as a value, `#SPILL!` for one, opens as that word and is saved as
+text. Before, the cell was lost.
+
+**Tests.** 11 failed first. 14 rules were broken once each and caught.
+
+**Read back with openpyxl,** invented workbooks saved by the code from before and by this one, each saved straight and
+through Univer:
+
+- One with values, formulas, formats, widths, heights, merges and hidden parts, and task 43's coloured one: nothing differs,
+  and every part is the same byte for byte but the time in `docProps/core.xml`.
+- One with the things of this task: 11 of 22 facts differ. `#N/A` is there as an error, five filled empty cells, one empty
+  cell with a border, one with a font and one with a number format are there, and the merge has its right border.
+
+In the saved XML the merge's three cells have a style each. After a walk in the browser, `=ISNA()` of the error is TRUE,
+`=1/0` has `t="e"`, and the text cell `#N/A` is still text.
+
+**In a browser** the merged cell has its border on all four sides, and the filled empty cells are filled.
+
+**One filled empty cell in row 1,048,576** opens and can be reached. From "Loading spreadsheet" to the grid it took 2.5 to
+3.3 s in five runs and 5.4 s in one; a value in that same cell, which has always sized the sheet, took 2.0 to 2.7 s in three.
+That is with React's development build and a busy laptop (load 11 to 19), so it doesn't compare with the wiki page's 1.6 to
+2.1 s.
+
+**Checks run:** `npm run check:fast` and the tests of `apps/sheets`. The full `npm run check` runs once for this run's
+tasks, at its end; the last one's outcome has the result.
+**Checks skipped:** a walk in the OS; Excel, which wasn't at hand.
+**Owner steps:** the apps' release.

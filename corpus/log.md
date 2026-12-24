@@ -912,7 +912,7 @@ code before it became a brief. Nothing was built.
   pressed: the tests' click helper throws on a disabled button, and no test clicks through a question mark any more.
 - [Task 43](briefs/done/43-sheets-keeps-excels-theme-colours.md), Sheets keeps Excel's theme colours: colours that a
   workbook takes from its theme or from Excel's numbered palette are shown and saved.
-- [Task 44](briefs/todo/44-sheets-keeps-error-values-and-the-look-of-empty-cells.md), Sheets keeps error values and
+- [Task 44](briefs/done/44-sheets-keeps-error-values-and-the-look-of-empty-cells.md), Sheets keeps error values and
   the look of empty cells: an error typed as a value, a fill or border on an empty cell and the borders of a merged
   cell are kept.
 - [Task 45](briefs/todo/45-a-csv-number-is-saved-as-it-was-written.md), A CSV number is saved as it was written: a
@@ -948,3 +948,7 @@ XLOOKUP, STDEV.S and the other functions that Excel stores with a prefix compute
 ## [2026-12-24] done | Task 43: Sheets keeps Excel's theme colours
 
 A colour that a workbook takes from its theme or from Excel's numbered palette is shown in Sheets and saved as RGB, for text, fills, borders and runs. Before, a header's fill and its white text were gone on opening and in the saved file. `engine/palette.ts` computes the tints as Excel's palette shows them. See [the brief](briefs/done/43-sheets-keeps-excels-theme-colours.md).
+
+## [2026-12-24] done | Task 44: Sheets keeps error values and the look of empty cells
+
+An error typed as a value (`#N/A`), the fill, border and format of an empty cell, and the borders of a merged cell are shown in Sheets and kept by a save. A formula that ends in one of Excel's seven errors is saved with an error, not with the word as text. See [the brief](briefs/done/44-sheets-keeps-error-values-and-the-look-of-empty-cells.md).
