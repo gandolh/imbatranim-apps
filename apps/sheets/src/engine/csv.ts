@@ -68,6 +68,12 @@ function coerce(value: string): string | number {
   return Number.isFinite(n) ? n : value;
 }
 
+function fieldToUniver(raw: string): ICellData {
+  if (hasLines(raw)) return { p: toDocument([{ text: raw }]) };
+  const v = coerce(raw);
+  return String(v) === raw ? { v } : { v, custom: { written: raw } };
+}
+
 export function csvToUniver(text: string, sheetName = "Sheet1"): Partial<IWorkbookData> {
   const rows = parseCsv(text);
   const cellData: Record<number, Record<number, ICellData>> = {};
@@ -77,7 +83,7 @@ export function csvToUniver(text: string, sheetName = "Sheet1"): Partial<IWorkbo
   rows.forEach((cols, r) => {
     cols.forEach((raw, c) => {
       if (raw === "") return;
-      (cellData[r] ||= {})[c] = hasLines(raw) ? { p: toDocument([{ text: raw }]) } : { v: coerce(raw) };
+      (cellData[r] ||= {})[c] = fieldToUniver(raw);
       if (r > maxRow) maxRow = r;
       if (c > maxCol) maxCol = c;
     });
@@ -112,8 +118,12 @@ function shownText(cell: ICellData | undefined, styles: IWorkbookData["styles"] 
   const value = cellValue(cell);
   if (value === undefined || value === null) return "";
   if (typeof value === "boolean") return value ? "TRUE" : "FALSE";
-  const pattern = typeof value === "number" && resolveStyle(cell.s, styles)?.n?.pattern;
-  return pattern && isDateFormat(pattern) ? format(pattern, value) : String(value);
+  if (typeof value === "string") return value;
+  const pattern = resolveStyle(cell.s, styles)?.n?.pattern;
+  if (pattern && isDateFormat(pattern)) return format(pattern, value);
+  const written: unknown = cell.custom?.written;
+  const untouched = !cell.f && typeof written === "string" && Number(written) === value;
+  return untouched ? written : String(value);
 }
 
 export function univerToCsv(snapshot: IWorkbookData): string {

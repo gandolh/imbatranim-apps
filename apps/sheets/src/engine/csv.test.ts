@@ -116,6 +116,53 @@ describe("a CSV field with a line break", () => {
   });
 });
 
+describe("a number in a CSV", () => {
+  const LINE = "+5,+40712000000,1.50,1e5,1e+5,-5,007,.5,0.12345678901234567890\r\n";
+  const opened = () => csvToUniver(LINE) as IWorkbookData;
+
+  it("is a number in its cell, and is written back in its own characters", () => {
+    const workbook = opened();
+    expect(Object.values(cellsOf(workbook)[0]).map((cell) => cell.v)).toEqual([
+      5,
+      40712000000,
+      1.5,
+      100000,
+      100000,
+      -5,
+      "007",
+      0.5,
+      0.12345678901234568,
+    ]);
+    expect(univerToCsv(workbook)).toBe(LINE);
+  });
+
+  it("is kept with its characters only where they differ from the number", () => {
+    const cells = cellsOf(csvToUniver("-5,1.5,+5,007,a\n"));
+    expect(Object.values(cells[0])).toEqual([
+      { v: -5 },
+      { v: 1.5 },
+      { v: 5, custom: { written: "+5" } },
+      { v: "007" },
+      { v: "a" },
+    ]);
+  });
+
+  it("is written as the new number once it is changed, and the others as they were", () => {
+    const workbook = opened();
+    cellsOf(workbook)[0][2].v = 2;
+    expect(univerToCsv(workbook)).toBe(LINE.replace("1.50", "2"));
+  });
+
+  it("is written as today where the cell holds a date, a formula or a truth value by then", () => {
+    const workbook = opened();
+    const [row] = Object.values(cellsOf(workbook));
+    Object.assign(row[0], { s: { n: { pattern: "yyyy-mm-dd" } } });
+    Object.assign(row[2], { f: "=3/2" });
+    Object.assign(row[7], { v: 1, t: 3, custom: { written: "1.0" } });
+    expect(univerToCsv(workbook)).toBe("1900-01-05,+40712000000,1.5,1e5,1e+5,-5,007,TRUE,0.12345678901234567890\r\n");
+  });
+});
+
 describe("univerToCsv", () => {
   const workbook = (
     cellData: Record<number, Record<number, ICellData>>,

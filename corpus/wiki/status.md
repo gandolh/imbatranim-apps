@@ -146,6 +146,8 @@ Brief 46 (2026-12-25): Sheets keeps a sheet's own default row height, its groups
 
 Brief 47 (2026-12-25): a formula in a cell with a link opens in Sheets and is saved as a formula. Reaches the OS with its next pin.
 
+Brief 45 (2026-12-25): a CSV number that nobody changed is saved as it was written. Reaches the OS with its next pin.
+
 Open todos are in [todos/](../todos/).
 
 Test files for the walks: [test-files.md](test-files.md).

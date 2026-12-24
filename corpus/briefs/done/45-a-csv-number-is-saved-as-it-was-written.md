@@ -58,3 +58,26 @@ All settled. None is open.
 - In a browser: open an invented CSV of 20 lines with such numbers, change one word, save. `diff` of the two files,
   with the line ends made equal, shows that one line.
 - `npm run check` exits 0.
+
+## Outcome
+
+Built 2026-12-25, in the commit whose subject ends in (brief 45), in `engine/csv.ts`. A number whose characters aren't what
+it prints as keeps them in `custom: { written: "+5" }`, and the save writes those while the cell still holds that number.
+
+- A cell whose formula comes to the same number is written as the result, not as the old characters.
+- A long decimal such as `0.12345678901234567890` is kept whole too. The save cut it at 17 digits before.
+- A person who types `5` over `+5` gets `+5` in the file: the number is the same.
+
+**Tests.** Four failed first. 6 rules were broken once each and caught. The other 26 tests pass unchanged.
+
+**In a browser,** an invented CSV of 20 lines, 19 of them with a phone number with a plus, a price with an end zero, a change
+with a plus or minus, a number like `4e2` and a code with leading zeros. After one word was changed and saved, `diff` with the
+line ends made equal shows that line. The code from before changes all 19. `=SUM()` over `+5` and `1.50` is 6.5, and a price
+changed to 2 is written as `2`.
+
+A field in quotes that needs none still loses them, as decided.
+
+**Checks run:** `npm run check:fast` and the tests of `apps/sheets`. The full `npm run check` runs once for this run's
+tasks, at its end; the last one's outcome has the result.
+**Checks skipped:** a walk in the OS.
+**Owner steps:** the apps' release.

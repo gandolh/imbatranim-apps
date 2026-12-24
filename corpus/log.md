@@ -915,7 +915,7 @@ code before it became a brief. Nothing was built.
 - [Task 44](briefs/done/44-sheets-keeps-error-values-and-the-look-of-empty-cells.md), Sheets keeps error values and
   the look of empty cells: an error typed as a value, a fill or border on an empty cell and the borders of a merged
   cell are kept.
-- [Task 45](briefs/todo/45-a-csv-number-is-saved-as-it-was-written.md), A CSV number is saved as it was written: a
+- [Task 45](briefs/done/45-a-csv-number-is-saved-as-it-was-written.md), A CSV number is saved as it was written: a
   number in a CSV that nobody changed goes back as its own characters, a plus sign and end zeros included.
 - [Task 46](briefs/done/46-sheets-keeps-default-heights-groups-and-very-hidden-sheets.md), Sheets keeps default
   heights, groups and very hidden sheets: a sheet's own default row height, its groups of rows and columns, and a very
@@ -960,3 +960,7 @@ A sheet's own default row height, its groups of rows and columns, and a very hid
 ## [2026-12-25] done | Task 47: A formula in a cell with a link stays a formula
 
 A formula in a cell that also has a link opens in Sheets as a formula and is saved as one. ExcelJS dropped it, so the last result stayed as a fixed number, or nothing at all. The links are taken out of the file before ExcelJS reads it; the warning still names them. See [the brief](briefs/done/47-a-formula-in-a-cell-with-a-link-stays-a-formula.md).
+
+## [2026-12-25] done | Task 45: A CSV number is saved as it was written
+
+A number in a CSV that nobody changed is saved in its own characters: `+40712000000`, `1.50` and `1e5` come back as they were. It is still a number in the window, so a sum counts it. See [the brief](briefs/done/45-a-csv-number-is-saved-as-it-was-written.md).

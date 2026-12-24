@@ -58,7 +58,10 @@ both writers read them (2026-12-23):
   it when the cell is cleared.
 
 A CSV has a date or a time as shown (`numfmt`, the version Univer uses) and
-every other number with all its digits. Rows whose text wraps are fitted when
+every other number with all its digits. `+5`, `1.50` and `1e5` open as numbers,
+so that a sum counts them, and keep their own characters in the cell's `custom`
+field as `written` (2026-12-25). The save writes those while the cell still holds
+the same number and no formula. Rows whose text wraps are fitted when
 their sheet is first shown, because a file from another program may have no
 heights. A row with a height in the file keeps it.
 
@@ -73,7 +76,7 @@ before ExcelJS reads the file, after the scan for the warning, so the cell opens
 as any other. The address is still lost.
 
 Still lost on opening, found 2026-12-23: the spilled cells of an array formula,
-which Univer doesn't put in its snapshot. In a CSV, `+5` opens as the number 5.
+which Univer doesn't put in its snapshot.
 
 **Colours** (2026-12-24). `engine/palette.ts` finds a colour of the theme by its
 number and tint in the file's own `theme1.xml`, and a numbered one in the file's
@@ -121,6 +124,7 @@ columns, merges and frozen panes; `xlsxMapping.ts` hides the sheets
 | a sheet | `veryHidden` | hidden by a macro's author, not in Excel's list |
 | a sheet | `summaryBelow`, `summaryRight` | `false` when a group's summary is on the other side |
 | a cell | `error` | its word is an error, see above |
+| a cell of a CSV | `written` | the number's own characters in the file |
 
 - A default height counts only with `customHeight` in the file. Nearly every
   Excel file names 15 or 14.4, which nobody chose. ExcelJS drops that attribute,
