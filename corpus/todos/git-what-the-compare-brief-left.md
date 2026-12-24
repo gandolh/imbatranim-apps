@@ -9,7 +9,7 @@ tags: [git-gui]
 # Git, what the Compare brief left
 
 Promoted on 2026-12-24 to [task 40](../briefs/done/40-a-late-git-answer-never-fills-another-repository.md), [task
-41](../briefs/blocked/41-a-stash-can-be-made-without-a-label.md) (waits for its drawing) and [task
+41](../briefs/todo/41-a-stash-can-be-made-without-a-label.md) (drawing approved) and [task
 42](../briefs/done/42-a-test-fails-when-its-button-cannot-be-pressed.md). What is still open is marked below.
 
 Left by [task 30](../briefs/done/30-compare-with-head-opens-the-right-file.md). All in `developer/apps/git-gui/src/`.

@@ -906,7 +906,7 @@ code before it became a brief. Nothing was built.
 
 - [Task 40](briefs/done/40-a-late-git-answer-never-fills-another-repository.md), A late git answer never fills another
   repository: a slow answer for a repository that was left no longer fills the lists of the one now open in Git GUI.
-- [Task 41](briefs/blocked/41-a-stash-can-be-made-without-a-label.md), waits for its drawing, A stash can be made
+- [Task 41](briefs/todo/41-a-stash-can-be-made-without-a-label.md), waits for its drawing, A stash can be made
   without a label: Git GUI's Stash dialog takes an empty label, as git does.
 - [Task 42](briefs/done/42-a-test-fails-when-its-button-cannot-be-pressed.md), A test fails when its button can't be
   pressed: the tests' click helper throws on a disabled button, and no test clicks through a question mark any more.
@@ -922,7 +922,7 @@ code before it became a brief. Nothing was built.
   hidden sheet survive a save.
 - [Task 47](briefs/done/47-a-formula-in-a-cell-with-a-link-stays-a-formula.md), A formula in a cell with a link stays
   a formula: a formula in a cell that also has a link opens and is saved as a formula.
-- [Task 48](briefs/blocked/48-the-sheets-warning-names-hidden-unused-rows.md), waits for its drawing, The Sheets
+- [Task 48](briefs/todo/48-the-sheets-warning-names-hidden-unused-rows.md), waits for its drawing, The Sheets
   warning names hidden unused rows: the warning on opening says that a sheet's "hide all unused rows" setting will be
   lost.
 - [Task 49](briefs/done/49-newer-excel-functions-compute-and-are-saved-by-excels-names.md), Newer Excel functions
@@ -933,7 +933,7 @@ code before it became a brief. Nothing was built.
   values.
 - [Task 51](briefs/todo/51-a-link-stays-on-its-cell-through-a-save.md), A link stays on its cell through a save: web
   links, places in the workbook and their tips stay on their cells when Sheets saves.
-- [Task 52](briefs/blocked/52-the-sheets-warning-no-longer-names-links.md), waits for its drawing, The Sheets warning
+- [Task 52](briefs/todo/52-the-sheets-warning-no-longer-names-links.md), waits for its drawing, The Sheets warning
   no longer names links: Sheets no longer warns that hyperlinks will be lost, because a save keeps them.
 
 ## [2026-12-24] todo | Sheets, what a save drops without a word
@@ -980,3 +980,18 @@ A test that presses a missing or a greyed out button now fails and names the but
   file that is no longer picked.
 - [Sheets, what a save drops without a word](todos/sheets-what-a-save-drops-without-a-word.md) got a fifth item: the
   mark beside a closed group, and the default row height of a sheet with a very long name.
+
+## [2026-12-25] unblocked | Task 41: the owner's yes to the drawing
+
+[Task 41](briefs/todo/41-a-stash-can-be-made-without-a-label.md) is free to build. The pictures and their README are
+in `design/41-a-stash-can-be-made-without-a-label/`. Moved from `blocked/` to `todo/`.
+
+## [2026-12-25] unblocked | Task 48: the owner's yes to the drawing
+
+[Task 48](briefs/todo/48-the-sheets-warning-names-hidden-unused-rows.md) is free to build. The pictures and their
+README are in `design/48-the-sheets-warning-names-hidden-unused-rows/`. Moved from `blocked/` to `todo/`.
+
+## [2026-12-25] unblocked | Task 52: the owner's yes to the drawing
+
+[Task 52](briefs/todo/52-the-sheets-warning-no-longer-names-links.md) is free to build. The pictures and their README
+are in `design/52-the-sheets-warning-no-longer-names-links/`. Moved from `blocked/` to `todo/`.

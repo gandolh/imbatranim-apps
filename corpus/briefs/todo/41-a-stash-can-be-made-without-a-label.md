@@ -1,6 +1,7 @@
 # Task 41: A stash can be made without a label
 
-**Blocked by:** the owner's yes to its drawing on the design board
+**Drawing:** design/41-a-stash-can-be-made-without-a-label/, approved 2026-12-25. Where a number here and the drawing
+differ, the drawing wins.
 
 **Depends on:** none.
 
@@ -58,6 +59,8 @@ All settled. None is open.
 
 ## Acceptance
 
+- The built page or window is captured beside the pictures in `design/41-a-stash-can-be-made-without-a-label/`, and
+  the outcome names every difference.
 - With an empty field, Stash and Enter each send one stash call without a message.
 - With a label typed, the call is the one of today. Spaces alone count as empty.
 - Cancel, Esc and the X send nothing.

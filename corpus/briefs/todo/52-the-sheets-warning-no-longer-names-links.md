@@ -1,6 +1,7 @@
 # Task 52: The Sheets warning no longer names links
 
-**Blocked by:** the owner's yes to its drawing on the design board
+**Drawing:** design/52-the-sheets-warning-no-longer-names-links/, approved 2026-12-25. Where a number here and the
+drawing differ, the drawing wins.
 
 **Depends on:** 51.
 
@@ -55,6 +56,8 @@ All settled. None is open.
 
 ## Acceptance
 
+- The built page or window is captured beside the pictures in `design/52-the-sheets-warning-no-longer-names-links/`,
+  and the outcome names every difference.
 - The two captures match the drawing.
 - For a workbook without links the warning is word for word the one of today.
 - The old fixture, `apps/sheets/src/engine/__fixtures__/fidelity.xlsx`, opened and saved, has its link when openpyxl

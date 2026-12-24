@@ -1,6 +1,7 @@
 # Task 48: The Sheets warning names hidden unused rows
 
-**Blocked by:** the owner's yes to its drawing on the design board
+**Drawing:** design/48-the-sheets-warning-names-hidden-unused-rows/, approved 2026-12-25. Where a number here and the
+drawing differ, the drawing wins.
 
 **Depends on:** 47, which changes the same file.
 
@@ -61,6 +62,8 @@ All settled. None is open.
 
 ## Acceptance
 
+- The built page or window is captured beside the pictures in
+  `design/48-the-sheets-warning-names-hidden-unused-rows/`, and the outcome names every difference.
 - The two sentences are the drawn ones.
 - A file without the setting, or with it as "0" or "false", gets the warning it gets today, word for word. Every test
   of `lossyWarning` passes unchanged.
