@@ -67,9 +67,13 @@ kept and counts for the sheet's size. Of a merged cell's other cells it takes th
 border only: Excel keeps the merge's right and bottom border there, and Univer
 draws it from there.
 
-Still lost on opening, found 2026-12-23: a formula in a cell with a link (ExcelJS
-keeps only its last value), and the spilled cells of an array formula, which
-Univer doesn't put in its snapshot. In a CSV, `+5` opens as the number 5.
+**A cell with a link** (2026-12-25). ExcelJS makes such a cell one of a kind of
+its own and drops its formula. `inspectXlsx` takes the links out of each sheet
+before ExcelJS reads the file, after the scan for the warning, so the cell opens
+as any other. The address is still lost.
+
+Still lost on opening, found 2026-12-23: the spilled cells of an array formula,
+which Univer doesn't put in its snapshot. In a CSV, `+5` opens as the number 5.
 
 **Colours** (2026-12-24). `engine/palette.ts` finds a colour of the theme by its
 number and tint in the file's own `theme1.xml`, and a numbered one in the file's

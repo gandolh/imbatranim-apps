@@ -393,6 +393,57 @@ describe("the colours Excel takes from its palette", () => {
   });
 });
 
+// ExcelJS writes a link only on a cell of words, so the links are made in column F and then moved to column A.
+async function linkedWorkbookBytes(): Promise<ArrayBuffer> {
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet("Links");
+  const cells: ExcelJS.CellValue[] = [
+    { formula: "1+1", result: 2 },
+    { formula: "B1*2" },
+    "the page",
+    42,
+    new Date(Date.UTC(2024, 0, 15)),
+    { richText: [{ text: "two " }, { text: "styles", font: { bold: true } }] },
+  ];
+  cells.forEach((value, i) => {
+    ws.getCell(i + 1, 1).value = value;
+    ws.getCell(i + 1, 6).value = { text: "words", hyperlink: `https://example.test/${i}` };
+  });
+  ws.getCell("A3").font = { name: "Calibri", size: 11, underline: true };
+  return editedPart(await wb.xlsx.writeBuffer(), "xl/worksheets/sheet1.xml", (xml) =>
+    xml.replace(/<hyperlink ref="F/g, '<hyperlink ref="A'),
+  );
+}
+
+describe("a cell with a link", () => {
+  it("opens with its formula, and any other value as in a cell without one", async () => {
+    const { workbook } = await parse(await linkedWorkbookBytes());
+    expect([0, 1, 2, 3].map((row) => cell(workbook, 0, row, 0))).toEqual([
+      { f: "=1+1", v: 2 },
+      { f: "=B1*2" },
+      { v: "the page", s: { ul: { s: 1 }, ff: "Calibri", fs: 11 } },
+      { v: 42 },
+    ]);
+    expect(cell(workbook, 0, 4, 0)).toMatchObject({ v: 45306 });
+    expect(cell(workbook, 0, 5, 0)?.p?.body?.textRuns).toEqual([{ st: 4, ed: 10, ts: { bl: 1 } }]);
+  });
+
+  it("is saved with its formula", async () => {
+    const { workbook } = await parse(await linkedWorkbookBytes());
+    const saved = new ExcelJS.Workbook();
+    await saved.xlsx.load(await serialize(workbook as IWorkbookData));
+    expect(saved.worksheets[0].getCell("A1").value).toEqual({ formula: "1+1", result: 2 });
+    expect(saved.worksheets[0].getCell("A2").formula).toBe("B1*2");
+  });
+
+  it("is still named in the warning, whose words are the same", async () => {
+    const { lossy } = await parse(await linkedWorkbookBytes());
+    expect(lossyWarning(lossy)).toBe(
+      "This workbook contains hyperlinks, which Sheets cannot save. Saving will write the cells and lose it.",
+    );
+  });
+});
+
 async function dateWorkbookBytes(when: Date, numFmt: string): Promise<ArrayBuffer> {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Dates");

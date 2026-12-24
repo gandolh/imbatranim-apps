@@ -177,11 +177,8 @@ function richTextToUniver(
   return plain && !hasLines(text) ? { v: text } : { p: toDocument(runs) };
 }
 
-function cellValueToUniver(
-  cell: ExcelJS.Cell,
-  palette: Palette,
-  v: ExcelJS.CellValue = cell.value,
-): Pick<ICellData, "v" | "t" | "f" | "p" | "custom"> {
+function cellValueToUniver(cell: ExcelJS.Cell, palette: Palette): Pick<ICellData, "v" | "t" | "f" | "p" | "custom"> {
+  const v = cell.value;
   if (v == null) return {};
   if (typeof v === "object") {
     if ("formula" in v || "sharedFormula" in v) {
@@ -194,8 +191,6 @@ function cellValueToUniver(
     if ("richText" in v && Array.isArray(v.richText)) {
       return richTextToUniver(cell, v.richText, palette);
     }
-    if ("text" in v) return cellValueToUniver(cell, palette, v.text ?? null);
-    if ("hyperlink" in v) return { v: String((v as { hyperlink: unknown }).hyperlink) };
     if ("error" in v) return { v: v.error, custom: { error: true } };
     if (v instanceof Date) return { v: dateToExcelSerial(v) };
     return {};

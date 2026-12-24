@@ -920,7 +920,7 @@ code before it became a brief. Nothing was built.
 - [Task 46](briefs/done/46-sheets-keeps-default-heights-groups-and-very-hidden-sheets.md), Sheets keeps default
   heights, groups and very hidden sheets: a sheet's own default row height, its groups of rows and columns, and a very
   hidden sheet survive a save.
-- [Task 47](briefs/todo/47-a-formula-in-a-cell-with-a-link-stays-a-formula.md), A formula in a cell with a link stays
+- [Task 47](briefs/done/47-a-formula-in-a-cell-with-a-link-stays-a-formula.md), A formula in a cell with a link stays
   a formula: a formula in a cell that also has a link opens and is saved as a formula.
 - [Task 48](briefs/blocked/48-the-sheets-warning-names-hidden-unused-rows.md), waits for its drawing, The Sheets
   warning names hidden unused rows: the warning on opening says that a sheet's "hide all unused rows" setting will be
@@ -956,3 +956,7 @@ An error typed as a value (`#N/A`), the fill, border and format of an empty cell
 ## [2026-12-25] done | Task 46: Sheets keeps default heights, groups and very hidden sheets
 
 A sheet's own default row height, its groups of rows and columns, and a very hidden sheet survive a save in Sheets. Rows open at the default height a person set in the file; an automatic one changes nothing. A very hidden sheet that somebody shows is an ordinary one from then on. See [the brief](briefs/done/46-sheets-keeps-default-heights-groups-and-very-hidden-sheets.md).
+
+## [2026-12-25] done | Task 47: A formula in a cell with a link stays a formula
+
+A formula in a cell that also has a link opens in Sheets as a formula and is saved as one. ExcelJS dropped it, so the last result stayed as a fixed number, or nothing at all. The links are taken out of the file before ExcelJS reads it; the warning still names them. See [the brief](briefs/done/47-a-formula-in-a-cell-with-a-link-stays-a-formula.md).

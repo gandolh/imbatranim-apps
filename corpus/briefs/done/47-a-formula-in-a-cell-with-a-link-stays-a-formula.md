@@ -63,3 +63,30 @@ All settled. None is open.
 - On a copy of an invented workbook with links and without formulas under them, a save from before the change and one
   from after it, both read with openpyxl, are the same.
 - `npm run check` exits 0.
+
+## Outcome
+
+Built 2026-12-25, in the commit whose subject ends in (brief 47). `inspectXlsx` takes the `hyperlinks` element out of each
+sheet before ExcelJS gets the file, and the two branches for ExcelJS's link kind are gone.
+
+A file with links is now packed again on opening, as one with drawings was. A file with neither is handed on untouched.
+
+**Tests.** The formula tests failed first; the warning's words are pinned by a third, which passes before and after. 4 rules
+were broken once each and caught.
+
+**Read back with openpyxl,** invented workbooks saved by the code from before and by this one, each saved straight and
+through Univer:
+
+- One with links on words, a number, a date, a truth value and rich text, and no formula under them, and one without
+  links: nothing differs, and every part is the same byte for byte but the time in `docProps/core.xml`.
+- The same with `=1+1` and `=B1*2` under two of the links, which openpyxl writes without a result: those two cells were gone
+  before and have their formulas now. Nothing else differs.
+- An empty cell with a link is empty in the saved file, before and after.
+
+The warning for the file is the same sentence before and after, word for word.
+
+**Checks run:** `npm run check:fast` and the tests of `apps/sheets`. The full `npm run check` runs once for this run's
+tasks, at its end; the last one's outcome has the result.
+**Checks skipped:** a browser walk, since nothing on the screen changes but the formula of such a cell; a walk in the OS;
+Excel, which wasn't at hand.
+**Owner steps:** the apps' release.

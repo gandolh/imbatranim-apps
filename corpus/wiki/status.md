@@ -144,6 +144,8 @@ Brief 44 (2026-12-24): Sheets keeps error values, the look of empty cells and a 
 
 Brief 46 (2026-12-25): Sheets keeps a sheet's own default row height, its groups and a very hidden sheet, in the `custom` fields Univer leaves to the app ([sheets-app.md](sheets-app.md)). Reaches the OS with its next pin.
 
+Brief 47 (2026-12-25): a formula in a cell with a link opens in Sheets and is saved as a formula. Reaches the OS with its next pin.
+
 Open todos are in [todos/](../todos/).
 
 Test files for the walks: [test-files.md](test-files.md).

@@ -144,6 +144,9 @@ function sheetsWithOwnRowHeight(read: ReadPart): Set<string> {
   return new Set([...sheetParts(read)].filter(([, part]) => chosen.test(read(part) ?? "")).map(([name]) => name));
 }
 
+// ExcelJS turns a cell with a link into one of a kind of its own, and drops the cell's formula.
+const LINKS = /<hyperlinks\b[^>]*>[\s\S]*?<\/hyperlinks>/;
+
 export type InspectResult = {
   lossy: LossyFeature[];
   bytes: ArrayBuffer;
@@ -167,7 +170,9 @@ export async function inspectXlsx(bytes: ArrayBuffer): Promise<InspectResult> {
   const palette = { theme: text("xl/theme/theme1.xml"), styles: text("xl/styles.xml") };
   const ownRowHeights = sheetsWithOwnRowHeight(text);
   const stripped = Object.keys(files).filter(isStripped);
-  if (stripped.length === 0) return { lossy, bytes, stripped: [], palette, ownRowHeights };
+  if (stripped.length === 0 && !lossy.includes("hyperlinks")) {
+    return { lossy, bytes, stripped: [], palette, ownRowHeights };
+  }
 
   const kept: Record<string, Uint8Array> = {};
   for (const [name, data] of Object.entries(files)) {
@@ -188,7 +193,7 @@ export async function inspectXlsx(bytes: ArrayBuffer): Promise<InspectResult> {
   for (const name of Object.keys(kept)) {
     if (!/^xl\/worksheets\/sheet.*\.xml$/.test(name)) continue;
     const xml = strFromU8(kept[name]);
-    const pruned = xml.replace(/<(legacyDrawing|drawing|picture)\b[^>]*\/>/g, "");
+    const pruned = xml.replace(/<(legacyDrawing|drawing|picture)\b[^>]*\/>/g, "").replace(LINKS, "");
     if (pruned !== xml) kept[name] = strToU8(pruned);
   }
 
