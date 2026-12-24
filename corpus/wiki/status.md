@@ -142,6 +142,8 @@ Brief 43 (2026-12-24): Sheets shows and saves the colours a workbook takes from 
 
 Brief 44 (2026-12-24): Sheets keeps error values, the look of empty cells and a merged cell's borders. Reaches the OS with its next pin.
 
+Brief 46 (2026-12-25): Sheets keeps a sheet's own default row height, its groups and a very hidden sheet, in the `custom` fields Univer leaves to the app ([sheets-app.md](sheets-app.md)). Reaches the OS with its next pin.
+
 Open todos are in [todos/](../todos/).
 
 Test files for the walks: [test-files.md](test-files.md).

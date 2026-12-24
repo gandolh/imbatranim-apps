@@ -917,7 +917,7 @@ code before it became a brief. Nothing was built.
   cell are kept.
 - [Task 45](briefs/todo/45-a-csv-number-is-saved-as-it-was-written.md), A CSV number is saved as it was written: a
   number in a CSV that nobody changed goes back as its own characters, a plus sign and end zeros included.
-- [Task 46](briefs/todo/46-sheets-keeps-default-heights-groups-and-very-hidden-sheets.md), Sheets keeps default
+- [Task 46](briefs/done/46-sheets-keeps-default-heights-groups-and-very-hidden-sheets.md), Sheets keeps default
   heights, groups and very hidden sheets: a sheet's own default row height, its groups of rows and columns, and a very
   hidden sheet survive a save.
 - [Task 47](briefs/todo/47-a-formula-in-a-cell-with-a-link-stays-a-formula.md), A formula in a cell with a link stays
@@ -952,3 +952,7 @@ A colour that a workbook takes from its theme or from Excel's numbered palette i
 ## [2026-12-24] done | Task 44: Sheets keeps error values and the look of empty cells
 
 An error typed as a value (`#N/A`), the fill, border and format of an empty cell, and the borders of a merged cell are shown in Sheets and kept by a save. A formula that ends in one of Excel's seven errors is saved with an error, not with the word as text. See [the brief](briefs/done/44-sheets-keeps-error-values-and-the-look-of-empty-cells.md).
+
+## [2026-12-25] done | Task 46: Sheets keeps default heights, groups and very hidden sheets
+
+A sheet's own default row height, its groups of rows and columns, and a very hidden sheet survive a save in Sheets. Rows open at the default height a person set in the file; an automatic one changes nothing. A very hidden sheet that somebody shows is an ordinary one from then on. See [the brief](briefs/done/46-sheets-keeps-default-heights-groups-and-very-hidden-sheets.md).

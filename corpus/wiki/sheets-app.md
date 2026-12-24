@@ -1,6 +1,6 @@
 ---
-summary: How the Sheets app is built, moved in from the OS on 2026-10-22. Univer 0.25.1 with the ExcelJS bridge, the shared refcounted xlsx worker, Univer's formula engine in a worker of each window's own (2026-10-28), why each sheet is sized to its data and its formulas' references (the row-1000 bug), the main-thread task the owner accepted, the big first calculation (a save waits for it since 2026-11-05; the freezes stay, no Univer setting spaces the results), the formula bar's progress words, and the cell forms Univer saves that the two writers must read (shared formulas, documents, truth values, since 2026-12-23), the prefix Excel stores its newer functions with, and the layout it keeps (widths, heights, merges, frozen panes, hidden parts).
-updated: 2026-12-24
+summary: How the Sheets app is built, moved in from the OS on 2026-10-22. Univer 0.25.1 with the ExcelJS bridge, the shared refcounted xlsx worker, Univer's formula engine in a worker of each window's own (2026-10-28), why each sheet is sized to its data and its formulas' references (the row-1000 bug), the main-thread task the owner accepted, the big first calculation (a save waits for it since 2026-11-05; the freezes stay, no Univer setting spaces the results), the formula bar's progress words, and the cell forms Univer saves that the two writers must read (shared formulas, documents, truth values, since 2026-12-23), the prefix Excel stores its newer functions with, and the layout it keeps (widths, heights, merges, frozen panes, hidden parts, groups) and what it puts in Univer's `custom` fields.
+updated: 2026-12-25
 ---
 
 # Sheets
@@ -107,9 +107,28 @@ columns, merges and frozen panes; `xlsxMapping.ts` hides the sheets
 - Undoing a width runs no `sheet.command.`. An undo counts as an edit when one
   of its mutations ran, so Ctrl+Z with nothing to undo leaves Save off.
 
-Not kept: a sheet's default row height, "hide all unused rows"
-(`zeroHeight`), grouped rows and columns, and a very hidden sheet, which
-becomes a hidden one. ExcelJS reads the first and drops the second.
+**What Univer has no word for** sits in the `custom` field it leaves to the app
+(2026-12-25). A row's or column's moves with it when another is added above.
+
+| On | Field | Says |
+|---|---|---|
+| a row, a column | `outlineLevel` | its level in a group, 1 to 7 |
+| a sheet | `ownRowHeight` | `defaultRowHeight` is the file's own |
+| a sheet | `veryHidden` | hidden by a macro's author, not in Excel's list |
+| a sheet | `summaryBelow`, `summaryRight` | `false` when a group's summary is on the other side |
+| a cell | `error` | its word is an error, see above |
+
+- A default height counts only with `customHeight` in the file. Nearly every
+  Excel file names 15 or 14.4, which nobody chose. ExcelJS drops that attribute,
+  so `engine/xlsxScan.ts` reads it from the sheet's own part. It writes it for
+  every height but 15, which is saved as 15.001.
+- The snapshot can't tell that a sheet was shown and hidden again, so
+  `engine/univer.ts` notes it and drops `veryHidden` from the snapshot.
+- ExcelJS marks a row as collapsed when its level reaches `outlineLevelRow`. The
+  save writes that one above the highest level used, 7 at most.
+
+Not kept: "hide all unused rows" (`zeroHeight`), which ExcelJS can't write, and
+the `collapsed` mark beside a closed group; its rows stay hidden.
 
 ## Sheet size: the row-1000 bug
 

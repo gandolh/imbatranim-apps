@@ -81,3 +81,40 @@ All settled. None is open.
 - On a copy of an invented workbook with values, formulas, formats, widths, heights, merges and hidden parts, a save
   from before the change and one from after it, both read with openpyxl, differ only in those three things.
 - `npm run check` exits 0.
+
+## Outcome
+
+Built 2026-12-25, in the commit whose subject ends in (brief 46). `engine/sheetLayout.ts` keeps what Univer has no word for
+in `custom`; `engine/xlsxScan.ts` finds the sheets whose default height was set by hand.
+
+Decided while building:
+
+- `engine/univer.ts` is changed too, though the task doesn't list it. The saved snapshot says only that a sheet is hidden, not
+  that it was shown in between. The window sees the sheet being shown, and its snapshot then drops the "very hidden" mark.
+- A default height of exactly 15 points is saved as 15.001. ExcelJS takes 15 for one that nobody set and leaves the mark out.
+- The place of a group's summary is noted only when it isn't the usual one.
+- A row group past the size the sheet is shown at isn't read, like a height there.
+
+**Tests.** 11 failed first. 25 rules were broken once each and caught; one more line turned out to do nothing, because ExcelJS
+gives every column in the file a width, and went.
+
+**Read back with openpyxl,** invented workbooks saved by the code from before and by this one, each saved straight and
+through Univer:
+
+- One with values, formulas, formats, widths, heights, merges and hidden parts, and task 44's: nothing differs, and every part
+  is the same byte for byte but the time in `docProps/core.xml`.
+- One with a default height of 30, a closed group of rows, an open one of columns and a very hidden sheet. What differs is
+  the default height (15 to 30), the level of the rows and of the columns (0 to 1), `veryHidden`, and the height of the
+  group's row without cells, 18 to 30, since that row has a height only to be written at all. No row is marked collapsed.
+- The same with an automatic default of 14.4: the groups and `veryHidden` only. Its rows open as high as before.
+
+**In a browser** the first file's rows are 40 px high. A row added above the group moved the group down by one, with the same
+text in it. The very hidden sheet, shown and hidden again from the sheet's menu, was saved as an ordinary hidden one.
+
+Not kept: the mark on the row beside a closed group that says it is closed (`collapsed`). ExcelJS writes that mark by a rule
+of its own. A group at the seventh level gets it on all its rows, by the same rule.
+
+**Checks run:** `npm run check:fast` and the tests of `apps/sheets`. The full `npm run check` runs once for this run's
+tasks, at its end; the last one's outcome has the result.
+**Checks skipped:** a walk in the OS; Excel, and a file from Google Sheets, which weren't at hand.
+**Owner steps:** the apps' release.

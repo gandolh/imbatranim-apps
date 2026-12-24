@@ -231,6 +231,27 @@ describe("the Sheets engine", () => {
     await expect(engine.snapshot()).rejects.toThrow(LostFormulaError);
   });
 
+  it("forgets that a sheet was very hidden once it was shown, and only then", async () => {
+    const engine = await createSheetEngine(document.createElement("div"));
+    engine.loadWorkbook({ id: "wb" });
+    const marked = () => ({ hidden: 1, custom: { veryHidden: true, summaryBelow: false } });
+    u.sheets = sheetsOf({}, {});
+    Object.assign(u.sheets.s1, marked());
+    Object.assign(u.sheets.s2, marked());
+    const hide = (subUnitId: string, hidden: 0 | 1) =>
+      u.commandListener!({ type: 2, id: "sheet.mutation.set-worksheet-hidden", params: { subUnitId, hidden } });
+    hide("s1", 0);
+    hide("s1", 1);
+    hide("s2", 1);
+    const sheets = (await engine.snapshot())?.sheets;
+    expect(sheets?.s1.custom).toEqual({ summaryBelow: false });
+    expect(sheets?.s2.custom).toEqual({ veryHidden: true, summaryBelow: false });
+
+    engine.loadWorkbook({ id: "wb" });
+    Object.assign(u.sheets.s1, marked());
+    expect((await engine.snapshot())?.sheets.s1.custom).toMatchObject({ veryHidden: true });
+  });
+
   const lines = (...text: string[]) => {
     const ends = text.map((_, i) => text.slice(0, i + 1).join("\r").length);
     return {

@@ -1,14 +1,23 @@
 import ExcelJS from "exceljs";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import type { IWorkbookData, IWorksheetData } from "@univerjs/presets";
 import { parse, serialize } from "./xlsxMapping";
 
 type Sheets = Partial<IWorksheetData>[];
 
-async function opened(fill: (wb: ExcelJS.Workbook) => void) {
+type Parts = Record<string, (xml: string) => string>;
+
+function withParts(bytes: ArrayBuffer, parts: Parts): ArrayBuffer {
+  const files = unzipSync(new Uint8Array(bytes));
+  for (const [name, edit] of Object.entries(parts)) files[name] = strToU8(edit(strFromU8(files[name])));
+  return zipSync(files).slice().buffer;
+}
+
+async function opened(fill: (wb: ExcelJS.Workbook) => void, parts: Parts = {}) {
   const wb = new ExcelJS.Workbook();
   fill(wb);
-  const { workbook } = await parse(await wb.xlsx.writeBuffer());
+  const { workbook } = await parse(withParts(await wb.xlsx.writeBuffer(), parts));
   return {
     workbook: workbook as IWorkbookData,
     sheets: (workbook.sheetOrder ?? []).map((id): Partial<IWorksheetData> => workbook.sheets?.[id] ?? {}),
@@ -21,16 +30,18 @@ async function savedFile(workbook: IWorkbookData): Promise<ExcelJS.Workbook> {
   return wb;
 }
 
-async function saved(...sheets: Sheets): Promise<ExcelJS.Workbook> {
+function workbookOf(...sheets: Sheets): IWorkbookData {
   const ids = sheets.map((_, i) => `s${i + 1}`);
-  return savedFile({
+  return {
     id: "w",
     name: "w",
     styles: {},
     sheetOrder: ids,
     sheets: Object.fromEntries(sheets.map((sheet, i) => [ids[i], { id: ids[i], name: `S${i + 1}`, ...sheet }])),
-  } as unknown as IWorkbookData);
+  } as unknown as IWorkbookData;
 }
+
+const saved = (...sheets: Sheets) => savedFile(workbookOf(...sheets));
 
 function tidyTable(wb: ExcelJS.Workbook) {
   const ws = wb.addWorksheet("Table", { views: [{ state: "frozen", xSplit: 1, ySplit: 2 }] });
@@ -46,6 +57,24 @@ function tidyTable(wb: ExcelJS.Workbook) {
   ws.getCell("A5").value = "hidden row";
   ws.getRow(5).hidden = true;
   wb.addWorksheet("Lists", { state: "hidden" }).getCell("A1").value = "x";
+}
+
+function grouped(wb: ExcelJS.Workbook) {
+  const ws = wb.addWorksheet("Groups", {
+    properties: { outlineProperties: { summaryBelow: false, summaryRight: true } },
+  });
+  ws.properties.outlineLevelRow = 3;
+  ws.properties.outlineLevelCol = 3;
+  ws.getCell("A16").value = "in the group";
+  for (const r of [16, 17, 18]) {
+    ws.getRow(r).height = 20;
+    ws.getRow(r).hidden = true;
+    ws.getRow(r).outlineLevel = r === 17 ? 2 : 1;
+  }
+  ws.getCell("A19").value = "in it too, and shown";
+  ws.getRow(19).outlineLevel = 1;
+  ws.getColumn(7).outlineLevel = 1;
+  ws.getColumn(8).outlineLevel = 1;
 }
 
 describe("a sheet's layout, opened", () => {
@@ -104,6 +133,114 @@ describe("a sheet's layout, opened", () => {
       wb.addWorksheet("Two", { state: "veryHidden" });
     });
     expect(sheets.map((sheet) => sheet.hidden)).toEqual([0, 1]);
+  });
+});
+
+describe("what Univer has no word for, opened", () => {
+  const SHEET = "xl/worksheets/sheet1.xml";
+  const tall = (defaultRowHeight: number) => (wb: ExcelJS.Workbook) =>
+    wb.addWorksheet("S", { properties: { defaultRowHeight } }).getCell("A1");
+
+  it("takes the default height that a person set, and marks it as the file's own", async () => {
+    const { sheets } = await opened(tall(30));
+    expect(sheets[0]).toMatchObject({ defaultRowHeight: 40, custom: { ownRowHeight: true } });
+    const words = await opened(tall(30), { [SHEET]: (xml) => xml.replace('customHeight="1"', 'customHeight="true"') });
+    expect(words.sheets[0].defaultRowHeight).toBe(40);
+  });
+
+  it("takes no default height that nobody chose", async () => {
+    for (const attribute of ["", 'customHeight="0"']) {
+      const { sheets } = await opened(tall(14.4), { [SHEET]: (xml) => xml.replace('customHeight="1"', attribute) });
+      expect(sheets[0].defaultRowHeight).toBeUndefined();
+      expect(sheets[0].custom).toBeUndefined();
+    }
+  });
+
+  it.each([
+    ["", ""],
+    [", written from the root of the package", "/xl/"],
+  ])("finds a sheet's own part through the workbook's list and its relationships%s", async (_how, root) => {
+    const { sheets } = await opened(
+      (wb) => {
+        wb.addWorksheet('Oak & "Elm"');
+        wb.addWorksheet("Plain", { properties: { defaultRowHeight: 30 } });
+        wb.addWorksheet("Low", { properties: { defaultRowHeight: 14.4 } });
+      },
+      {
+        "xl/worksheets/sheet3.xml": (xml) => xml.replace('customHeight="1"', ""),
+        "xl/_rels/workbook.xml.rels": (xml) =>
+          xml.replace(/"worksheets\/sheet([12])\.xml"/g, (_all, n) => `"${root}worksheets/sheet${3 - Number(n)}.xml"`),
+      },
+    );
+    expect(sheets.map((sheet) => sheet.defaultRowHeight)).toEqual([40, undefined, undefined]);
+  });
+
+  it("notes the level of a grouped row and column, and where a group's summary stands", async () => {
+    const { sheets } = await opened(grouped, { [SHEET]: (xml) => xml.replace(/ width="9"/g, "") });
+    expect(sheets[0].rowData?.[15]).toMatchObject({ hd: 1, custom: { outlineLevel: 1 } });
+    expect(sheets[0].rowData?.[16]).toMatchObject({ hd: 1, custom: { outlineLevel: 2 } });
+    expect(sheets[0].rowData?.[18]).toEqual({ custom: { outlineLevel: 1 } });
+    expect(sheets[0].rowData?.[14]).toBeUndefined();
+    expect([5, 6, 7, 8].map((c) => sheets[0].columnData?.[c]?.custom?.outlineLevel)).toEqual([
+      undefined,
+      1,
+      1,
+      undefined,
+    ]);
+    expect(sheets[0].custom).toEqual({ summaryBelow: false });
+  });
+
+  it("notes a very hidden sheet, which is hidden like any other", async () => {
+    const { sheets } = await opened((wb) => {
+      wb.addWorksheet("One");
+      wb.addWorksheet("Two", { state: "hidden" });
+      wb.addWorksheet("Three", { state: "veryHidden" });
+    });
+    expect(sheets.map((sheet) => sheet.hidden)).toEqual([0, 1, 1]);
+    expect(sheets.map((sheet) => sheet.custom)).toEqual([undefined, undefined, { veryHidden: true }]);
+  });
+});
+
+describe("what Univer has no word for, saved", () => {
+  const rowHeight = async (sheet: Partial<IWorksheetData>) =>
+    (await saved({ cellData: {}, ...sheet })).worksheets[0].properties.defaultRowHeight;
+
+  it("is a default height only for a sheet that had its own", async () => {
+    expect(await rowHeight({ defaultRowHeight: 24 })).toBe(15);
+    expect(await rowHeight({ defaultRowHeight: 40, custom: { ownRowHeight: true } })).toBe(30);
+    expect(await rowHeight({ defaultRowHeight: 24, custom: { ownRowHeight: true } })).toBe(18);
+  });
+
+  it("is a default height of 15 points too, which ExcelJS takes for nobody's", async () => {
+    const own = { cellData: {}, defaultRowHeight: 20, custom: { ownRowHeight: true } };
+    const again = (await parse(await serialize(workbookOf(own)))).workbook.sheets?.["sheet-1"];
+    expect(again?.custom).toEqual({ ownRowHeight: true });
+    expect(again?.defaultRowHeight).toBeCloseTo(20, 1);
+  });
+
+  it("is a group, with a row that has no cells, and no row or column marked as collapsed", async () => {
+    const { workbook } = await opened(grouped);
+    const ws = (await savedFile(workbook)).worksheets[0];
+    expect([15, 16, 17, 18, 19, 20].map((r) => ws.getRow(r).outlineLevel)).toEqual([0, 1, 2, 1, 1, 0]);
+    expect(ws.getRow(19).height).toBeUndefined();
+    expect([16, 17, 18].map((r) => ws.getRow(r).hidden)).toEqual([true, true, true]);
+    expect([6, 7, 8, 9].map((c) => ws.getColumn(c).outlineLevel)).toEqual([0, 1, 1, 0]);
+    expect([16, 17, 18].map((r) => ws.getRow(r).collapsed)).toEqual([false, false, false]);
+    expect([7, 8].map((c) => ws.getColumn(c).collapsed)).toEqual([false, false]);
+    expect(ws.properties.outlineProperties?.summaryBelow).toBe(false);
+  });
+
+  it("is a group whose rows have neither cells nor a height of their own", async () => {
+    const wb = await saved({ cellData: {}, rowData: { 6: { custom: { outlineLevel: 7 } } } });
+    const ws = wb.worksheets[0];
+    expect([ws.getRow(7).outlineLevel, ws.getRow(7).height]).toEqual([7, 18]);
+    expect(ws.properties.outlineLevelRow).toBe(7);
+  });
+
+  it("is a very hidden sheet while it stays hidden", async () => {
+    const custom = { veryHidden: true };
+    const wb = await saved({ hidden: 0 }, { hidden: 1, custom }, { hidden: 1 }, { hidden: 0, custom });
+    expect(wb.worksheets.map((ws) => ws.state)).toEqual(["visible", "veryHidden", "hidden", "visible"]);
   });
 });
 

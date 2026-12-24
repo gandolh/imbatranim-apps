@@ -2,9 +2,10 @@ import type { ICellData, IWorkbookData, IWorksheetData } from "@univerjs/presets
 import { resolveStyle } from "./cellText";
 import { trackFirstCalculation, type CalculationEvents } from "./firstCalculation";
 import { expandSharedFormulas, type MoveFormula } from "./sharedFormulas";
+import { forgetVeryHidden } from "./sheetLayout";
 
 type UniverWorkbook = { dispose: () => void; save: () => IWorkbookData };
-type UniverCommand = { type: number; id: string; params?: { subUnitId?: string; trigger?: string } };
+type UniverCommand = { type: number; id: string; params?: { subUnitId?: string; trigger?: string; hidden?: number } };
 type UniverApi = {
   createWorkbook: (data: Partial<IWorkbookData>) => UniverWorkbook;
   onCommandExecuted: (cb: (command: UniverCommand) => void) => { dispose: () => void };
@@ -35,6 +36,7 @@ export const PROGRESS_STRINGS = {
 
 const FIT_ROWS = "sheet.operation.mark-dirty-row-auto-height";
 const SHEET_SHOWN = "sheet.operation.set-worksheet-active";
+const SHEET_HIDING = "sheet.mutation.set-worksheet-hidden";
 const WRAP = 3;
 
 function isEdit({ id, params }: UniverCommand): boolean {
@@ -94,6 +96,7 @@ export async function createSheetEngine(container: HTMLElement, { dark = false }
   let suppressEdits = true;
 
   let unfitted: Partial<IWorkbookData> = {};
+  const unhidden = new Set<string>();
 
   const fitRows = (sheetId: string | undefined) => {
     const sheet = sheetId && unfitted.sheets?.[sheetId];
@@ -110,7 +113,9 @@ export async function createSheetEngine(container: HTMLElement, { dark = false }
   };
 
   const commandSub = univerAPI.onCommandExecuted((command) => {
-    if (command.id === SHEET_SHOWN) fitRows(command.params?.subUnitId);
+    const { subUnitId, hidden } = command.params ?? {};
+    if (command.id === SHEET_SHOWN) fitRows(subUnitId);
+    if (command.id === SHEET_HIDING && !hidden && subUnitId) unhidden.add(subUnitId);
     if (isEdit(command) && !suppressEdits) {
       editCount++;
       editListeners.forEach((cb) => cb());
@@ -124,6 +129,7 @@ export async function createSheetEngine(container: HTMLElement, { dark = false }
       editCount = 0;
       suppressEdits = true;
       firstCalculation.reset();
+      unhidden.clear();
       workbook = univerAPI.createWorkbook(data);
       unfitted = { ...data, sheets: { ...data.sheets } };
       setTimeout(() => {
@@ -140,7 +146,10 @@ export async function createSheetEngine(container: HTMLElement, { dark = false }
         await formula.onCalculationResultApplied(CALCULATION_WAIT_MS);
       }
       const snapshot = workbook?.save() ?? null;
-      if (snapshot) expandSharedFormulas(snapshot, formula.moveFormulaRefOffset.bind(formula));
+      if (snapshot) {
+        expandSharedFormulas(snapshot, formula.moveFormulaRefOffset.bind(formula));
+        for (const id of unhidden) forgetVeryHidden(snapshot.sheets[id] ?? {});
+      }
       return snapshot;
     },
     firstCalculationPending: () => workbook !== null && firstCalculation.pending(),

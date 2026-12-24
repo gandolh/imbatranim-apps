@@ -12,7 +12,7 @@ import { inspectXlsx, type LossyFeature } from "./xlsxScan";
 import { SheetExtents } from "./extent";
 import { fromExcelNames, toExcelNames } from "./functionNames";
 import { readPalette, type Palette, type PaletteColor } from "./palette";
-import { Merges, readLayout, writeLayout } from "./sheetLayout";
+import { Merges, readLayout, sheetState, writeLayout } from "./sheetLayout";
 
 export type ParseResult = {
   workbook: Partial<IWorkbookData>;
@@ -256,7 +256,7 @@ export async function parse(bytes: ArrayBuffer): Promise<ParseResult> {
   });
   for (const [id, ws] of worksheets) {
     const size = extents.size(ws.name);
-    Object.assign(sheets[id], size, readLayout(ws, size));
+    Object.assign(sheets[id], size, readLayout(ws, size, inspected.ownRowHeights.has(ws.name)));
   }
   const [first] = sheetOrder;
   if (first && sheetOrder.every((id) => sheets[id].hidden)) sheets[first].hidden = 0;
@@ -376,7 +376,7 @@ export async function serialize(snapshot: IWorkbookData): Promise<ArrayBuffer> {
   for (const sheetId of snapshot.sheetOrder) {
     const sd = snapshot.sheets[sheetId];
     if (!sd) continue;
-    const ws = wb.addWorksheet(sd.name || sheetId, { state: sd.hidden ? "hidden" : "visible" });
+    const ws = wb.addWorksheet(sd.name || sheetId, { state: sheetState(sd) });
     const cellData = sd.cellData ?? {};
     for (const rowKey of Object.keys(cellData)) {
       const r = Number(rowKey);

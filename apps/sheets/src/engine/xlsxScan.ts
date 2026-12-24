@@ -114,11 +114,42 @@ function relTargetsStrippedPart(target: string): boolean {
   return isStripped(t.startsWith("xl/") ? t : `xl/${t}`);
 }
 
+type ReadPart = (name: string) => string | undefined;
+
+const XML_ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+
+function attribute(tag: string, name: string): string | undefined {
+  const value = new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1];
+  return value?.replace(/&(\w+);/g, (entity, word: string) => XML_ENTITIES[word] ?? entity);
+}
+
+function sheetParts(read: ReadPart): Map<string, string> {
+  const targets = new Map<string | undefined, string>();
+  for (const [tag] of (read("xl/_rels/workbook.xml.rels") ?? "").matchAll(/<Relationship\s[^>]*>/g)) {
+    const target = attribute(tag, "Target") ?? "";
+    targets.set(attribute(tag, "Id"), `xl/${target.replace(/^\/xl\//, "")}`);
+  }
+  const parts = new Map<string, string>();
+  for (const [tag] of (read("xl/workbook.xml") ?? "").matchAll(/<sheet\s[^>]*>/g)) {
+    const name = attribute(tag, "name");
+    const part = targets.get(attribute(tag, "r:id"));
+    if (name && part) parts.set(name, part);
+  }
+  return parts;
+}
+
+// ExcelJS reads a sheet's default row height and drops the one attribute that says a person set it.
+function sheetsWithOwnRowHeight(read: ReadPart): Set<string> {
+  const chosen = /<sheetFormatPr\s[^>]*\bcustomHeight="(?:1|true)"/;
+  return new Set([...sheetParts(read)].filter(([, part]) => chosen.test(read(part) ?? "")).map(([name]) => name));
+}
+
 export type InspectResult = {
   lossy: LossyFeature[];
   bytes: ArrayBuffer;
   stripped: string[];
   palette: PaletteParts;
+  ownRowHeights: ReadonlySet<string>;
 };
 
 export async function inspectXlsx(bytes: ArrayBuffer): Promise<InspectResult> {
@@ -128,14 +159,15 @@ export async function inspectXlsx(bytes: ArrayBuffer): Promise<InspectResult> {
   try {
     files = unzipSync(new Uint8Array(bytes));
   } catch {
-    return { lossy: [], bytes, stripped: [], palette: {} };
+    return { lossy: [], bytes, stripped: [], palette: {}, ownRowHeights: new Set() };
   }
 
   const lossy = detect(files, strFromU8);
-  const text = (name: string) => files[name] && strFromU8(files[name]);
+  const text: ReadPart = (name) => files[name] && strFromU8(files[name]);
   const palette = { theme: text("xl/theme/theme1.xml"), styles: text("xl/styles.xml") };
+  const ownRowHeights = sheetsWithOwnRowHeight(text);
   const stripped = Object.keys(files).filter(isStripped);
-  if (stripped.length === 0) return { lossy, bytes, stripped: [], palette };
+  if (stripped.length === 0) return { lossy, bytes, stripped: [], palette, ownRowHeights };
 
   const kept: Record<string, Uint8Array> = {};
   for (const [name, data] of Object.entries(files)) {
@@ -176,6 +208,7 @@ export async function inspectXlsx(bytes: ArrayBuffer): Promise<InspectResult> {
     bytes: repacked.buffer.slice(repacked.byteOffset, repacked.byteOffset + repacked.byteLength) as ArrayBuffer,
     stripped,
     palette,
+    ownRowHeights,
   };
 }
 
