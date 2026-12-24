@@ -1,2 +1,2 @@
 export { createFakeSystem, fakeHost, fileKey, type FakeSystem, type FakeSystemOptions } from "./fakeSystem";
-export { cleanupRendered, clickButton, renderWithSystem, settle, type Rendered } from "./render";
+export { cleanupRendered, clickButton, clickButtonByLabel, renderWithSystem, settle, type Rendered } from "./render";

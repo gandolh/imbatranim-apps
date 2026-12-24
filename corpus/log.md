@@ -908,7 +908,7 @@ code before it became a brief. Nothing was built.
   repository: a slow answer for a repository that was left no longer fills the lists of the one now open in Git GUI.
 - [Task 41](briefs/blocked/41-a-stash-can-be-made-without-a-label.md), waits for its drawing, A stash can be made
   without a label: Git GUI's Stash dialog takes an empty label, as git does.
-- [Task 42](briefs/todo/42-a-test-fails-when-its-button-cannot-be-pressed.md), A test fails when its button can't be
+- [Task 42](briefs/done/42-a-test-fails-when-its-button-cannot-be-pressed.md), A test fails when its button can't be
   pressed: the tests' click helper throws on a disabled button, and no test clicks through a question mark any more.
 - [Task 43](briefs/done/43-sheets-keeps-excels-theme-colours.md), Sheets keeps Excel's theme colours: colours that a
   workbook takes from its theme or from Excel's numbered palette are shown and saved.
@@ -968,3 +968,7 @@ A number in a CSV that nobody changed is saved in its own characters: `+40712000
 ## [2026-12-25] done | Task 40: A late git answer never fills another repository
 
 In Git GUI, an answer that comes after another repository was opened no longer fills that one's lists, switches its buttons on, or empties its message box. An action of the repository that was left still finishes and still says so. See [the brief](briefs/done/40-a-late-git-answer-never-fills-another-repository.md).
+
+## [2026-12-25] done | Task 42: A test fails when its button can't be pressed
+
+A test that presses a missing or a greyed out button now fails and names the button. No test had been doing it. See [the brief](briefs/done/42-a-test-fails-when-its-button-cannot-be-pressed.md).

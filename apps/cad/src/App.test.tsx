@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   cleanupRendered,
   clickButton,
+  clickButtonByLabel,
   createFakeSystem,
   fakeHost,
   renderWithSystem,
@@ -110,12 +111,6 @@ const ONE_CIRCLE = [
   "EOF",
   "",
 ].join("\n");
-
-function clickButtonByLabel(label: string) {
-  const b = document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
-  if (!b) throw new Error(`no "${label}" button`);
-  act(() => b.click());
-}
 
 function commandInput(): HTMLInputElement {
   const input = document.querySelector<HTMLInputElement>('input[aria-label="Command line"]');
@@ -320,17 +315,13 @@ describe("CAD App", () => {
     fake.system.fs.pickSave = async () => ({ root: "home", path: ask });
     renderWithSystem(<App windowId="window-1" host={fakeHost()} />, fake.system);
     await settle();
-    act(() => {
-      document.querySelector<HTMLButtonElement>('button[aria-label="Export as SVG…"]')!.click();
-    });
+    clickButtonByLabel("Export as SVG…");
     await until(() => fake.files.has("home:out/plan.svg"));
     const svg = new TextDecoder().decode(fake.files.get("home:out/plan.svg"));
     expect(svg).toContain("<svg");
     expect(svg).toContain('data-layer="WALLS"');
     ask = "out/plan.pdf";
-    act(() => {
-      document.querySelector<HTMLButtonElement>('button[aria-label="Export as PDF…"]')!.click();
-    });
+    clickButtonByLabel("Export as PDF…");
     await until(() => fake.files.has("home:out/plan.pdf"));
     const pdf = fake.files.get("home:out/plan.pdf");
     expect(pdf && new TextDecoder().decode(pdf.subarray(0, 5))).toBe("%PDF-");
@@ -367,20 +358,20 @@ describe("CAD App", () => {
     await settle();
     const ortho = () => [...document.querySelectorAll("button")].find((b) => b.textContent === "ORTHO");
     expect(ortho()?.getAttribute("aria-pressed")).toBe("false");
-    const more = document.querySelector<HTMLButtonElement>('button[aria-label="More"]');
-    act(() => {
-      more?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    });
+    clickButtonByLabel("More");
     await settle();
     const menu = document.querySelector('[role="menu"][aria-label="More"]');
     const items = [...(menu?.querySelectorAll('[role="menuitemcheckbox"]') ?? [])].map((i) => i.textContent);
     expect(items.slice(0, 3)).toEqual(["Ortho", "Polar tracking", "Object snaps"]);
     expect(items).not.toContain("Endpoint");
-    const row = (name: string) =>
-      [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((i) => i.textContent?.startsWith(name));
-    act(() => {
-      row("Object snap settings")?.click();
-    });
+    const pressRow = (role: string, name: string) => {
+      const row = [...document.querySelectorAll<HTMLElement>(`[role="${role}"]`)].find((i) =>
+        i.textContent?.startsWith(name),
+      );
+      if (!row) throw new Error(`no "${name}" row in the menu`);
+      act(() => row.click());
+    };
+    pressRow("menuitem", "Object snap settings");
     await settle();
     const snaps = document.querySelector('[role="menu"][aria-label="Object snaps"]');
     expect(snaps?.textContent).toContain("Endpoint");
@@ -389,13 +380,9 @@ describe("CAD App", () => {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     });
     await settle();
-    act(() => {
-      more?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    });
+    clickButtonByLabel("More");
     await settle();
-    act(() => {
-      row("Units:")?.click();
-    });
+    pressRow("menuitem", "Units:");
     await settle();
     const units = document.querySelector('[role="menu"][aria-label="Units"]');
     expect(units?.textContent).toContain("Feet and inches");
@@ -404,16 +391,9 @@ describe("CAD App", () => {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     });
     await settle();
-    act(() => {
-      more?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    });
+    clickButtonByLabel("More");
     await settle();
-    const item = [...document.querySelectorAll<HTMLElement>('[role="menuitemcheckbox"]')].find(
-      (i) => i.textContent === "Ortho",
-    );
-    act(() => {
-      item?.click();
-    });
+    pressRow("menuitemcheckbox", "Ortho");
     await settle();
     expect(ortho()?.getAttribute("aria-pressed")).toBe("true");
   });

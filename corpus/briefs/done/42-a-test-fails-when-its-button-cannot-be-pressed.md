@@ -65,3 +65,27 @@ All settled. None is open.
   only clicks on `document.activeElement`.
 - The number of tests is the one of before plus the new ones, and none is skipped that ran before.
 - `npm run check` exits 0.
+
+## Outcome
+
+Built 2026-12-25, in the commit whose subject ends in (brief 42).
+
+- `clickButton` and the new `clickButtonByLabel` in `packages/shared/src/testing/render.tsx` throw for a button that is
+  missing, has `disabled` or has `aria-disabled="true"`.
+- The CAD tests, `pressLabelled` in the Git tests and the two label clicks in the Todo tests use the second one. CAD's two
+  exports, which clicked by label too, now do as well.
+- The rows of CAD's More menu are pressed by a small helper in that test file, which throws when the row isn't there.
+
+**No test had been pressing a disabled button.** All 272 tests of the files that use the helpers passed at once.
+
+**In a scratch copy,** with Save in Sheets fixed as disabled, two tests fail with `the "Save" button is disabled`. With the
+row in CAD renamed, one fails with `no "Object snap settings" row in the menu`.
+
+**Tests.** 10 new ones: 7 failed first, and 7 parts of the helpers were broken once each and caught. 1,234 tests before,
+1,244 after, and every one from before is still listed.
+
+**Checks run:** `npm run check` exits 0 on the code of this commit, with 1,244 tests passed and 3 skipped, which
+were skipped before too. It is the one full run for tasks 49,
+43, 44, 46, 47, 45, 40 and 42 together.
+**Checks skipped:** none.
+**Owner steps:** none of its own. The tasks built with it wait for the apps' release.

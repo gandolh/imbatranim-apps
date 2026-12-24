@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   cleanupRendered,
   clickButton,
+  clickButtonByLabel,
   createFakeSystem,
   renderWithSystem,
   settle,
@@ -74,7 +75,7 @@ async function press(label: string) {
 }
 
 async function pressLabelled(label: string) {
-  act(() => (document.querySelector(`[aria-label="${label}"]`) as HTMLElement).click());
+  clickButtonByLabel(label);
   await settle();
 }
 
@@ -410,20 +411,7 @@ describe("a repository that was left", () => {
   });
 
   it.each([
-    [
-      "POST /git/switch first",
-      async () => {
-        act(() => (document.querySelector('[role="combobox"]') as HTMLElement).click());
-        await settle();
-        const option = [...document.querySelectorAll('[role="option"]')].find((o) => o.textContent === "first-other");
-        act(() => {
-          option?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-          (option as HTMLElement).click();
-        });
-        await settle();
-        await confirmDialog("Switch");
-      },
-    ],
+    ["POST /git/switch first", () => switchTo("first-other")],
     [
       "POST /git/stash first",
       async () => {

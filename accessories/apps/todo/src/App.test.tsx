@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   cleanupRendered,
   clickButton,
+  clickButtonByLabel,
   createFakeSystem,
   renderWithSystem,
   settle,
@@ -91,8 +92,7 @@ describe("Todo as a kit app", () => {
     const system = { ...fake.system, data: { ...data, write } };
     const { container } = renderWithSystem(<App windowId="window-1" host={host} />, fencedSystem(system, "todo"));
     await settle();
-    const list = [...container.querySelectorAll("button")].find((b) => b.textContent === "Work");
-    act(() => list?.click());
+    clickButton("Work");
     typeTask(container, "Buy milk");
     await settle();
     await settle();
@@ -163,7 +163,7 @@ describe("renaming the open list", () => {
   }
 
   async function renameTo(name: string): Promise<void> {
-    act(() => (document.querySelector('[aria-label="Rename this list"]') as HTMLButtonElement).click());
+    clickButtonByLabel("Rename this list");
     const input = document.querySelector('[role="dialog"] input') as HTMLInputElement;
     expect(input.value).toBe("Work");
     act(() => {
@@ -184,7 +184,7 @@ describe("renaming the open list", () => {
     expect(buttons()).toContain("Office");
     expect(buttons()).not.toContain("Work");
     expect(addLine(container).placeholder).toBe("Add to Office…");
-    act(() => (document.querySelector('[aria-label="Move Walk the dog to a list"]') as HTMLButtonElement).click());
+    clickButtonByLabel("Move Walk the dog to a list");
     expect(buttons().filter((text) => text === "Office")).toHaveLength(2);
     expect(written).toEqual(["lists/1.json"]);
     const saved = JSON.parse(fake.appData.get("data:lists/1.json") as string);

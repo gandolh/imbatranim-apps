@@ -44,8 +44,20 @@ export async function settle(): Promise<void> {
 }
 
 export function clickButton(label: string): void {
-  const button = [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === label);
+  press(label, (button) => button.textContent?.trim() === label);
+}
+
+export function clickButtonByLabel(label: string): void {
+  press(label, (button) => button.getAttribute("aria-label") === label);
+}
+
+// React ignores a click on a disabled button, so without the throw a test goes on as if it had been pressed.
+function press(label: string, isMeant: (button: HTMLButtonElement) => boolean): void {
+  const button = [...document.querySelectorAll("button")].find(isMeant);
   if (!button) throw new Error(`no "${label}" button on screen`);
+  if (button.disabled || button.getAttribute("aria-disabled") === "true") {
+    throw new Error(`the "${label}" button is disabled`);
+  }
   act(() => {
     button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
   });
