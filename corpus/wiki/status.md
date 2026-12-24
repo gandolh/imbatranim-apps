@@ -136,6 +136,8 @@ Brief 39 (2026-12-23): one long title or address no longer stops a whole bookmar
 
 Brief 30 (2026-12-24): with a folder inside a repository open, Git GUI's "Compare with HEAD" opens the listed file, and every git call after the first status asks at the repository's top (`lib/repoPath.ts`), so the window lives through a switch to a branch without that folder. Needs the `top` in the OS's status answer (imbatranimOS task 182); an older OS behaves as before. Reaches the OS with its next pin.
 
+Brief 49 (2026-12-24): Excel's newer functions (XLOOKUP, IFS, STDEV.S and 140 more) compute in Sheets and are saved by the names Excel looks for (`engine/functionNames.ts`). Reaches the OS with its next pin.
+
 Open todos are in [todos/](../todos/).
 
 Test files for the walks: [test-files.md](test-files.md).

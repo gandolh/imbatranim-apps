@@ -10,6 +10,7 @@ import type {
 import { cellValue, hasLines, resolveStyle, textRuns, toDocument, univerValue } from "./cellText";
 import { inspectXlsx, type LossyFeature } from "./xlsxScan";
 import { SheetExtents } from "./extent";
+import { fromExcelNames, toExcelNames } from "./functionNames";
 import { Merges, readLayout, writeLayout } from "./sheetLayout";
 
 export type ParseResult = {
@@ -177,7 +178,7 @@ function cellValueToUniver(
   if (typeof v === "object") {
     if ("formula" in v || "sharedFormula" in v) {
       const formula = cell.formula;
-      const out: Pick<ICellData, "v" | "t" | "f"> = formula ? { f: "=" + formula } : {};
+      const out: Pick<ICellData, "v" | "t" | "f"> = formula ? { f: "=" + fromExcelNames(formula) } : {};
       const result = cell.result;
       if (result != null && typeof result !== "object") Object.assign(out, univerValue(result));
       return out;
@@ -356,7 +357,7 @@ export async function serialize(snapshot: IWorkbookData): Promise<ArrayBuffer> {
         const value = cellValue(uc);
         applyUniverStyle(cell, style);
         if (uc.f) {
-          cell.value = { formula: String(uc.f).replace(/^=/, ""), result: value ?? undefined };
+          cell.value = { formula: toExcelNames(String(uc.f).replace(/^=/, "")), result: value ?? undefined };
         } else if (uc.p) {
           cell.value = documentToExcel(uc.p, style);
           if (cell.text.includes("\n")) cell.alignment = { ...cell.alignment, wrapText: true };

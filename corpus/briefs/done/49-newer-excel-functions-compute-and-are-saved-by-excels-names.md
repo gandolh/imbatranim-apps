@@ -75,3 +75,39 @@ All settled. None is open.
 - On a copy of an invented workbook without such functions, a save from before the change and one from after it have
   the same sheets, byte for byte.
 - `npm run check` exits 0.
+
+## Outcome
+
+Built 2026-12-24, in the commit whose subject ends in (brief 49). `engine/functionNames.ts` has the 143 names and the
+two functions; `xlsxMapping.ts` calls them where it reads and where it writes a formula.
+
+Decided while building:
+
+- A table's column is left alone too: a column named `DAYS(30)` in `Loans[DAYS(30)]` is no function. So is a name after
+  an exclamation mark, which belongs to another workbook.
+- A name typed in small letters is written in capitals, as Excel stores it.
+- Only the function's own prefix is taken off. `_xlfn.SORT(`, which Excel doesn't write, stays as it is.
+
+**Tests.** Nine failed first, against functions that changed nothing. The list is compared with Univer's through
+`@univerjs/preset-sheets-core`, both ways: no name is missing and no other function gets a prefix. 13 rules were broken
+once each and caught.
+
+**The walk,** in headless Chromium, with a file XlsxWriter wrote. After three cells were changed:
+
+| Formula in the file | Saved result, before the change | After it |
+|---|---|---|
+| `_xlfn.XLOOKUP(2,A1:A3,B1:B3)` | `#NAME?` | `c` |
+| `_xlfn.STDEV.S(A1:A3)` | `#NAME?` | 2.0817 |
+| `_xlfn._xlws.FILTER(B1:B3,A1:A3=3)`, as a plain and as an array formula | `#NAME?` | `b` |
+
+`=XLOOKUP(` typed in Sheets was saved with the prefix, and `="XLOOKUP(1)"`, `'SORT(1)'!A1` and `_xlfn.ANCHORARRAY(E1)` as
+they were, all read with openpyxl. An array formula is still saved as a plain one; that is task 50.
+
+An invented workbook without such functions (values, formulas, formats, widths, heights, merges, hidden parts), saved by
+the code from before and by this one: every part of the two files is the same, byte for byte, but the time in
+`docProps/core.xml`.
+
+**Checks run:** `npm run check:fast` and the tests of `apps/sheets`. The full `npm run check` runs once for tasks 49, 43,
+44, 46 and those after them, at the end of that run; the last one's outcome has its result.
+**Checks skipped:** a walk in the OS; Excel, which wasn't at hand.
+**Owner steps:** the apps' release.

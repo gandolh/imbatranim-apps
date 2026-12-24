@@ -113,6 +113,18 @@ describe("a truth value", () => {
   });
 });
 
+describe("a formula with one of Excel's newer functions", () => {
+  it("opens by the name a person types, with its result", async () => {
+    const cell = await openedCell((c) => (c.value = { formula: "_xlfn.STDEV.S(B1:B3)", result: 1.5 }));
+    expect(cell).toEqual({ f: "=STDEV.S(B1:B3)", v: 1.5 });
+  });
+
+  it("is saved by the name Excel looks for, a typed one too", async () => {
+    const cell = await savedCell({ f: "=SUM(SORT(B1:B3))+XLOOKUP(1,B1:B3,C1:C3)", v: 7 });
+    expect(cell.value).toEqual({ formula: "SUM(_xlfn._xlws.SORT(B1:B3))+_xlfn.XLOOKUP(1,B1:B3,C1:C3)", result: 7 });
+  });
+});
+
 describe("opening rich text", () => {
   it("keeps the runs and the lines", async () => {
     const cell = await openedCell((c) => {

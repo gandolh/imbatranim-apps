@@ -1,6 +1,6 @@
 ---
-summary: How the Sheets app is built, moved in from the OS on 2026-10-22. Univer 0.25.1 with the ExcelJS bridge, the shared refcounted xlsx worker, Univer's formula engine in a worker of each window's own (2026-10-28), why each sheet is sized to its data and its formulas' references (the row-1000 bug), the main-thread task the owner accepted, the big first calculation (a save waits for it since 2026-11-05; the freezes stay, no Univer setting spaces the results), the formula bar's progress words, and the cell forms Univer saves that the two writers must read (shared formulas, documents, truth values, since 2026-12-23), and the layout it keeps (widths, heights, merges, frozen panes, hidden parts).
-updated: 2026-12-23
+summary: How the Sheets app is built, moved in from the OS on 2026-10-22. Univer 0.25.1 with the ExcelJS bridge, the shared refcounted xlsx worker, Univer's formula engine in a worker of each window's own (2026-10-28), why each sheet is sized to its data and its formulas' references (the row-1000 bug), the main-thread task the owner accepted, the big first calculation (a save waits for it since 2026-11-05; the freezes stay, no Univer setting spaces the results), the formula bar's progress words, and the cell forms Univer saves that the two writers must read (shared formulas, documents, truth values, since 2026-12-23), the prefix Excel stores its newer functions with, and the layout it keeps (widths, heights, merges, frozen panes, hidden parts).
+updated: 2026-12-24
 ---
 
 # Sheets
@@ -61,6 +61,15 @@ typed as a value), the format, fill and border of an empty cell, a formula in a
 cell with a link (ExcelJS keeps only its last value), theme colours, and the
 spilled cells of an array formula, which Univer doesn't put in its snapshot. In
 a CSV, `+5` opens as the number 5.
+
+## The names of newer functions
+
+Excel stores a newer function with a prefix that it never shows, `_xlfn.XLOOKUP`, and `_xlfn._xlws.` for `FILTER` and
+`SORT`. Univer knows the plain names only: a stored one shows its saved result until something it depends on changes, then
+`#NAME?`. `engine/functionNames.ts` takes the prefix off on opening and puts it on for a save (2026-12-24). Its list is a
+copy of Univer's `NEW_EXCEL_FUNCTIONS` with `CONCAT` and `AGGREGATE` added, because the xlsx worker doesn't load Univer; a
+test compares the two. Any other prefixed name, and a whole formula with `_xlpm.` in it (`LET`, `LAMBDA`), is kept as it is
+and doesn't compute.
 
 ## The layout
 

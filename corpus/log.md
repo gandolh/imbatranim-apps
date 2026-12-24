@@ -925,7 +925,7 @@ code before it became a brief. Nothing was built.
 - [Task 48](briefs/blocked/48-the-sheets-warning-names-hidden-unused-rows.md), waits for its drawing, The Sheets
   warning names hidden unused rows: the warning on opening says that a sheet's "hide all unused rows" setting will be
   lost.
-- [Task 49](briefs/todo/49-newer-excel-functions-compute-and-are-saved-by-excels-names.md), Newer Excel functions
+- [Task 49](briefs/done/49-newer-excel-functions-compute-and-are-saved-by-excels-names.md), Newer Excel functions
   compute, and are saved by Excel's names: XLOOKUP, STDEV.S and the other functions Excel stores with a prefix compute
   in Sheets, and Excel knows them after a save.
 - [Task 50](briefs/todo/50-an-array-formula-stays-an-array-formula.md), An array formula stays an array formula: an
@@ -940,3 +940,7 @@ code before it became a brief. Nothing was built.
 
 Protection, print settings and about a dozen looks go at a save, and the bar doesn't name them. Found while tasks 43
 to 52 were written. In [the todo](todos/sheets-what-a-save-drops-without-a-word.md), for a later choice.
+
+## [2026-12-24] done | Task 49: Newer Excel functions compute, and are saved by Excel's names
+
+XLOOKUP, STDEV.S and the other functions that Excel stores with a prefix compute in Sheets, and a save writes the prefix back. Before, an edit turned their results into `#NAME?`, in the file too. `engine/functionNames.ts` has the list. See [the brief](briefs/done/49-newer-excel-functions-compute-and-are-saved-by-excels-names.md).
