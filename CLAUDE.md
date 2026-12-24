@@ -43,6 +43,10 @@ Accessories, Developer), and the small server some of them use. Read
   under a link, and a grouped row that has neither cells nor a height. A
   `custom` field on a cell, a row, a column or a sheet does survive Univer's
   `save()`; clearing a cell removes that cell's.
+- ExcelJS writes no link that has empty text and gives every column a width of
+  9, so a fixture needs real words, and a test for "no width" never triggers.
+- Vite's first start on a Sheets page of your own reloads it and breaks the
+  formula worker: load the page twice before you look.
 - The desktop starts the server with `node server/src/server.ts`; that path is
   in `os/descriptor.template.json`, `server/package.json` and `osBuild.test.ts`.
 

@@ -972,3 +972,11 @@ In Git GUI, an answer that comes after another repository was opened no longer f
 ## [2026-12-25] done | Task 42: A test fails when its button can't be pressed
 
 A test that presses a missing or a greyed out button now fails and names the button. No test had been doing it. See [the brief](briefs/done/42-a-test-fails-when-its-button-cannot-be-pressed.md).
+
+## [2026-12-25] filed | Task 53, from what task 40 left
+
+- [Task 53](briefs/todo/53-git-gui-asks-only-about-what-it-shows.md), Git GUI asks only about what it shows: a branch
+  picked while another repository loads isn't sent to that one, and a late refresh doesn't bring back the diff of a
+  file that is no longer picked.
+- [Sheets, what a save drops without a word](todos/sheets-what-a-save-drops-without-a-word.md) got a fifth item: the
+  mark beside a closed group, and the default row height of a sheet with a very long name.

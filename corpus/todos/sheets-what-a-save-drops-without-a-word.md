@@ -18,6 +18,9 @@ has one of these opens without a warning, and one save takes it out of the file.
    cells.
 3. **How a sheet looks:** a tab's colour, hidden gridlines, the zoom, and the style of a whole column.
 4. **What the file says about itself:** its author and title.
+5. **Two smaller ones, seen by the builder of tasks 43 to 47:** the mark beside a closed group ("collapsed") isn't
+   kept, and ExcelJS puts it on every row of a group seven levels deep. A sheet whose name has more than 31 characters
+   loses its own default row height, because ExcelJS cuts the name before the two are compared.
 
 To settle, item by item: keep it through a save, or name it in the bar that warns about losses. New words in that bar
 need a drawing. A save never writes less than it does today.
