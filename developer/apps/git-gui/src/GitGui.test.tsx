@@ -242,3 +242,268 @@ describe("a folder inside a repository", () => {
     ]);
   });
 });
+
+const DIFF_OF = (name: string) =>
+  `diff --git a/${name}.txt b/${name}.txt\n--- a/${name}.txt\n+++ b/${name}.txt\n@@ -1 +1 @@\n-old\n+${name} line\n`;
+
+type Answer = { data: unknown } | { status: number; message: string };
+
+function namedRepositories(fake: FakeSystem) {
+  const calls: string[] = [];
+  const held = new Map<string, ((answer?: Answer) => void)[]>();
+  const usual = (call: string, name: string): unknown =>
+    ({
+      "GET /git/status": { entries: [{ index: "M", worktree: "M", path: `${name}.txt`, staged: true }] },
+      "GET /git/log": {
+        commits: [{ hash: "abc1234", authorName: "Ana", authorEmail: "", date: "", subject: `${name} commit` }],
+      },
+      "GET /git/branches": {
+        branches: [
+          { name: `${name}-main`, current: true },
+          { name: `${name}-other`, current: false },
+        ],
+        current: `${name}-main`,
+        detached: false,
+        dirty: true,
+      },
+      "GET /git/stash": { stashes: Array.from({ length: name.length }, (_, index) => ({ index, label: name })) },
+      "GET /git/diff": { diff: DIFF_OF(name) },
+      "GET /git/last-message": { message: `${name} commit` },
+    })[call] ?? {};
+  const request = async (call: string, name: string) => {
+    calls.push(`${call} ${name}`);
+    const waiting = held.get(`${call} ${name}`);
+    const given = waiting && (await new Promise<Answer | undefined>((resolve) => waiting.push(resolve)));
+    if (given && "status" in given) {
+      const { status, message } = given;
+      throw Object.assign(new Error(message), { response: { status, data: { message } } });
+    }
+    return { data: given?.data ?? usual(call, name), status: 200, headers: {} };
+  };
+  fake.system.http.get = ((url: string, config: { params: Params }) =>
+    request(`GET ${url}`, config.params.path)) as never;
+  fake.system.http.post = ((url: string, body: Params) => request(`POST ${url}`, body.path)) as never;
+  return {
+    calls,
+    hold: (call: string) => void held.set(call, []),
+    answer: async (call: string, answer?: Answer, nth = 0) => {
+      const [resolve] = held.get(call)?.splice(nth, 1) ?? [];
+      if (!resolve) throw new Error(`"${call}" isn't waiting for an answer`);
+      resolve(answer);
+      await settle();
+    },
+  };
+}
+
+describe("a repository that was left", () => {
+  let fake: FakeSystem;
+  let git: ReturnType<typeof namedRepositories>;
+
+  const openNow = async (path: string) => {
+    act(() => fake.deliverIntent({ root: "home", openPath: path }));
+    await settle();
+  };
+  const start = async (...holds: string[]) => {
+    fake = createFakeSystem({ appId: "git-gui", intent: { root: "home", openPath: "first" } });
+    git = namedRepositories(fake);
+    holds.forEach(git.hold);
+    renderWithSystem(<GitGui windowId="window-1" />, fencedSystem(fake.system, "git-gui"));
+    await settle();
+  };
+  const page = () => document.body.textContent ?? "";
+  const messageBox = () => document.querySelector('[aria-label="Commit message"]') as HTMLTextAreaElement;
+  const isPressable = (label: string) =>
+    !(document.querySelector(`[aria-label="${label}"]`) as HTMLButtonElement).disabled;
+  const pickFile = async (name: string, nth = 0) => {
+    const rows = [...document.querySelectorAll("li button")].filter((b) => b.textContent?.includes(`${name}.txt`));
+    act(() => (rows[nth] as HTMLElement).click());
+    await settle();
+  };
+  const expectOnlySecond = () => {
+    expect(page()).toContain("second.txt");
+    expect(page()).toContain("second commit");
+    expect(page()).toContain("second-main");
+    expect(page()).toContain("Pop (6)");
+    expect(page()).not.toContain("first");
+    expect(page()).not.toContain("went wrong");
+  };
+
+  it.each([
+    ["with its lists", undefined],
+    ["as not found", { status: 404, message: "went wrong" }],
+    ["with a failure", { status: 500, message: "went wrong" }],
+  ])("leaves the open one's lists alone when it answers late %s", async (_how, late) => {
+    await start("GET /git/status first");
+    await openNow("second");
+    await press("History");
+    expectOnlySecond();
+    await git.answer("GET /git/status first", late);
+    expectOnlySecond();
+    expect(fake.recents.includes("home:first")).toBe(late === undefined);
+  });
+
+  it("doesn't switch the open one's buttons on while that one still loads", async () => {
+    await start("GET /git/status first", "GET /git/status second");
+    await openNow("second");
+    await git.answer("GET /git/status first");
+    expect(isPressable("New branch")).toBe(false);
+    await git.answer("GET /git/status second");
+    expect(isPressable("New branch")).toBe(true);
+  });
+
+  it("doesn't come back when it was closed and answers late", async () => {
+    await start("GET /git/status first");
+    await pressLabelled("Close repository");
+    await git.answer("GET /git/status first", { status: 500, message: "went wrong" });
+    expect(page()).toContain("Open a repository to see its status");
+    expect(page()).not.toContain("went wrong");
+  });
+
+  it("ends its commit without touching the open one's message, tab and lists, and says so", async () => {
+    await start("POST /git/commit first");
+    type(messageBox(), "words for the first");
+    await press("Commit (1)");
+    await openNow("second");
+    type(messageBox(), "words for the other");
+    await pickFile("second");
+    git.calls.length = 0;
+    await git.answer("POST /git/commit first");
+    expect(messageBox().value).toBe("words for the other");
+    expect(page()).toContain("Compare with HEAD");
+    expect(git.calls).toEqual([]);
+    expect(fake.notifications.map((n) => n.title)).toEqual(["Committed"]);
+    expect(isPressable("New branch")).toBe(true);
+  });
+
+  it("tells of an action that failed late in the notification only", async () => {
+    await start("POST /git/commit first", "GET /git/status second");
+    type(messageBox(), "words");
+    await press("Commit (1)");
+    await openNow("second");
+    await git.answer("POST /git/commit first", { status: 500, message: "went wrong" });
+    expect(fake.notifications).toEqual([{ level: "error", title: "Commit failed", body: "went wrong" }]);
+    expect(page()).not.toContain("went wrong");
+    expect(isPressable("New branch")).toBe(false);
+  });
+
+  it("asks nothing about its last commit when that comes late", async () => {
+    await start("GET /git/last-message first");
+    await press("Amend");
+    await openNow("second");
+    await git.answer("GET /git/last-message first");
+    expect(dialog()).toBeNull();
+    expect(fake.notifications).toEqual([]);
+  });
+
+  it("does what was confirmed after it was left, and leaves the open one's buttons and message alone", async () => {
+    await start("POST /git/amend first");
+    await press("Amend");
+    await openNow("second");
+    type(messageBox(), "words for the other");
+    await confirmDialog("Amend");
+    expect(isPressable("New branch")).toBe(true);
+    await pickFile("second");
+    await git.answer("POST /git/amend first");
+    expect(messageBox().value).toBe("words for the other");
+    expect(page()).toContain("second line");
+    expect(fake.notifications.map((n) => n.title)).toEqual(["Commit amended"]);
+  });
+
+  it.each([
+    [
+      "POST /git/switch first",
+      async () => {
+        act(() => (document.querySelector('[role="combobox"]') as HTMLElement).click());
+        await settle();
+        const option = [...document.querySelectorAll('[role="option"]')].find((o) => o.textContent === "first-other");
+        act(() => {
+          option?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+          (option as HTMLElement).click();
+        });
+        await settle();
+        await confirmDialog("Switch");
+      },
+    ],
+    [
+      "POST /git/stash first",
+      async () => {
+        await press("Stash");
+        type(dialog().querySelector("input") as HTMLInputElement, "for later");
+        await confirmDialog("Stash");
+      },
+    ],
+  ])("keeps the open one's file and diff when %s ends late", async (call, act_) => {
+    await start(call);
+    await act_();
+    await openNow("second");
+    await pickFile("second");
+    await git.answer(call);
+    expect(page()).toContain("second line");
+    expect(page()).toContain("Compare with HEAD");
+  });
+
+  it("asks for no diff any more when its refresh ends late", async () => {
+    await start();
+    await pickFile("first");
+    git.hold("GET /git/status first");
+    await pressLabelled("Refresh");
+    await openNow("second");
+    git.calls.length = 0;
+    await git.answer("GET /git/status first");
+    expect(git.calls).toEqual([]);
+  });
+
+  it("doesn't put its diff in the place of the open one's, after a hunk or a refresh", async () => {
+    await start("POST /git/apply first");
+    await pickFile("first", 1);
+    await press("Stage hunk");
+    git.hold("GET /git/diff first");
+    await openNow("second");
+    await pickFile("second");
+    git.calls.length = 0;
+    await git.answer("POST /git/apply first");
+    expect(git.calls).toEqual([]);
+
+    await openNow("first");
+    await pickFile("first", 1);
+    await git.answer("GET /git/diff first");
+    await press("Stage hunk");
+    await git.answer("POST /git/apply first");
+    await openNow("second");
+    await pickFile("second");
+    await git.answer("GET /git/diff first");
+    expect(page()).toContain("second line");
+
+    for (const late of [undefined, { status: 500, message: "went wrong" }]) {
+      await openNow("first");
+      await pickFile("first");
+      await git.answer("GET /git/diff first");
+      await pressLabelled("Refresh");
+      await openNow("second");
+      await pickFile("second");
+      await git.answer("GET /git/diff first", late);
+      expect(page()).toContain("second line");
+      expect(page()).not.toContain("went wrong");
+    }
+  });
+});
+
+describe("two loads of one repository", () => {
+  it("show the later one's answer when they are answered in the wrong order", async () => {
+    const fake = createFakeSystem({ appId: "git-gui", intent: { root: "home", openPath: "first" } });
+    const git = namedRepositories(fake);
+    git.hold("GET /git/status first");
+    const { container } = renderWithSystem(<GitGui windowId="window-1" />, fencedSystem(fake.system, "git-gui"));
+    await settle();
+    for (const openPath of ["second", "first"]) {
+      act(() => fake.deliverIntent({ root: "home", openPath }));
+      await settle();
+    }
+    const status = (path: string) => ({ data: { entries: [{ index: "M", worktree: " ", path, staged: true }] } });
+    await git.answer("GET /git/status first", status("newer.txt"), 1);
+    expect(container.textContent).toContain("newer.txt");
+    await git.answer("GET /git/status first", status("older.txt"));
+    expect(container.textContent).toContain("newer.txt");
+    expect(container.textContent).not.toContain("older.txt");
+  });
+});

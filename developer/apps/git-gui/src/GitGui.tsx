@@ -54,6 +54,7 @@ import { forgotten, recentsStore, remembered } from "./recents";
 type Selection = { path: string; staged: boolean } | null;
 type RightTab = "diff" | "history";
 type PhoneView = "list" | "detail";
+type Shown = { repo: RecentRepo | null; load: number };
 
 export function GitGui({ windowId: _windowId }: { windowId: string }) {
   const system = useSystem();
@@ -101,9 +102,17 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
     [changeRecents, system],
   );
 
+  // What the window shows now, for an answer that comes after another repository was opened or a newer load was started.
+  const shown = useRef<Shown>({ repo: null, load: 0 });
+  const isOpen = useCallback((asked: RecentRepo, load = shown.current.load) => {
+    const { repo: open, load: latest } = shown.current;
+    return open?.root === asked.root && open.path === asked.path && load === latest;
+  }, []);
+
   const reload = useCallback(
     async (asked: OpenRepo): Promise<{ ok: true } | { ok: false; status?: number }> => {
       const path = gitPath(asked);
+      const load = ++shown.current.load;
       setBusy(true);
       setError(null);
       try {
@@ -113,10 +122,9 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
           fetchBranches(system.http, asked.root, path),
           fetchStashes(system.http, asked.root, path),
         ]);
+        if (!isOpen(asked, load)) return { ok: true };
         const { top } = status;
-        setRepo((open) =>
-          open?.root === asked.root && open.path === asked.path && open.top !== top ? { ...open, top } : open,
-        );
+        setRepo((open) => (open && open.top !== top ? { ...open, top } : open));
         setEntries(status.entries);
         setCommits(log.commits);
         setBranches(branchState);
@@ -124,22 +132,25 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
         setChecked(new Set());
         return { ok: true };
       } catch (err) {
+        const failed = { ok: false, status: (err as { response?: { status?: number } }).response?.status } as const;
+        if (!isOpen(asked, load)) return failed;
         setError(errorMessage(err, "Could not open repository"));
         setEntries([]);
         setCommits([]);
         setBranches(null);
         setStashes([]);
-        return { ok: false, status: (err as { response?: { status?: number } }).response?.status };
+        return failed;
       } finally {
-        setBusy(false);
+        if (isOpen(asked, load)) setBusy(false);
       }
     },
-    [system],
+    [system, isOpen],
   );
 
   const openRepo = useCallback(
     (r: string, p: string, fromList = false) => {
       const repo = { root: r, path: p };
+      shown.current.repo = repo;
       setRepo(repo);
       setSelection(null);
       setDiff("");
@@ -184,38 +195,38 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
 
   const refresh = useCallback(async () => {
     if (!repo) return;
-    await reload(repo);
-    if (selection) {
-      const res = await fetchDiff(system.http, repo.root, gitPath(repo), selection.staged, selection.path)
-        .then((r) => {
-          setDiffError(null);
-          return r;
-        })
-        .catch((err) => {
-          setDiffError(errorMessage(err, "Could not load this diff"));
-          return { diff: "" };
-        });
-      setDiff(res.diff);
-    }
-  }, [repo, reload, selection, system]);
+    const loading = reload(repo);
+    const { load } = shown.current;
+    await loading;
+    if (!selection || !isOpen(repo, load)) return;
+    const res = await fetchDiff(system.http, repo.root, gitPath(repo), selection.staged, selection.path)
+      .then(({ diff }) => ({ diff, error: null }))
+      .catch((err) => ({ diff: "", error: errorMessage(err, "Could not load this diff") }));
+    if (!isOpen(repo, load)) return;
+    setDiffError(res.error);
+    setDiff(res.diff);
+  }, [repo, reload, selection, system, isOpen]);
 
   const run = useCallback(
     async (label: string, fn: () => Promise<void>) => {
       if (!repo) return;
-      setBusy(true);
-      setError(null);
+      const { load } = shown.current;
+      if (isOpen(repo)) {
+        setBusy(true);
+        setError(null);
+      }
       try {
         await fn();
-        await reload(repo);
       } catch (err) {
         const msg = errorMessage(err, `${label} failed`);
-        setError(msg);
         system.notify({ level: "error", title: `${label} failed`, body: msg });
-      } finally {
-        setBusy(false);
+        if (isOpen(repo)) setError(msg);
+        if (isOpen(repo, load)) setBusy(false);
+        return;
       }
+      if (isOpen(repo)) await reload(repo);
     },
-    [repo, reload, system],
+    [repo, reload, system, isOpen],
   );
 
   const toggleCheck = useCallback((key: string) => {
@@ -232,6 +243,16 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
     list.map((e) => `${prefix}:${e.path}`).filter((k) => checked.has(k));
   const selectedUnstaged = checkedIn(unstaged, "u").map((k) => k.slice(2));
   const selectedStaged = checkedIn(staged, "s").map((k) => k.slice(2));
+
+  const closeFile = () => {
+    setSelection(null);
+    setDiff("");
+  };
+
+  const showCommitted = () => {
+    setMessage("");
+    setTab("history");
+  };
 
   const doStage = (paths: string[], stage: boolean) =>
     void run(stage ? "Stage" : "Unstage", async () => {
@@ -294,8 +315,7 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
       }
       await run("Switch", async () => {
         await switchBranch(system.http, repo.root, gitPath(repo), name);
-        setSelection(null);
-        setDiff("");
+        if (isOpen(repo)) closeFile();
         system.notify({ level: "success", title: `On ${name}` });
       });
     })();
@@ -328,8 +348,7 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
       if (label === null) return;
       await run("Stash", async () => {
         await stashPush(system.http, repo.root, gitPath(repo), label || undefined);
-        setSelection(null);
-        setDiff("");
+        if (isOpen(repo)) closeFile();
         system.notify({ level: "success", title: "Changes stashed" });
       });
     })();
@@ -346,8 +365,7 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
     void run("Commit", async () => {
       if (!repo || message.trim().length === 0) return;
       await apiCommit(system.http, repo.root, gitPath(repo), message.trim());
-      setMessage("");
-      setTab("history");
+      if (isOpen(repo)) showCommitted();
       system.notify({ level: "success", title: "Committed" });
     });
 
@@ -355,6 +373,7 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
     void (async () => {
       if (!repo) return;
       const previous = await fetchLastMessage(system.http, repo.root, gitPath(repo)).catch(() => "");
+      if (!isOpen(repo)) return;
       if (!previous) {
         system.notify({
           level: "info",
@@ -372,8 +391,7 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
       if (next === null) return;
       await run("Amend", async () => {
         await amendCommit(system.http, repo.root, gitPath(repo), next);
-        setMessage("");
-        setTab("history");
+        if (isOpen(repo)) showCommitted();
         system.notify({ level: "success", title: "Commit amended" });
       });
     })();
@@ -383,6 +401,7 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
     void run(reverse ? "Unstage hunk" : "Stage hunk", async () => {
       if (!repo) return;
       await applyPatch(system.http, repo.root, gitPath(repo), patch, reverse);
+      if (!isOpen(repo)) return;
       const res = await fetchDiff(
         system.http,
         repo.root,
@@ -390,7 +409,7 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
         selection?.staged ?? false,
         selection?.path,
       ).catch(() => ({ diff: "" }));
-      setDiff(res.diff);
+      if (isOpen(repo)) setDiff(res.diff);
     });
 
   const pickDirectory = () => {
@@ -442,7 +461,9 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
         onStashPop={doStashPop}
         onRefresh={() => void refresh()}
         onCloseRepo={() => {
+          shown.current.repo = null;
           setRepo(null);
+          setBusy(false);
           setError(null);
           setView("list");
         }}

@@ -148,6 +148,8 @@ Brief 47 (2026-12-25): a formula in a cell with a link opens in Sheets and is sa
 
 Brief 45 (2026-12-25): a CSV number that nobody changed is saved as it was written. Reaches the OS with its next pin.
 
+Brief 40 (2026-12-25): a late git answer never fills another repository's window. Reaches the OS with its next pin.
+
 Open todos are in [todos/](../todos/).
 
 Test files for the walks: [test-files.md](test-files.md).

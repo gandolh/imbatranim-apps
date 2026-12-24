@@ -904,7 +904,7 @@ The owner had the Backlog's open todos read on 2026-12-24 and asked for every it
 data stays as it is, and a person sees no difference without an approved drawing. Each item was checked again in the
 code before it became a brief. Nothing was built.
 
-- [Task 40](briefs/todo/40-a-late-git-answer-never-fills-another-repository.md), A late git answer never fills another
+- [Task 40](briefs/done/40-a-late-git-answer-never-fills-another-repository.md), A late git answer never fills another
   repository: a slow answer for a repository that was left no longer fills the lists of the one now open in Git GUI.
 - [Task 41](briefs/blocked/41-a-stash-can-be-made-without-a-label.md), waits for its drawing, A stash can be made
   without a label: Git GUI's Stash dialog takes an empty label, as git does.
@@ -964,3 +964,7 @@ A formula in a cell that also has a link opens in Sheets as a formula and is sav
 ## [2026-12-25] done | Task 45: A CSV number is saved as it was written
 
 A number in a CSV that nobody changed is saved in its own characters: `+40712000000`, `1.50` and `1e5` come back as they were. It is still a number in the window, so a sum counts it. See [the brief](briefs/done/45-a-csv-number-is-saved-as-it-was-written.md).
+
+## [2026-12-25] done | Task 40: A late git answer never fills another repository
+
+In Git GUI, an answer that comes after another repository was opened no longer fills that one's lists, switches its buttons on, or empties its message box. An action of the repository that was left still finishes and still says so. See [the brief](briefs/done/40-a-late-git-answer-never-fills-another-repository.md).

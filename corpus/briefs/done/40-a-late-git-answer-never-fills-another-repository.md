@@ -72,3 +72,25 @@ All settled. None is open.
 - Two refreshes of one repository, answered in the wrong order, show the later one's answer.
 - Every test that `developer/apps/git-gui/src/GitGui.test.tsx` has today passes unchanged.
 - `npm run check` exits 0.
+
+## Outcome
+
+Built 2026-12-25, in the commit whose subject ends in (brief 40), in `developer/apps/git-gui/src/GitGui.tsx`.
+
+- A ref holds the open repository and the number of the latest load. `isOpen(asked, load)` compares an answer with it, and
+  every write after an `await` asks it. An action asks it without a number, so a reload in between doesn't stop it from
+  emptying the message box.
+- An action confirmed in a dialog after its repository was left still runs, on the repository it was confirmed for. It
+  doesn't grey out the open one's buttons.
+- A repository that answers late is still put in the recents.
+- `run` no longer switches the busy mark off after its reload. The reload does that itself.
+
+**Tests.** 14 new ones, and the ones from before are unchanged. 12 failed first for the right reason. The one about two
+loads answered in the wrong order failed first for a mistake in the test, and the one about the diff after a late refresh
+was written later: both were then seen to fail with their guard taken out. 20 guards and marks were taken out or loosened
+one at a time, and each made a test fail. `setBusy(false)` on closing has no test, because nothing on the start page reads it.
+
+**Checks run:** `npm run check:fast` and the tests of Git GUI (65 passed). The full `npm run check` runs once for this
+run's tasks, at its end; the last one's outcome has the result.
+**Checks skipped:** a walk in a browser or in the OS.
+**Owner steps:** the apps' release.

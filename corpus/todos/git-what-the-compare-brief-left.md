@@ -8,7 +8,7 @@ tags: [git-gui]
 
 # Git, what the Compare brief left
 
-Promoted on 2026-12-24 to [task 40](../briefs/todo/40-a-late-git-answer-never-fills-another-repository.md), [task
+Promoted on 2026-12-24 to [task 40](../briefs/done/40-a-late-git-answer-never-fills-another-repository.md), [task
 41](../briefs/blocked/41-a-stash-can-be-made-without-a-label.md) (waits for its drawing) and [task
 42](../briefs/todo/42-a-test-fails-when-its-button-cannot-be-pressed.md). What is still open is marked below.
 
@@ -17,7 +17,7 @@ Left by [task 30](../briefs/done/30-compare-with-head-opens-the-right-file.md). 
 1. **A stash can't be made without a label.** `GitGui.tsx` calls the label optional, but the kit's prompt keeps its
    button disabled while the field is empty. Either the prompt allows an empty answer here, or the word "optional"
    goes.
-2. **A slow answer for a repository already left still fills the list of the one now open.** Task 30 keeps such an
+2. (Done 2026-12-25.) **A slow answer for a repository already left still fills the list of the one now open.** Task 30 keeps such an
    answer's `top` away from the open repository; its entries, log, branches and stashes are still written. It was
    there before task 30.
 3. (Still open.) **Reopening a folder from the recents while a branch without it is checked out** answers 404, and the app drops it
