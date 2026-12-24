@@ -43,9 +43,10 @@ import {
   unstagePaths,
 } from "./api/gitApi";
 import { GIT_ROOTS } from "./types";
-import type { BranchesResponse, GitCommit, GitStatusEntry, RecentRepo, StashEntry } from "./types";
+import type { BranchesResponse, GitCommit, GitStatusEntry, OpenRepo, RecentRepo, StashEntry } from "./types";
 import { badgeCode, codeColor, codeLabel, partitionEntries } from "./lib/statusFormat";
 import { errorMessage } from "./lib/errors";
+import { filePath, gitPath } from "./lib/repoPath";
 import { DiffView } from "./components/DiffView";
 import { RecentRepos, RepoBar } from "./components/RepoBar";
 import { forgotten, recentsStore, remembered } from "./recents";
@@ -56,7 +57,7 @@ type PhoneView = "list" | "detail";
 
 export function GitGui({ windowId: _windowId }: { windowId: string }) {
   const system = useSystem();
-  const [repo, setRepo] = useState<{ root: string; path: string } | null>(null);
+  const [repo, setRepo] = useState<OpenRepo | null>(null);
 
   const [entries, setEntries] = useState<GitStatusEntry[]>([]);
   const [commits, setCommits] = useState<GitCommit[]>([]);
@@ -101,16 +102,21 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
   );
 
   const reload = useCallback(
-    async (r: string, p: string): Promise<{ ok: true } | { ok: false; status?: number }> => {
+    async (asked: OpenRepo): Promise<{ ok: true } | { ok: false; status?: number }> => {
+      const path = gitPath(asked);
       setBusy(true);
       setError(null);
       try {
         const [status, log, branchState, stashState] = await Promise.all([
-          fetchStatus(system.http, r, p),
-          fetchLog(system.http, r, p),
-          fetchBranches(system.http, r, p),
-          fetchStashes(system.http, r, p),
+          fetchStatus(system.http, asked.root, path),
+          fetchLog(system.http, asked.root, path),
+          fetchBranches(system.http, asked.root, path),
+          fetchStashes(system.http, asked.root, path),
         ]);
+        const { top } = status;
+        setRepo((open) =>
+          open?.root === asked.root && open.path === asked.path && open.top !== top ? { ...open, top } : open,
+        );
         setEntries(status.entries);
         setCommits(log.commits);
         setBranches(branchState);
@@ -133,11 +139,11 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
 
   const openRepo = useCallback(
     (r: string, p: string, fromList = false) => {
-      setRepo({ root: r, path: p });
+      const repo = { root: r, path: p };
+      setRepo(repo);
       setSelection(null);
       setDiff("");
-      const repo = { root: r, path: p };
-      void reload(r, p).then((result) => {
+      void reload(repo).then((result) => {
         if (result.ok) {
           system.fs.recordRecent(r, p);
           changeRecents((repos) => remembered(repos, repo));
@@ -160,7 +166,7 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
   useEffect(() => {
     if (!repo || !selection) return;
     let cancelled = false;
-    fetchDiff(system.http, repo.root, repo.path, selection.staged, selection.path)
+    fetchDiff(system.http, repo.root, gitPath(repo), selection.staged, selection.path)
       .then((res) => {
         if (cancelled) return;
         setDiff(res.diff);
@@ -178,9 +184,9 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
 
   const refresh = useCallback(async () => {
     if (!repo) return;
-    await reload(repo.root, repo.path);
+    await reload(repo);
     if (selection) {
-      const res = await fetchDiff(system.http, repo.root, repo.path, selection.staged, selection.path)
+      const res = await fetchDiff(system.http, repo.root, gitPath(repo), selection.staged, selection.path)
         .then((r) => {
           setDiffError(null);
           return r;
@@ -200,7 +206,7 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
       setError(null);
       try {
         await fn();
-        await reload(repo.root, repo.path);
+        await reload(repo);
       } catch (err) {
         const msg = errorMessage(err, `${label} failed`);
         setError(msg);
@@ -230,8 +236,8 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
   const doStage = (paths: string[], stage: boolean) =>
     void run(stage ? "Stage" : "Unstage", async () => {
       if (!repo || paths.length === 0) return;
-      if (stage) await stagePaths(system.http, repo.root, repo.path, paths);
-      else await unstagePaths(system.http, repo.root, repo.path, paths);
+      if (stage) await stagePaths(system.http, repo.root, gitPath(repo), paths);
+      else await unstagePaths(system.http, repo.root, gitPath(repo), paths);
     });
 
   const doDiscard = (paths: string[]) => {
@@ -248,7 +254,7 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
       });
       if (!ok) return;
       await run("Discard", async () => {
-        await discardPaths(system.http, repo.root, repo.path, paths);
+        await discardPaths(system.http, repo.root, gitPath(repo), paths);
         system.notify({
           level: "success",
           title: "Changes discarded",
@@ -262,13 +268,13 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
     void (async () => {
       if (!repo || !selection) return;
       await run("Compare with HEAD", async () => {
-        const head = await fetchHeadContent(system.http, repo.root, repo.path, selection.path);
+        const head = await fetchHeadContent(system.http, repo.root, gitPath(repo), selection.path);
         const label = `${selection.path} @ ${head.exists ? "HEAD" : "HEAD (new file)"}`;
         system.intents.openApp("diff", {
           leftText: head.content,
           leftLabel: label,
           rightRoot: repo.root,
-          rightPath: repo.path ? `${repo.path}/${selection.path}` : selection.path,
+          rightPath: filePath(repo, selection.path),
         });
       });
     })();
@@ -287,7 +293,7 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
         if (!ok) return;
       }
       await run("Switch", async () => {
-        await switchBranch(system.http, repo.root, repo.path, name);
+        await switchBranch(system.http, repo.root, gitPath(repo), name);
         setSelection(null);
         setDiff("");
         system.notify({ level: "success", title: `On ${name}` });
@@ -305,7 +311,7 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
       });
       if (name === null) return;
       await run("Create branch", async () => {
-        await createBranch(system.http, repo.root, repo.path, name);
+        await createBranch(system.http, repo.root, gitPath(repo), name);
         system.notify({ level: "success", title: `Created ${name}` });
       });
     })();
@@ -321,7 +327,7 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
       });
       if (label === null) return;
       await run("Stash", async () => {
-        await stashPush(system.http, repo.root, repo.path, label || undefined);
+        await stashPush(system.http, repo.root, gitPath(repo), label || undefined);
         setSelection(null);
         setDiff("");
         system.notify({ level: "success", title: "Changes stashed" });
@@ -332,14 +338,14 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
   const doStashPop = () =>
     void run("Pop stash", async () => {
       if (!repo) return;
-      await stashPop(system.http, repo.root, repo.path);
+      await stashPop(system.http, repo.root, gitPath(repo));
       system.notify({ level: "success", title: "Stash restored" });
     });
 
   const doCommit = () =>
     void run("Commit", async () => {
       if (!repo || message.trim().length === 0) return;
-      await apiCommit(system.http, repo.root, repo.path, message.trim());
+      await apiCommit(system.http, repo.root, gitPath(repo), message.trim());
       setMessage("");
       setTab("history");
       system.notify({ level: "success", title: "Committed" });
@@ -348,7 +354,7 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
   const doAmend = () => {
     void (async () => {
       if (!repo) return;
-      const previous = await fetchLastMessage(system.http, repo.root, repo.path).catch(() => "");
+      const previous = await fetchLastMessage(system.http, repo.root, gitPath(repo)).catch(() => "");
       if (!previous) {
         system.notify({
           level: "info",
@@ -365,7 +371,7 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
       });
       if (next === null) return;
       await run("Amend", async () => {
-        await amendCommit(system.http, repo.root, repo.path, next);
+        await amendCommit(system.http, repo.root, gitPath(repo), next);
         setMessage("");
         setTab("history");
         system.notify({ level: "success", title: "Commit amended" });
@@ -376,10 +382,14 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
   const doApplyHunk = (patch: string, reverse: boolean) =>
     void run(reverse ? "Unstage hunk" : "Stage hunk", async () => {
       if (!repo) return;
-      await applyPatch(system.http, repo.root, repo.path, patch, reverse);
-      const res = await fetchDiff(system.http, repo.root, repo.path, selection?.staged ?? false, selection?.path).catch(
-        () => ({ diff: "" }),
-      );
+      await applyPatch(system.http, repo.root, gitPath(repo), patch, reverse);
+      const res = await fetchDiff(
+        system.http,
+        repo.root,
+        gitPath(repo),
+        selection?.staged ?? false,
+        selection?.path,
+      ).catch(() => ({ diff: "" }));
       setDiff(res.diff);
     });
 

@@ -1,6 +1,6 @@
 ---
 summary: Current snapshot (2026-11-05), per app. All five apps built on main and walked in the OS; imbatranimOS retired its built-in Docs, Slides, Sheets and PDF apps on 2026-10-28 and pins this repo in its catalog. Since 2026-11-05 Save as opens in the file's folder (Slides, CAD) and the suite is a service whose server only CAD starts, on its first DWG; imbatranimOS's catalog pins `1b4394f` (moved 2026-11-05). Briefs 01-03 are done. Three more groups beside Office: Games (2026-11-06), Accessories, Todo and Bookmarks with their data in system.data files, and Developer, Git GUI and the REST API Client (both 2026-11-09). Owner steps. Since 2026-11-11 the repo is formatted at width 120 and gated by `npm run check` (the house-style harness).
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # Status — 2026-11-05
@@ -133,6 +133,8 @@ Brief 35 (2026-12-23): Todo's open list has a "Rename this list" button before "
 Brief 37 (2026-12-23): text typed on a PDF is saved whole. Accents and Romanian, Greek and Cyrillic letters are drawn in text boxes and form fields, long lines wrap, and a box grows until they fit; a letter the font lacks is refused by name ([pdf-typed-text.md](pdf-typed-text.md)). Reaches the OS with its next pin.
 
 Brief 39 (2026-12-23): one long title or address no longer stops a whole bookmarks import. Long names are shortened, an address over 2,048 characters is skipped, and a folder can take more than 500; the notice says what was skipped and shortened. Reaches the OS with its next pin.
+
+Brief 30 (2026-12-24): with a folder inside a repository open, Git GUI's "Compare with HEAD" opens the listed file, and every git call after the first status asks at the repository's top (`lib/repoPath.ts`), so the window lives through a switch to a branch without that folder. Needs the `top` in the OS's status answer (imbatranimOS task 182); an older OS behaves as before. Reaches the OS with its next pin.
 
 Open todos are in [todos/](../todos/).
 

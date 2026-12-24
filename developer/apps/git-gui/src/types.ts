@@ -14,7 +14,7 @@ export type GitCommit = {
   subject: string;
 };
 
-export type StatusResponse = { entries: GitStatusEntry[] };
+export type StatusResponse = { top?: string; entries: GitStatusEntry[] };
 export type LogResponse = { commits: GitCommit[] };
 export type DiffResponse = { diff: string };
 export type CommitResponse = { output: string };
@@ -36,3 +36,4 @@ export type BranchesResponse = {
 export type StashEntry = { index: number; label: string };
 export type StashListResponse = { stashes: StashEntry[] };
 export type RecentRepo = { root: string; path: string };
+export type OpenRepo = RecentRepo & { top?: string };

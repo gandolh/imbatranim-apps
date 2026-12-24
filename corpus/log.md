@@ -798,7 +798,7 @@ before it became a brief. Nothing was built.
 
 - [Task 29](briefs/done/29-slides-and-cad-open-the-first-file-again.md), Slides and CAD open the first file again:
   after Save As, opening the first file did nothing, and a save could overwrite it with the other deck.
-- [Task 30](briefs/todo/30-compare-with-head-opens-the-right-file.md), Compare with HEAD opens the right file: with a
+- [Task 30](briefs/done/30-compare-with-head-opens-the-right-file.md), Compare with HEAD opens the right file: with a
   subfolder open, Compare looked for `proj/sub/sub/f`.
 - [Task 31](briefs/done/31-exports-nobody-uses-go.md), Exports nobody uses go: eighteen names that appear in no other
   place, half of them CAD's geometry helpers.
@@ -887,3 +887,7 @@ A long title or folder name is shortened and ends in an ellipsis, an address ove
 ## [2026-12-23] descriptor | The Office template carries the server's install line
 
 `os/descriptor.template.json` now has `server.install` (`npm ci --omit=dev --workspace=server`), as the OS's catalog file has had it since 2026-11-24. The two files differed in that one line, so a pin move that copied the template over the catalog file would have dropped it. `osBuild.test.ts` and `os/README.md` name the line.
+
+## [2026-12-24] done | Task 30: Compare with HEAD opens the right file
+
+With a folder inside a repository open, Git GUI's "Compare with HEAD" opens the file that is listed: its path is the status answer's new `top` joined with the listed path. A system that gives no `top` gets the opened folder, as before. Once a status has named the top, every git call asks there, so a switch to a branch without the opened folder no longer ends in "not found"; the window keeps the opened folder's name. See [the brief](briefs/done/30-compare-with-head-opens-the-right-file.md).
