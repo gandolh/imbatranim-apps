@@ -7,7 +7,7 @@ tags: [sheets]
 
 # Sheets, what a save drops without a word
 
-Found while [tasks 43 to 52](../briefs/todo/43-sheets-keeps-excels-theme-colours.md) were written, by opening and
+Found while [tasks 43 to 52](../briefs/done/43-sheets-keeps-excels-theme-colours.md) were written, by opening and
 saving invented workbooks with the repo's own reader and writer and reading the result with openpyxl. A workbook that
 has one of these opens without a warning, and one save takes it out of the file. None of it is in a task yet.
 

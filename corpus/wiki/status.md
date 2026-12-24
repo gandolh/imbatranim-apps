@@ -138,6 +138,8 @@ Brief 30 (2026-12-24): with a folder inside a repository open, Git GUI's "Compar
 
 Brief 49 (2026-12-24): Excel's newer functions (XLOOKUP, IFS, STDEV.S and 140 more) compute in Sheets and are saved by the names Excel looks for (`engine/functionNames.ts`). Reaches the OS with its next pin.
 
+Brief 43 (2026-12-24): Sheets shows and saves the colours a workbook takes from its theme or from the numbered palette (`engine/palette.ts`); the save writes RGB. Reaches the OS with its next pin.
+
 Open todos are in [todos/](../todos/).
 
 Test files for the walks: [test-files.md](test-files.md).

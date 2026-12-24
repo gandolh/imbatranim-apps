@@ -1,3 +1,5 @@
+import type { PaletteParts } from "./palette";
+
 export type LossyFeature =
   | "charts"
   | "images"
@@ -116,6 +118,7 @@ export type InspectResult = {
   lossy: LossyFeature[];
   bytes: ArrayBuffer;
   stripped: string[];
+  palette: PaletteParts;
 };
 
 export async function inspectXlsx(bytes: ArrayBuffer): Promise<InspectResult> {
@@ -125,12 +128,14 @@ export async function inspectXlsx(bytes: ArrayBuffer): Promise<InspectResult> {
   try {
     files = unzipSync(new Uint8Array(bytes));
   } catch {
-    return { lossy: [], bytes, stripped: [] };
+    return { lossy: [], bytes, stripped: [], palette: {} };
   }
 
   const lossy = detect(files, strFromU8);
+  const text = (name: string) => files[name] && strFromU8(files[name]);
+  const palette = { theme: text("xl/theme/theme1.xml"), styles: text("xl/styles.xml") };
   const stripped = Object.keys(files).filter(isStripped);
-  if (stripped.length === 0) return { lossy, bytes, stripped: [] };
+  if (stripped.length === 0) return { lossy, bytes, stripped: [], palette };
 
   const kept: Record<string, Uint8Array> = {};
   for (const [name, data] of Object.entries(files)) {
@@ -170,6 +175,7 @@ export async function inspectXlsx(bytes: ArrayBuffer): Promise<InspectResult> {
     lossy,
     bytes: repacked.buffer.slice(repacked.byteOffset, repacked.byteOffset + repacked.byteLength) as ArrayBuffer,
     stripped,
+    palette,
   };
 }
 

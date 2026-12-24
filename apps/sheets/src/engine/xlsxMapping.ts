@@ -11,6 +11,7 @@ import { cellValue, hasLines, resolveStyle, textRuns, toDocument, univerValue } 
 import { inspectXlsx, type LossyFeature } from "./xlsxScan";
 import { SheetExtents } from "./extent";
 import { fromExcelNames, toExcelNames } from "./functionNames";
+import { readPalette, type Palette, type PaletteColor } from "./palette";
 import { Merges, readLayout, writeLayout } from "./sheetLayout";
 
 export type ParseResult = {
@@ -25,11 +26,6 @@ async function loadExcelJS(): Promise<typeof ExcelJS> {
   return mod.default ?? mod;
 }
 
-function argbToHex(argb?: string | null): string | undefined {
-  if (!argb) return undefined;
-  const h = argb.replace(/^#/, "");
-  return "#" + h.slice(-6).toUpperCase();
-}
 function hexToArgb(color?: string | null): string | undefined {
   if (!color) return undefined;
   const channels = /^rgba?\((\d+)\D+(\d+)\D+(\d+)/.exec(color)?.slice(1);
@@ -88,8 +84,15 @@ const EDGES = [
 ] as const;
 
 const DEFAULT_FONT = { name: "Calibri", size: 11 };
+const BLACK = "#000000";
+const DARK_1 = 1;
 
-function fontToStyle(font: Partial<ExcelJS.Font> | undefined): ITextStyle {
+// Every ordinary cell of an Excel file has the theme's first dark colour. Said out loud, each would carry a style.
+function isOrdinaryBlack({ theme }: PaletteColor, hex: string): boolean {
+  return theme === DARK_1 && hex === BLACK;
+}
+
+function fontToStyle(font: Partial<ExcelJS.Font> | undefined, palette: Palette): ITextStyle {
   const st: ITextStyle = {};
   if (font?.bold) st.bl = 1;
   if (font?.italic) st.it = 1;
@@ -97,27 +100,27 @@ function fontToStyle(font: Partial<ExcelJS.Font> | undefined): ITextStyle {
   if (font?.strike) st.st = { s: 1 };
   if (font?.name) st.ff = font.name;
   if (typeof font?.size === "number" && font.size > 0) st.fs = font.size;
-  const fontColor = argbToHex(font?.color?.argb);
-  if (fontColor) st.cl = { rgb: fontColor };
+  const fontColor = palette(font?.color);
+  if (font?.color && fontColor && !isOrdinaryBlack(font.color, fontColor)) st.cl = { rgb: fontColor };
   return st;
 }
 
-function isDefaultFont(font: Partial<ExcelJS.Font> | undefined): boolean {
-  const { ff, fs, ...own } = fontToStyle(font);
+function isDefaultFont(font: Partial<ExcelJS.Font> | undefined, palette: Palette): boolean {
+  const { ff, fs, ...own } = fontToStyle(font, palette);
   const named = ff === DEFAULT_FONT.name && fs === DEFAULT_FONT.size;
   return named && font?.scheme === "minor" && Object.keys(own).length === 0;
 }
 
-function cellFontToStyle(cell: ExcelJS.Cell): ITextStyle {
-  return isDefaultFont(cell.font) ? {} : fontToStyle(cell.font);
+function cellFontToStyle(cell: ExcelJS.Cell, palette: Palette): ITextStyle {
+  return isDefaultFont(cell.font, palette) ? {} : fontToStyle(cell.font, palette);
 }
 
-function cellToUniverStyle(cell: ExcelJS.Cell): IStyleData | undefined {
-  const st: IStyleData = cellFontToStyle(cell);
+function cellToUniverStyle(cell: ExcelJS.Cell, palette: Palette): IStyleData | undefined {
+  const st: IStyleData = cellFontToStyle(cell, palette);
 
   const fill = cell.fill;
   if (fill && fill.type === "pattern" && fill.pattern === "solid") {
-    const bg = argbToHex(fill.fgColor?.argb);
+    const bg = palette(fill.fgColor);
     if (bg) st.bg = { rgb: bg };
   }
 
@@ -130,7 +133,7 @@ function cellToUniverStyle(cell: ExcelJS.Cell): IStyleData | undefined {
   else if (align?.vertical === "bottom") st.vt = V_BOTTOM;
   if (align?.wrapText) st.tb = WRAP_WRAP;
 
-  const borders = cellToUniverBorders(cell);
+  const borders = cellToUniverBorders(cell, palette);
   if (borders) st.bd = borders;
 
   const nf = cell.numFmt;
@@ -138,7 +141,7 @@ function cellToUniverStyle(cell: ExcelJS.Cell): IStyleData | undefined {
   return Object.keys(st).length ? st : undefined;
 }
 
-function cellToUniverBorders(cell: ExcelJS.Cell): IStyleData["bd"] | undefined {
+function cellToUniverBorders(cell: ExcelJS.Cell, palette: Palette): IStyleData["bd"] | undefined {
   const src = cell.border;
   if (!src) return undefined;
   const bd: Record<string, { s: number; cl: { rgb: string } }> = {};
@@ -147,7 +150,7 @@ function cellToUniverBorders(cell: ExcelJS.Cell): IStyleData["bd"] | undefined {
     if (!side?.style) continue;
     const s = BORDER_TO_UNIVER[side.style] ?? B_THIN;
     if (s === B_NONE) continue;
-    bd[edge.univer] = { s, cl: { rgb: argbToHex(side.color?.argb) ?? "#000000" } };
+    bd[edge.univer] = { s, cl: { rgb: palette(side.color) ?? BLACK } };
   }
   return Object.keys(bd).length ? bd : undefined;
 }
@@ -156,11 +159,15 @@ function dateToExcelSerial(d: Date): number {
   return 25569 + d.getTime() / (24 * 3600 * 1000);
 }
 
-function richTextToUniver(cell: ExcelJS.Cell, richText: ExcelJS.RichText[]): Pick<ICellData, "v" | "p"> {
-  const cellStyle = cellFontToStyle(cell);
+function richTextToUniver(
+  cell: ExcelJS.Cell,
+  richText: ExcelJS.RichText[],
+  palette: Palette,
+): Pick<ICellData, "v" | "p"> {
+  const cellStyle = cellFontToStyle(cell, palette);
   const runs = richText.map(({ text, font }) => {
     if (!font) return { text, style: cellStyle };
-    const style = fontToStyle(font);
+    const style = fontToStyle(font, palette);
     if (!cellStyle.ff && style.ff === DEFAULT_FONT.name) delete style.ff;
     if (!cellStyle.fs && style.fs === DEFAULT_FONT.size) delete style.fs;
     return { text, style };
@@ -172,6 +179,7 @@ function richTextToUniver(cell: ExcelJS.Cell, richText: ExcelJS.RichText[]): Pic
 
 function cellValueToUniver(
   cell: ExcelJS.Cell,
+  palette: Palette,
   v: ExcelJS.CellValue = cell.value,
 ): Pick<ICellData, "v" | "t" | "f" | "p"> {
   if (v == null) return {};
@@ -184,14 +192,14 @@ function cellValueToUniver(
       return out;
     }
     if ("richText" in v && Array.isArray(v.richText)) {
-      return richTextToUniver(cell, v.richText);
+      return richTextToUniver(cell, v.richText, palette);
     }
-    if ("text" in v) return cellValueToUniver(cell, v.text ?? null);
+    if ("text" in v) return cellValueToUniver(cell, palette, v.text ?? null);
     if ("hyperlink" in v) return { v: String((v as { hyperlink: unknown }).hyperlink) };
     if (v instanceof Date) return { v: dateToExcelSerial(v) };
     return {};
   }
-  return typeof v === "string" ? richTextToUniver(cell, [{ text: v }]) : univerValue(v);
+  return typeof v === "string" ? richTextToUniver(cell, [{ text: v }], palette) : univerValue(v);
 }
 
 export async function parse(bytes: ArrayBuffer): Promise<ParseResult> {
@@ -199,6 +207,7 @@ export async function parse(bytes: ArrayBuffer): Promise<ParseResult> {
   const ExcelJSLib = await loadExcelJS();
   const wb = new ExcelJSLib.Workbook();
   await wb.xlsx.load(inspected.bytes);
+  const palette = readPalette(inspected.palette);
 
   const sheets: Record<string, Partial<IWorksheetData>> = {};
   const sheetOrder: string[] = [];
@@ -220,8 +229,8 @@ export async function parse(bytes: ArrayBuffer): Promise<ParseResult> {
         }
         const r = rowNumber - 1;
         const c = colNumber - 1;
-        const uc: ICellData = { ...cellValueToUniver(cell) };
-        const style = cellToUniverStyle(cell);
+        const uc: ICellData = { ...cellValueToUniver(cell, palette) };
+        const style = cellToUniverStyle(cell, palette);
         if (style) uc.s = style;
         if (uc.v !== undefined || uc.p !== undefined || uc.f !== undefined || uc.s !== undefined) {
           (cellData[r] ||= {})[c] = uc;

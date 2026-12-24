@@ -7,7 +7,7 @@ tags: [sheets]
 
 # Sheets, what a save still loses
 
-Promoted on 2026-12-24 to [task 43](../briefs/todo/43-sheets-keeps-excels-theme-colours.md), [task
+Promoted on 2026-12-24 to [task 43](../briefs/done/43-sheets-keeps-excels-theme-colours.md), [task
 44](../briefs/todo/44-sheets-keeps-error-values-and-the-look-of-empty-cells.md), [task
 45](../briefs/todo/45-a-csv-number-is-saved-as-it-was-written.md), [task
 46](../briefs/todo/46-sheets-keeps-default-heights-groups-and-very-hidden-sheets.md), [task

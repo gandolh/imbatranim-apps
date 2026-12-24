@@ -58,9 +58,16 @@ heights. A row with a height in the file keeps it.
 
 Still lost on opening, found 2026-12-23: an error that no formula made (`#N/A`
 typed as a value), the format, fill and border of an empty cell, a formula in a
-cell with a link (ExcelJS keeps only its last value), theme colours, and the
-spilled cells of an array formula, which Univer doesn't put in its snapshot. In
-a CSV, `+5` opens as the number 5.
+cell with a link (ExcelJS keeps only its last value), and the spilled cells of
+an array formula, which Univer doesn't put in its snapshot. In a CSV, `+5`
+opens as the number 5.
+
+**Colours** (2026-12-24). `engine/palette.ts` finds a colour of the theme by its
+number and tint in the file's own `theme1.xml`, and a numbered one in the file's
+`indexedColors` or the format's list. The save writes RGB, so a workbook whose
+theme is changed later in Excel keeps the old colours in these cells. A font in
+the theme's first dark colour says nothing when that is black: every ordinary
+cell has it, and each would carry a style.
 
 ## The names of newer functions
 

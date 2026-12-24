@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import ExcelJS from "exceljs";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import type { IWorkbookData } from "@univerjs/presets";
 import { parse, serialize } from "./xlsxMapping";
@@ -292,8 +294,106 @@ describe("the styles Univer can set now survive a save", () => {
   });
 });
 
+type SheetColor = { argb?: string; theme?: number; tint?: number; indexed?: number };
+const color = (from: SheetColor) => from as Partial<ExcelJS.Color>;
+const solid = (from: SheetColor): ExcelJS.Fill => ({ type: "pattern", pattern: "solid", fgColor: color(from) });
+const WHITE = { theme: 0 };
+const ACCENT = { theme: 4 };
+const LIGHT = { theme: 4, tint: 0.7999816888943144 };
+const DARK = { theme: 5, tint: -0.249977111117893 };
+
+async function paletteWorkbookBytes({ note }: { note?: string } = {}): Promise<ArrayBuffer> {
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet("Palette");
+  ws.getCell("A1").value = "Header";
+  ws.getCell("A1").font = { bold: true, name: "Calibri", size: 11, color: color(WHITE) };
+  ws.getCell("A1").fill = solid(ACCENT);
+  ws.getCell("B1").value = "Light";
+  ws.getCell("B1").fill = solid(LIGHT);
+  ws.getCell("C1").value = "Lines";
+  ws.getCell("C1").border = {
+    top: { style: "thin", color: color(DARK) },
+    bottom: { style: "thin", color: color({ indexed: 64 }) },
+  };
+  ws.getCell("D1").value = { richText: [{ text: "a " }, { text: "run", font: { bold: true, color: color(DARK) } }] };
+  ws.getCell("E1").value = "Numbered";
+  ws.getCell("E1").fill = solid({ indexed: 13 });
+  if (note) ws.getCell("E1").note = note;
+  return wb.xlsx.writeBuffer();
+}
+
+function editedPart(bytes: ArrayBuffer, part: string, edit: (xml: string) => string): ArrayBuffer {
+  const files = unzipSync(new Uint8Array(bytes));
+  files[part] = strToU8(edit(strFromU8(files[part])));
+  return zipSync(files).slice().buffer;
+}
+
+describe("the colours Excel takes from its palette", () => {
+  it("are read, for the text, the fill, a border and a run of rich text", async () => {
+    const { workbook } = await parse(await paletteWorkbookBytes());
+    expect(cell(workbook, 0, 0, 0)?.s).toMatchObject({ bl: 1, cl: { rgb: "#FFFFFF" }, bg: { rgb: "#4F81BD" } });
+    expect(cell(workbook, 0, 0, 1)?.s).toMatchObject({ bg: { rgb: "#DCE6F1" } });
+    expect(cell(workbook, 0, 0, 2)?.s).toMatchObject({
+      bd: { t: { cl: { rgb: "#963634" } }, b: { cl: { rgb: "#000000" } } },
+    });
+    expect(cell(workbook, 0, 0, 3)?.p?.body?.textRuns).toEqual([
+      { st: 2, ed: 5, ts: { bl: 1, cl: { rgb: "#963634" } } },
+    ]);
+    expect(cell(workbook, 0, 0, 4)?.s).toMatchObject({ bg: { rgb: "#FFFF00" } });
+  });
+
+  it("are in the saved file as RGB", async () => {
+    const { workbook } = await parse(await paletteWorkbookBytes());
+    const saved = new ExcelJS.Workbook();
+    await saved.xlsx.load(await serialize(workbook as IWorkbookData));
+    const [ws] = saved.worksheets;
+    expect(ws.getCell("A1").font.color).toEqual({ argb: "FFFFFFFF" });
+    expect(ws.getCell("A1").fill).toMatchObject({ pattern: "solid", fgColor: { argb: "FF4F81BD" } });
+    expect(ws.getCell("C1").border.top).toEqual({ style: "thin", color: { argb: "FF963634" } });
+    expect(ws.getCell("D1").value).toMatchObject({
+      richText: [{ text: "a " }, { text: "run", font: { color: { argb: "FF963634" } } }],
+    });
+    expect(ws.getCell("E1").fill).toMatchObject({ fgColor: { argb: "FFFFFF00" } });
+  });
+
+  it.each([
+    ["", {}],
+    [", in a file with a comment", { note: "a comment is taken out before the file is read" }],
+  ])("come from the file's own theme and its own list of numbered ones%s", async (_file, options) => {
+    const themed = editedPart(await paletteWorkbookBytes(options), "xl/theme/theme1.xml", (xml) =>
+      xml.replace("4F81BD", "5B9BD5"),
+    );
+    const own = editedPart(themed, "xl/styles.xml", (xml) => {
+      const list = Array.from({ length: 14 }, () => '<rgbColor rgb="00123456"/>').join("");
+      return xml.replace("</styleSheet>", `<colors><indexedColors>${list}</indexedColors></colors></styleSheet>`);
+    });
+    const { workbook } = await parse(own);
+    expect(cell(workbook, 0, 0, 1)?.s).toMatchObject({ bg: { rgb: "#DDEBF7" } });
+    expect(cell(workbook, 0, 0, 4)?.s).toMatchObject({ bg: { rgb: "#123456" } });
+  });
+
+  it("say nothing of the black that every ordinary cell has, and something of a theme's own dark", async () => {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet("Plain");
+    const ordinary = { name: "Calibri", size: 11, family: 2, scheme: "minor" as const, color: color({ theme: 1 }) };
+    ws.getCell("A1").value = 1;
+    ws.getCell("A1").font = ordinary;
+    ws.getCell("B1").value = "x";
+    ws.getCell("B1").font = { ...ordinary, bold: true };
+    ws.getCell("C1").value = "grey";
+    ws.getCell("C1").font = { ...ordinary, color: color({ theme: 1, tint: 0.499984740745262 }) };
+    const bytes = await wb.xlsx.writeBuffer();
+    const { workbook } = await parse(bytes);
+    expect(cell(workbook, 0, 0, 0)).toEqual({ v: 1 });
+    expect(cell(workbook, 0, 0, 1)?.s).toEqual({ bl: 1, ff: "Calibri", fs: 11 });
+    expect(cell(workbook, 0, 0, 2)?.s).toMatchObject({ cl: { rgb: "#7F7F7F" } });
+
+    const navy = editedPart(bytes, "xl/theme/theme1.xml", (xml) => xml.replace('lastClr="000000"', 'lastClr="102040"'));
+    expect(cell((await parse(navy)).workbook, 0, 0, 1)?.s).toMatchObject({ cl: { rgb: "#102040" } });
+  });
+});
+
 async function dateWorkbookBytes(when: Date, numFmt: string): Promise<ArrayBuffer> {
-  const ExcelJS = (await import("exceljs")).default;
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Dates");
   const c = ws.getCell("A1");

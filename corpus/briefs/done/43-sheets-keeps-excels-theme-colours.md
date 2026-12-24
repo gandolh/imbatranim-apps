@@ -81,3 +81,36 @@ All settled. None is open.
   from before the change and one from after it, both read with openpyxl, differ only in colours.
 - One capture in a browser of the file from step 1, looked at in light and in dark: the header is readable in both.
 - `npm run check` exits 0.
+
+## Outcome
+
+Built 2026-12-24, in the commit whose subject ends in (brief 43). `engine/palette.ts` turns a theme colour with its tint, a
+numbered colour or an RGB one into RGB, and `xlsxMapping.ts` asks it for the font, the fill, the border and a run.
+`inspectXlsx` hands out the theme's XML and the styles' XML, whether or not it takes parts out of the file.
+
+Decided while building:
+
+- A black dark 1 stays unsaid whatever its tint, since a darker black is the same black.
+- A theme colour written in a way other than RGB or a system colour, `prstClr` for one, counts as not found.
+
+**Tests.** 20 failed first, against a reader of RGB alone. 17 rules were broken once each and caught; one of them, the
+palette of a file that also has parts taken out, was missed at first and got its test.
+
+**Read back with openpyxl,** two invented workbooks saved by the code from before and by this one:
+
+- One with values, formulas, formats, widths, heights, merges and hidden parts, its colours all in RGB: nothing differs, and
+  every part is the same byte for byte but the time in `docProps/core.xml`.
+- One with theme and numbered colours: 68 of 82 facts differ, each a colour. White on 4F81BD in the header, DCE6F1 and
+  366092 for the tints, 963634 for the border and the run, D9D9D9 for the tinted white, FFFF00 for number 13. The numbers 8
+  to 63 equal openpyxl's `COLOR_INDEX`; 64 and 65 stay without a fill.
+
+**In a browser** the header is readable in light and in dark. In dark, Univer turns the colours round itself: black text on
+the accent.
+
+A tinted grey is computed from its one value, as decided. For Excel's 2013 grey accent that may be one step off; no Excel was
+at hand to look.
+
+**Checks run:** `npm run check:fast` and the tests of `apps/sheets`. The full `npm run check` runs once for this run's
+tasks, at its end; the last one's outcome has the result.
+**Checks skipped:** a walk in the OS; Excel, which wasn't at hand.
+**Owner steps:** the apps' release.

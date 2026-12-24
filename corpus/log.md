@@ -910,7 +910,7 @@ code before it became a brief. Nothing was built.
   without a label: Git GUI's Stash dialog takes an empty label, as git does.
 - [Task 42](briefs/todo/42-a-test-fails-when-its-button-cannot-be-pressed.md), A test fails when its button can't be
   pressed: the tests' click helper throws on a disabled button, and no test clicks through a question mark any more.
-- [Task 43](briefs/todo/43-sheets-keeps-excels-theme-colours.md), Sheets keeps Excel's theme colours: colours that a
+- [Task 43](briefs/done/43-sheets-keeps-excels-theme-colours.md), Sheets keeps Excel's theme colours: colours that a
   workbook takes from its theme or from Excel's numbered palette are shown and saved.
 - [Task 44](briefs/todo/44-sheets-keeps-error-values-and-the-look-of-empty-cells.md), Sheets keeps error values and
   the look of empty cells: an error typed as a value, a fill or border on an empty cell and the borders of a merged
@@ -944,3 +944,7 @@ to 52 were written. In [the todo](todos/sheets-what-a-save-drops-without-a-word.
 ## [2026-12-24] done | Task 49: Newer Excel functions compute, and are saved by Excel's names
 
 XLOOKUP, STDEV.S and the other functions that Excel stores with a prefix compute in Sheets, and a save writes the prefix back. Before, an edit turned their results into `#NAME?`, in the file too. `engine/functionNames.ts` has the list. See [the brief](briefs/done/49-newer-excel-functions-compute-and-are-saved-by-excels-names.md).
+
+## [2026-12-24] done | Task 43: Sheets keeps Excel's theme colours
+
+A colour that a workbook takes from its theme or from Excel's numbered palette is shown in Sheets and saved as RGB, for text, fills, borders and runs. Before, a header's fill and its white text were gone on opening and in the saved file. `engine/palette.ts` computes the tints as Excel's palette shows them. See [the brief](briefs/done/43-sheets-keeps-excels-theme-colours.md).
