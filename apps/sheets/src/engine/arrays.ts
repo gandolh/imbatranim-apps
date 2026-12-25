@@ -2,7 +2,7 @@ import type { ICellData, IWorkbookData } from "@univerjs/presets";
 import { textRuns } from "./cellText";
 import { parseRange, rangeName, type CellRange } from "./extent";
 
-type Rows<T> = Record<number, Record<number, T>>;
+export type Rows<T> = Record<number, Record<number, T>>;
 type Units<T> = Record<string, Record<string, Rows<T>>>;
 type SpilledValue = Pick<ICellData, "v" | "t">;
 
@@ -15,7 +15,7 @@ const NUMBER = 2;
 const SPILL = "#SPILL!";
 const ERROR = /^#(?:N\/A|DIV\/0!|[A-Z]+[!?])$/;
 
-function* cellsIn<T>(rows: Rows<T>, { startRow, startColumn, endRow, endColumn }: CellRange) {
+export function* cellsIn<T>(rows: Rows<T>, { startRow, startColumn, endRow, endColumn }: CellRange) {
   for (let row = startRow; row <= endRow; row++) {
     for (const [key, cell] of Object.entries(rows[row] ?? {})) {
       const column = Number(key);

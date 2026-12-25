@@ -118,12 +118,19 @@ type ReadPart = (name: string) => string | undefined;
 
 const XML_ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
 
-function attribute(tag: string, name: string): string | undefined {
-  const value = new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1];
-  return value?.replace(/&(\w+);/g, (entity, word: string) => XML_ENTITIES[word] ?? entity);
+function numberedSign(entity: string, digits: string): string {
+  const code = digits.startsWith("x") ? parseInt(digits.slice(1), 16) : Number(digits);
+  return code <= 0x10ffff ? String.fromCodePoint(code) : entity;
 }
 
-function sheetParts(read: ReadPart): Map<string, string> {
+export function attribute(tag: string, name: string): string | undefined {
+  const value = new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1];
+  return value?.replace(/&(?:#(\d+|x[\da-fA-F]+)|(\w+));/g, (entity, digits: string | undefined, word: string) =>
+    digits ? numberedSign(entity, digits) : (XML_ENTITIES[word] ?? entity),
+  );
+}
+
+export function sheetParts(read: ReadPart): Map<string, string> {
   const targets = new Map<string | undefined, string>();
   for (const [tag] of (read("xl/_rels/workbook.xml.rels") ?? "").matchAll(/<Relationship\s[^>]*>/g)) {
     const target = attribute(tag, "Target") ?? "";
@@ -147,12 +154,28 @@ function sheetsWithOwnRowHeight(read: ReadPart): Set<string> {
 // ExcelJS turns a cell with a link into one of a kind of its own, and drops the cell's formula.
 const LINKS = /<hyperlinks\b[^>]*>[\s\S]*?<\/hyperlinks>/;
 
+export type LinkParts = { hyperlinks: string; relationships: string };
+
+export function relationshipsPart(part: string): string {
+  return part.replace(/[^/]+$/, (file) => `_rels/${file}.rels`);
+}
+
+function sheetLinks(read: ReadPart): Map<string, LinkParts> {
+  const links = new Map<string, LinkParts>();
+  for (const [name, part] of sheetParts(read)) {
+    const hyperlinks = LINKS.exec(read(part) ?? "")?.[0];
+    if (hyperlinks) links.set(name, { hyperlinks, relationships: read(relationshipsPart(part)) ?? "" });
+  }
+  return links;
+}
+
 export type InspectResult = {
   lossy: LossyFeature[];
   bytes: ArrayBuffer;
   stripped: string[];
   palette: PaletteParts;
   ownRowHeights: ReadonlySet<string>;
+  links: ReadonlyMap<string, LinkParts>;
 };
 
 export async function inspectXlsx(bytes: ArrayBuffer): Promise<InspectResult> {
@@ -162,7 +185,7 @@ export async function inspectXlsx(bytes: ArrayBuffer): Promise<InspectResult> {
   try {
     files = unzipSync(new Uint8Array(bytes));
   } catch {
-    return { lossy: [], bytes, stripped: [], palette: {}, ownRowHeights: new Set() };
+    return { lossy: [], bytes, stripped: [], palette: {}, ownRowHeights: new Set(), links: new Map() };
   }
 
   const lossy = detect(files, strFromU8);
@@ -171,7 +194,7 @@ export async function inspectXlsx(bytes: ArrayBuffer): Promise<InspectResult> {
   const ownRowHeights = sheetsWithOwnRowHeight(text);
   const stripped = Object.keys(files).filter(isStripped);
   if (stripped.length === 0 && !lossy.includes("hyperlinks")) {
-    return { lossy, bytes, stripped: [], palette, ownRowHeights };
+    return { lossy, bytes, stripped: [], palette, ownRowHeights, links: new Map() };
   }
 
   const kept: Record<string, Uint8Array> = {};
@@ -214,6 +237,7 @@ export async function inspectXlsx(bytes: ArrayBuffer): Promise<InspectResult> {
     stripped,
     palette,
     ownRowHeights,
+    links: sheetLinks(text),
   };
 }
 

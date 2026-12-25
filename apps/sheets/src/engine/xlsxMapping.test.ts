@@ -288,7 +288,8 @@ describe("opening a cell with a link", () => {
   };
 
   it("reads what the cell holds as in any other cell", async () => {
-    expect(await openedCell(link("the page"))).toEqual({ v: "the page" });
+    const custom = { link: { address: "https://example.test/a" } };
+    expect(await openedCell(link("the page"))).toEqual({ v: "the page", custom });
     const rich = await openedCell(link({ richText: [{ text: "the " }, { text: "page", font: { bold: true } }] }));
     expect(rich?.p?.body?.dataStream).toBe("the page\r\n");
     expect(rich?.p?.body?.textRuns).toEqual([{ st: 4, ed: 8, ts: { bl: 1 } }]);

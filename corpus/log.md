@@ -931,7 +931,7 @@ code before it became a brief. Nothing was built.
 - [Task 50](briefs/done/50-an-array-formula-stays-an-array-formula.md), An array formula stays an array formula: an
   array formula from Excel recomputes in Sheets instead of turning into #SPILL!, and is saved with its range and
   values.
-- [Task 51](briefs/todo/51-a-link-stays-on-its-cell-through-a-save.md), A link stays on its cell through a save: web
+- [Task 51](briefs/done/51-a-link-stays-on-its-cell-through-a-save.md), A link stays on its cell through a save: web
   links, places in the workbook and their tips stay on their cells when Sheets saves.
 - [Task 52](briefs/todo/52-the-sheets-warning-no-longer-names-links.md), waits for its drawing, The Sheets warning
   no longer names links: Sheets no longer warns that hyperlinks will be lost, because a save keeps them.
@@ -1009,3 +1009,7 @@ In Git GUI, a branch picked from the list of the repository before is no longer 
 ## [2026-12-25] done | Task 50: An array formula stays an array formula
 
 In Sheets, a workbook with an array formula no longer turns to `#SPILL!` at the first change, and a save keeps the array, its range and every value. What a save keeps moved from [sheets-app.md](wiki/sheets-app.md) to [sheets-save.md](wiki/sheets-save.md). See [the brief](briefs/done/50-an-array-formula-stays-an-array-formula.md).
+
+## [2026-12-25] done | Task 51: A link stays on its cell through a save
+
+In Sheets, a save keeps every link with its address, its place and its tip, on the cell it was on. Nothing shows it yet, and the warning still names links until [task 52](briefs/todo/52-the-sheets-warning-no-longer-names-links.md). See [the brief](briefs/done/51-a-link-stays-on-its-cell-through-a-save.md).

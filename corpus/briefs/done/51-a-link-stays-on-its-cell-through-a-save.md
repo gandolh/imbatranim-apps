@@ -75,3 +75,38 @@ All settled. None is open.
 - On a copy of an invented workbook without links, a save from before the change and one from after it have the same
   parts, byte for byte.
 - `npm run check` exits 0.
+
+## Outcome
+
+Built 2026-12-25, in the commit whose subject ends in (brief 51). The links are in `apps/sheets/src/engine/links.ts`:
+`attachLinks` on opening, `writeLinks` on the finished file.
+
+- `inspectXlsx` hands out each sheet's `hyperlinks` element and its relationships, in the step that takes them out for
+  ExcelJS. `attribute` in `xlsxScan.ts` now reads numbered signs (`&#39;`) too, which other programs write.
+- An address is read out of the XML's escapes and put back into them once. Tested with `&`, with quotes and with an address
+  that has `&amp;` in it as its own text. One with a sign that no file can hold is left out.
+- An address that several cells share is one entry in the relationships.
+- A sheet gets 65,530 links at most, Excel's limit. More than that can only come from a link over a very long range, which
+  is written as one link a cell; Excel would offer to repair such a file.
+
+**Walked** in a browser, on a copy of the code, with a file from openpyxl (a web link with a tip, one with a place, one to
+another sheet, a mail address, one over three cells, one on a number, one on a formula, one with `&` and quotes, one escaped
+before): new words typed in one cell, another cleared, a row added above, saved, opened again, saved again. Read with
+openpyxl after both saves, every link was on its cell with address, place and tip, the cleared cell had none, and the
+formula was a formula. ExcelJS opened both files. **No Excel was at hand.**
+
+**5,000 links:** a save takes 451 ms with them and 226 ms without (the middle one of seven each, with an address and a tip
+of its own in each link).
+
+**Before and after.** An invented workbook without links, saved by the code before and after, straight and through Univer:
+63 facts read by openpyxl, none different, and every part byte for byte the same but `docProps/core.xml`, which has the
+time. The same for the workbook with array formulas from task 50.
+
+**Tests.** 22 new ones, 20 of which failed first against a stub; the other two hold what a stub does as well. 24 rules were
+taken out or loosened one at a time, and each made a test fail. Six tests from before rested on a link being lost and
+were changed to expect it on its cell and in the saved file: five in `fidelity.test.ts`, one in `xlsxMapping.test.ts`.
+
+**Checks run:** the full `npm run check`, exit 0, over tasks 53, 50 and 51 together (typecheck, lint, format, conventions,
+tests), after the last change to the code.
+**Checks skipped:** Excel; a walk in the OS.
+**Owner steps:** the apps' release, then the OS's next pin.

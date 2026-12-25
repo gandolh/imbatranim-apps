@@ -9,8 +9,9 @@ import type {
 } from "@univerjs/presets";
 import { cellValue, hasLines, resolveStyle, textRuns, toDocument, univerValue } from "./cellText";
 import { inspectXlsx, type LossyFeature } from "./xlsxScan";
-import { parseRange, SheetExtents } from "./extent";
+import { parseRange, rangeName, SheetExtents } from "./extent";
 import { fromExcelNames, toExcelNames } from "./functionNames";
+import { attachLinks, writeLinks, type CellLink, type LinkedCell } from "./links";
 import { readPalette, type Palette, type PaletteColor } from "./palette";
 import { Merges, readLayout, sheetState, writeLayout } from "./sheetLayout";
 
@@ -252,6 +253,9 @@ export async function parse(bytes: ArrayBuffer): Promise<ParseResult> {
       }
     }
 
+    const links = inspected.links.get(ws.name);
+    if (links) attachLinks(cellData, links);
+
     const mergeData = merges.ranges();
     for (const { endRow, endColumn } of mergeData) extents.include(ws.name, endRow, endColumn);
     sheets[id] = { id, name: ws.name, cellData, mergeData, hidden: ws.state === "visible" ? 0 : 1 };
@@ -374,11 +378,13 @@ function univerToExcelBorders(bd: IStyleData["bd"]): Partial<ExcelJS.Borders> | 
 export async function serialize(snapshot: IWorkbookData): Promise<ArrayBuffer> {
   const ExcelJSLib = await loadExcelJS();
   const wb = new ExcelJSLib.Workbook();
+  const links = new Map<string, LinkedCell[]>();
 
   for (const sheetId of snapshot.sheetOrder) {
     const sd = snapshot.sheets[sheetId];
     if (!sd) continue;
     const ws = wb.addWorksheet(sd.name || sheetId, { state: sheetState(sd) });
+    const linkedCells: LinkedCell[] = [];
     const cellData = sd.cellData ?? {};
     for (const rowKey of Object.keys(cellData)) {
       const r = Number(rowKey);
@@ -406,8 +412,13 @@ export async function serialize(snapshot: IWorkbookData): Promise<ArrayBuffer> {
         } else if (value !== undefined && value !== null) {
           cell.value = value;
         }
+        const link = uc.custom?.link as CellLink | undefined;
+        if (link && cell.value !== null && cell.value !== "") {
+          linkedCells.push({ ref: rangeName({ startRow: r, startColumn: c, endRow: r, endColumn: c }), link });
+        }
       }
     }
+    if (linkedCells.length > 0) links.set(ws.name, linkedCells);
     writeLayout(ws, sd);
   }
   const activeTab = wb.worksheets.findIndex((ws) => ws.state === "visible");
@@ -416,5 +427,5 @@ export async function serialize(snapshot: IWorkbookData): Promise<ArrayBuffer> {
   }
 
   const written: ArrayBuffer | Uint8Array = await wb.xlsx.writeBuffer();
-  return written instanceof ArrayBuffer ? written : new Uint8Array(written).buffer;
+  return writeLinks(written instanceof ArrayBuffer ? written : new Uint8Array(written).buffer, links);
 }

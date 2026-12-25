@@ -45,10 +45,24 @@ kept and counts for the sheet's size. Of a merged cell's other cells it takes th
 border only: Excel keeps the merge's right and bottom border there, and Univer
 draws it from there.
 
-**A cell with a link** (2026-12-25). ExcelJS makes such a cell one of a kind of
-its own and drops its formula. `inspectXlsx` takes the links out of each sheet
-before ExcelJS reads the file, after the scan for the warning, so the cell opens
-as any other. The address is still lost.
+**A cell with a link** (2026-12-25, `engine/links.ts`). ExcelJS makes such a cell
+one of a kind of its own, drops its formula, and reads the address only. So
+`inspectXlsx` takes the links out of each sheet before ExcelJS reads the file,
+and hands out the element and the sheet's relationships as they are.
+
+- A link sits in its cell's `custom` field as `link`: `address`, `place` (a cell
+  of the workbook, or the part of a page) and `tip`. It stays when a person types
+  new words, moves with its row, and goes when the cell is cleared. A link over a
+  range goes on each cell of it that the file has.
+- They are written after ExcelJS has made the file: the package is opened once
+  more, `hyperlinks` goes in its place in the sheet's XML (the format has a fixed
+  order, and Excel refuses a file with another one), and the relationships get one
+  entry for each address. A workbook without links isn't opened again.
+- A cell without a value gets none, as nobody sees a link in Sheets. A sheet gets
+  65,530 at most, which is Excel's limit.
+- An address is read out of the XML's escapes and put back into them, once each.
+  One with a sign that no file can hold is left out.
+- Nothing shows a link, and the warning on opening still says they are lost.
 
 **An array formula** (2026-12-25, `engine/arrays.ts`) is one formula that fills
 several cells. Univer keeps those values beside the workbook and not in it, so
@@ -124,6 +138,7 @@ columns, merges and frozen panes; `xlsxMapping.ts` hides the sheets
 | a sheet | `summaryBelow`, `summaryRight` | `false` when a group's summary is on the other side |
 | a cell | `error` | its word is an error, see above |
 | a cell of a CSV | `written` | the number's own characters in the file |
+| a cell | `link` | the address, the place and the tip of its link |
 
 A cell's `ref` is Univer's own field, see the array formula above.
 

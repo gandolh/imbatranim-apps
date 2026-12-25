@@ -156,6 +156,8 @@ Brief 53 (2026-12-25): Git GUI sends a branch name only to the repository whose 
 
 Brief 50 (2026-12-25): Sheets computes a file's array formulas and saves them as arrays, with every value ([sheets-save.md](sheets-save.md)). Reaches the OS with its next pin.
 
+Brief 51 (2026-12-25): Sheets keeps links through a save ([sheets-save.md](sheets-save.md)); the warning on opening still says they are lost, until brief 52. Reaches the OS with its next pin.
+
 Open todos are in [todos/](../todos/).
 
 Test files for the walks: [test-files.md](test-files.md).

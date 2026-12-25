@@ -3,7 +3,7 @@ import { join } from "node:path";
 import ExcelJS from "exceljs";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
-import type { IWorkbookData } from "@univerjs/presets";
+import type { ICellData, IWorkbookData } from "@univerjs/presets";
 import { parse, serialize } from "./xlsxMapping";
 import { inspectXlsx, lossyWarning, scanXlsx, type LossyFeature } from "./xlsxScan";
 
@@ -39,10 +39,10 @@ describe("scanXlsx — what the fixture actually contains", () => {
     expect(found).toContain("definedNames");
   });
 
-  it("reports nothing for a workbook the bridge can carry whole", async () => {
+  it("reports only the links of a workbook that Sheets saved, since those it keeps", async () => {
     const { workbook } = await parse(fixtureBytes());
     const out = await serialize(workbook as IWorkbookData);
-    expect(await scanXlsx(out)).toEqual([]);
+    expect(await scanXlsx(out)).toEqual(["hyperlinks"]);
   });
 
   it("returns nothing rather than throwing on bytes that are not a zip", async () => {
@@ -122,14 +122,15 @@ describe("the round-trip — the layout", () => {
 });
 
 describe("the round-trip — what is lost, and is therefore warned about", () => {
-  it("loses every feature the scan reports, and the scan reports every loss", async () => {
+  it("loses every feature the scan reports but the links, and the scan reports every loss", async () => {
     const before = await scanXlsx(fixtureBytes());
     const { workbook } = await parse(fixtureBytes());
     const out = await serialize(workbook as IWorkbookData);
     const after = await scanXlsx(out);
 
-    expect(before.length).toBeGreaterThan(0);
-    for (const feature of before) expect(after).not.toContain(feature);
+    expect(before.length).toBeGreaterThan(1);
+    expect(before).toContain("hyperlinks");
+    expect(after).toEqual(["hyperlinks"]);
   });
 
   it("does not smear a merged value across the cells it spanned", async () => {
@@ -194,6 +195,11 @@ describe("inspectXlsx — the parts ExcelJS cannot be handed", () => {
 
   it("is byte-stable for a workbook that needs no stripping", async () => {
     const { workbook } = await parse(fixtureBytes());
+    for (const sheet of Object.values(workbook.sheets ?? {})) {
+      for (const row of Object.values(sheet.cellData ?? {})) {
+        for (const linked of Object.values(row as Record<string, ICellData>)) delete linked.custom;
+      }
+    }
     const clean = await serialize(workbook as IWorkbookData);
     const { bytes, stripped } = await inspectXlsx(clean);
     expect(stripped).toEqual([]);
@@ -416,24 +422,28 @@ async function linkedWorkbookBytes(): Promise<ArrayBuffer> {
 }
 
 describe("a cell with a link", () => {
+  const linkTo = (i: number) => ({ custom: { link: { address: `https://example.test/${i}` } } });
+
   it("opens with its formula, and any other value as in a cell without one", async () => {
     const { workbook } = await parse(await linkedWorkbookBytes());
     expect([0, 1, 2, 3].map((row) => cell(workbook, 0, row, 0))).toEqual([
-      { f: "=1+1", v: 2 },
-      { f: "=B1*2" },
-      { v: "the page", s: { ul: { s: 1 }, ff: "Calibri", fs: 11 } },
-      { v: 42 },
+      { f: "=1+1", v: 2, ...linkTo(0) },
+      { f: "=B1*2", ...linkTo(1) },
+      { v: "the page", s: { ul: { s: 1 }, ff: "Calibri", fs: 11 }, ...linkTo(2) },
+      { v: 42, ...linkTo(3) },
     ]);
     expect(cell(workbook, 0, 4, 0)).toMatchObject({ v: 45306 });
     expect(cell(workbook, 0, 5, 0)?.p?.body?.textRuns).toEqual([{ st: 4, ed: 10, ts: { bl: 1 } }]);
   });
 
-  it("is saved with its formula", async () => {
+  it("is saved with its formula and its link", async () => {
     const { workbook } = await parse(await linkedWorkbookBytes());
-    const saved = new ExcelJS.Workbook();
-    await saved.xlsx.load(await serialize(workbook as IWorkbookData));
-    expect(saved.worksheets[0].getCell("A1").value).toEqual({ formula: "1+1", result: 2 });
-    expect(saved.worksheets[0].getCell("A2").formula).toBe("B1*2");
+    const { workbook: saved } = await parse(await serialize(workbook as IWorkbookData));
+    expect(cell(saved, 0, 0, 0)).toEqual({ f: "=1+1", v: 2, ...linkTo(0) });
+    expect(cell(saved, 0, 1, 0)).toEqual({ f: "=B1*2", ...linkTo(1) });
+    expect([2, 3, 4, 5].map((row) => cell(saved, 0, row, 0)?.custom)).toEqual(
+      [2, 3, 4, 5].map((i) => linkTo(i).custom),
+    );
   });
 
   it("is still named in the warning, whose words are the same", async () => {

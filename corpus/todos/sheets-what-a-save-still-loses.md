@@ -15,7 +15,7 @@ Promoted on 2026-12-24 to [task 43](../briefs/done/43-sheets-keeps-excels-theme-
 48](../briefs/todo/48-the-sheets-warning-names-hidden-unused-rows.md) (drawing approved), [task
 49](../briefs/done/49-newer-excel-functions-compute-and-are-saved-by-excels-names.md), [task
 50](../briefs/done/50-an-array-formula-stays-an-array-formula.md), [task
-51](../briefs/todo/51-a-link-stays-on-its-cell-through-a-save.md) and [task
+51](../briefs/done/51-a-link-stays-on-its-cell-through-a-save.md) and [task
 52](../briefs/todo/52-the-sheets-warning-no-longer-names-links.md) (drawing approved).
 
 Briefs 36 and 38 made a save keep every cell as it is shown, and the layout. Their builders listed what is still lost
