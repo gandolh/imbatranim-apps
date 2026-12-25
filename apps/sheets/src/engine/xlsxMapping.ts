@@ -8,7 +8,7 @@ import type {
   IWorksheetData,
 } from "@univerjs/presets";
 import { cellValue, hasLines, resolveStyle, textRuns, toDocument, univerValue } from "./cellText";
-import { inspectXlsx, type LossyFeature } from "./xlsxScan";
+import { inReportOrder, inspectXlsx, type LossyFeature } from "./xlsxScan";
 import { parseRange, rangeName, SheetExtents } from "./extent";
 import { fromExcelNames, toExcelNames } from "./functionNames";
 import { attachLinks, writeLinks, type CellLink, type LinkedCell } from "./links";
@@ -229,6 +229,7 @@ export async function parse(bytes: ArrayBuffer): Promise<ParseResult> {
   const sheetOrder: string[] = [];
   const extents = new SheetExtents();
   const worksheets = new Map<string, ExcelJS.Worksheet>();
+  const lossy = [...inspected.lossy];
 
   wb.eachSheet((ws, sheetIndex) => {
     const id = `sheet-${sheetIndex}`;
@@ -256,7 +257,7 @@ export async function parse(bytes: ArrayBuffer): Promise<ParseResult> {
     }
 
     const links = inspected.links.get(ws.name);
-    if (links) attachLinks(cellData, links);
+    if (links && !attachLinks(cellData, links)) lossy.push("hyperlinks");
 
     const mergeData = merges.ranges();
     for (const { endRow, endColumn } of mergeData) extents.include(ws.name, endRow, endColumn);
@@ -276,7 +277,7 @@ export async function parse(bytes: ArrayBuffer): Promise<ParseResult> {
 
   return {
     workbook: { id: "imbatranim-sheets", name: "Workbook", sheetOrder, sheets },
-    lossy: inspected.lossy,
+    lossy: inReportOrder(lossy),
   };
 }
 

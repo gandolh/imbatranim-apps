@@ -1,5 +1,5 @@
 import type { ICellData } from "@univerjs/presets";
-import { cellsIn, type Rows } from "./arrays";
+import { cellsIn, hasContent, type Rows } from "./arrays";
 import { parseRange } from "./extent";
 import { attribute, relationshipsPart, sheetParts, type LinkParts } from "./xlsxScan";
 
@@ -25,19 +25,34 @@ function readable(text: string | undefined): string | undefined {
   return text && !NOT_IN_XML.test(text) ? text : undefined;
 }
 
-export function attachLinks(cells: Rows<ICellData>, { hyperlinks, relationships }: LinkParts): void {
+// Says whether a save keeps every link. It writes one on each cell with a value, and none on another cell.
+export function attachLinks(cells: Rows<ICellData>, { hyperlinks, relationships }: LinkParts): boolean {
   const addresses = new Map(
     tags(relationships, "Relationship").map((tag) => [attribute(tag, "Id"), attribute(tag, "Target")]),
   );
+  const attached: { link: CellLink; linked: ICellData[] }[] = [];
+  let isEachReadable = true;
   for (const tag of tags(hyperlinks, "hyperlink")) {
     const range = parseRange(attribute(tag, "ref") ?? "");
-    const address = readable(addresses.get(attribute(tag, "r:id")));
-    const place = readable(attribute(tag, "location"));
+    const target = addresses.get(attribute(tag, "r:id"));
+    const location = attribute(tag, "location");
+    const address = readable(target);
+    const place = readable(location);
     const tip = readable(attribute(tag, "tooltip"));
-    if (!range || (!address && !place)) continue;
+    if ((target && !address) || (location && !place)) isEachReadable = false;
+    if (!range || (!address && !place)) {
+      isEachReadable = false;
+      continue;
+    }
     const link: CellLink = { ...(address && { address }), ...(place && { place }), ...(tip && { tip }) };
-    for (const { cell } of cellsIn(cells, range)) cell.custom = { ...cell.custom, link };
+    const linked = [...cellsIn(cells, range)].map(({ cell }) => cell);
+    for (const cell of linked) cell.custom = { ...cell.custom, link };
+    attached.push({ link, linked: linked.filter(hasContent) });
   }
+  const isEachOnItsCells = attached.every(
+    ({ link, linked }) => linked.length > 0 && linked.every((cell) => cell.custom?.link === link),
+  );
+  return isEachReadable && isEachOnItsCells && attached.flatMap(({ linked }) => linked).length <= MOST_LINKS;
 }
 
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" };

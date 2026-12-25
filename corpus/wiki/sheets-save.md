@@ -62,7 +62,11 @@ and hands out the element and the sheet's relationships as they are.
   65,530 at most, which is Excel's limit.
 - An address is read out of the XML's escapes and put back into them, once each.
   One with a sign that no file can hold is left out.
-- Nothing shows a link, and the warning on opening still says they are lost.
+- Nothing shows a link. The warning on opening names them only when a save would
+  lose one, and that isn't known from the XML: `attachLinks` says whether every
+  link is kept. One is lost when no cell of its range has a value, when its
+  address or place can't be written, when a later link takes one of its cells,
+  and when the sheet has more than Excel's limit.
 
 **An array formula** (2026-12-25, `engine/arrays.ts`) is one formula that fills
 several cells. Univer keeps those values beside the workbook and not in it, so

@@ -156,13 +156,15 @@ Brief 53 (2026-12-25): Git GUI sends a branch name only to the repository whose 
 
 Brief 50 (2026-12-25): Sheets computes a file's array formulas and saves them as arrays, with every value ([sheets-save.md](sheets-save.md)). Reaches the OS with its next pin.
 
-Brief 51 (2026-12-25): Sheets keeps links through a save ([sheets-save.md](sheets-save.md)); the warning on opening still says they are lost, until brief 52. Reaches the OS with its next pin.
+Brief 51 (2026-12-25): Sheets keeps links through a save ([sheets-save.md](sheets-save.md)). Reaches the OS with its next pin.
 
 Brief 54 (2026-12-25): an array with one result keeps it in every cell of its range, in the window and in the file ([sheets-save.md](sheets-save.md)). Reaches the OS with its next pin.
 
 Brief 41 (2026-12-25): a stash can be made without a label in Git GUI. Reaches the OS with its next pin.
 
 Brief 48 (2026-12-25): the warning on opening names hidden unused rows in Sheets ([sheets-save.md](sheets-save.md)). Reaches the OS with its next pin.
+
+Brief 52 (2026-12-25): the warning on opening names links only when a save would lose one ([sheets-save.md](sheets-save.md)). Reaches the OS with its next pin.
 
 Open todos are in [todos/](../todos/).
 

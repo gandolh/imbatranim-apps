@@ -933,7 +933,7 @@ code before it became a brief. Nothing was built.
   values.
 - [Task 51](briefs/done/51-a-link-stays-on-its-cell-through-a-save.md), A link stays on its cell through a save: web
   links, places in the workbook and their tips stay on their cells when Sheets saves.
-- [Task 52](briefs/todo/52-the-sheets-warning-no-longer-names-links.md), waits for its drawing, The Sheets warning
+- [Task 52](briefs/done/52-the-sheets-warning-no-longer-names-links.md), waits for its drawing, The Sheets warning
   no longer names links: Sheets no longer warns that hyperlinks will be lost, because a save keeps them.
 
 ## [2026-12-24] todo | Sheets, what a save drops without a word
@@ -993,7 +993,7 @@ README are in `design/48-the-sheets-warning-names-hidden-unused-rows/`. Moved fr
 
 ## [2026-12-25] unblocked | Task 52: the owner's yes to the drawing
 
-[Task 52](briefs/todo/52-the-sheets-warning-no-longer-names-links.md) is free to build. The pictures and their README
+[Task 52](briefs/done/52-the-sheets-warning-no-longer-names-links.md) is free to build. The pictures and their README
 are in `design/52-the-sheets-warning-no-longer-names-links/`. Moved from `blocked/` to `todo/`.
 
 ## [2026-12-25] fix | Minesweeper's columns are as wide as its cells
@@ -1012,7 +1012,7 @@ In Sheets, a workbook with an array formula no longer turns to `#SPILL!` at the 
 
 ## [2026-12-25] done | Task 51: A link stays on its cell through a save
 
-In Sheets, a save keeps every link with its address, its place and its tip, on the cell it was on. Nothing shows it yet, and the warning still names links until [task 52](briefs/todo/52-the-sheets-warning-no-longer-names-links.md). See [the brief](briefs/done/51-a-link-stays-on-its-cell-through-a-save.md).
+In Sheets, a save keeps every link with its address, its place and its tip, on the cell it was on. Nothing shows it yet, and the warning still names links until [task 52](briefs/done/52-the-sheets-warning-no-longer-names-links.md). See [the brief](briefs/done/51-a-link-stays-on-its-cell-through-a-save.md).
 
 ## [2026-12-25] brief | Task 54: an array with one result keeps its value in every cell
 
@@ -1034,4 +1034,8 @@ Sheets' warning on opening names hidden unused rows, which a save doesn't keep (
 ## [2026-12-25] brief | Task 52 corrected: links are named when one would be lost
 
 Its builder stopped, because a save still loses a link on an empty cell. The warning keeps today's words for such a workbook and
-drops links for every other. [Task 52](briefs/todo/52-the-sheets-warning-no-longer-names-links.md).
+drops links for every other. [Task 52](briefs/done/52-the-sheets-warning-no-longer-names-links.md).
+
+## [2026-12-25] done | Task 52: The Sheets warning no longer names links
+
+Sheets' warning on opening names links only when a save would lose one, as on an empty cell; for every other workbook they are gone from it ([the drawing](../design/52-the-sheets-warning-no-longer-names-links/README.md)). See [the brief](briefs/done/52-the-sheets-warning-no-longer-names-links.md).

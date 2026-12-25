@@ -28,7 +28,6 @@ describe("scanXlsx — what the fixture actually contains", () => {
       "dataValidation",
       "comments",
       "definedNames",
-      "hyperlinks",
       "autoFilter",
     ]);
   });
@@ -39,10 +38,10 @@ describe("scanXlsx — what the fixture actually contains", () => {
     expect(found).toContain("definedNames");
   });
 
-  it("reports only the links of a workbook that Sheets saved, since those it keeps", async () => {
+  it("reports nothing in a workbook that Sheets saved, with its links", async () => {
     const { workbook } = await parse(fixtureBytes());
     const out = await serialize(workbook as IWorkbookData);
-    expect(await scanXlsx(out)).toEqual(["hyperlinks"]);
+    expect(await scanXlsx(out)).toEqual([]);
   });
 
   it("returns nothing rather than throwing on bytes that are not a zip", async () => {
@@ -53,6 +52,13 @@ describe("scanXlsx — what the fixture actually contains", () => {
 });
 
 describe("the round-trip — what survives", () => {
+  it("keeps the link of a cell, with its words", async () => {
+    const { workbook } = await parse(fixtureBytes());
+    const saved = new ExcelJS.Workbook();
+    await saved.xlsx.load(await serialize(workbook as IWorkbookData));
+    expect(saved.worksheets[0].getCell("A10").value).toEqual({ text: "link", hyperlink: "https://example.com" });
+  });
+
   it("hands back an ArrayBuffer the worker can transfer, holding just the file", async () => {
     const first = await parse(fixtureBytes());
     const out = await serialize(first.workbook as IWorkbookData);
@@ -122,15 +128,14 @@ describe("the round-trip — the layout", () => {
 });
 
 describe("the round-trip — what is lost, and is therefore warned about", () => {
-  it("loses every feature the scan reports but the links, and the scan reports every loss", async () => {
+  it("loses every feature the scan reports, and the scan reports every loss", async () => {
     const before = await scanXlsx(fixtureBytes());
     const { workbook } = await parse(fixtureBytes());
     const out = await serialize(workbook as IWorkbookData);
     const after = await scanXlsx(out);
 
     expect(before.length).toBeGreaterThan(1);
-    expect(before).toContain("hyperlinks");
-    expect(after).toEqual(["hyperlinks"]);
+    expect(after).toEqual([]);
   });
 
   it("does not smear a merged value across the cells it spanned", async () => {
@@ -485,11 +490,64 @@ describe("a cell with a link", () => {
     );
   });
 
-  it("is still named in the warning, whose words are the same", async () => {
+  it("isn't in the warning: a workbook with nothing else to lose has none", async () => {
     const { lossy } = await parse(await linkedWorkbookBytes());
-    expect(lossyWarning(lossy)).toBe(
-      "This workbook contains hyperlinks, which Sheets cannot save. Saving will write the cells and lose it.",
+    expect(lossyWarning(lossy)).toBeNull();
+  });
+});
+
+describe("the warning about links", () => {
+  // A1 and A2 have words, B1 is empty and yellow, and the file has no other cell.
+  async function linkedAt(...refs: string[]): Promise<ArrayBuffer> {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet("Links");
+    ws.getCell("A1").value = "one";
+    ws.getCell("A2").value = "two";
+    ws.getCell("B1").fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFFF00" } };
+    const links = refs.map((ref) => `<hyperlink ref="${ref}" location="Links!A1"/>`).join("");
+    return editedPart(await wb.xlsx.writeBuffer(), "xl/worksheets/sheet1.xml", (xml) =>
+      xml.replace("<pageMargins", `<hyperlinks>${links}</hyperlinks><pageMargins`),
     );
+  }
+
+  const opened = async (bytes: ArrayBuffer) => {
+    const { workbook, lossy } = await parse(bytes);
+    const saved = unzipSync(new Uint8Array(await serialize(workbook as IWorkbookData)))["xl/worksheets/sheet1.xml"];
+    const kept = [...strFromU8(saved).matchAll(/<hyperlink ref="([^"]*)"/g)].map(([, ref]) => ref);
+    return { kept, warning: lossyWarning(lossy) };
+  };
+
+  it.each([
+    ["an empty cell with a format", ["A1", "B1"], ["A1"]],
+    ["a cell that isn't in the file", ["A1", "C5"], ["A1"]],
+    ["a range of empty cells", ["B1:C5"], []],
+  ])("has the words of before when a save loses the link of %s", async (_which, refs, kept) => {
+    expect(await opened(await linkedAt(...refs))).toEqual({
+      kept,
+      warning: "This workbook contains hyperlinks, which Sheets cannot save. Saving will write the cells and lose it.",
+    });
+  });
+
+  it.each([
+    ["one on each cell with a value", ["A1", "A2"], ["A1", "A2"]],
+    ["one on a range with some empty cells", ["A1:C5"], ["A1", "A2"]],
+  ])("isn't there for %s", async (_which, refs, kept) => {
+    expect(await opened(await linkedAt(...refs))).toEqual({ kept, warning: null });
+  });
+
+  it("names a lost link in its old place among the other losses", async () => {
+    const bytes = editedPart(fixtureBytes(), "xl/worksheets/sheet1.xml", (xml) =>
+      xml.replace("</hyperlinks>", '<hyperlink ref="Z99" location="Data!A1"/></hyperlinks>'),
+    );
+    expect((await parse(bytes)).lossy).toEqual<LossyFeature[]>([
+      "charts",
+      "conditionalFormatting",
+      "dataValidation",
+      "comments",
+      "definedNames",
+      "hyperlinks",
+      "autoFilter",
+    ]);
   });
 });
 

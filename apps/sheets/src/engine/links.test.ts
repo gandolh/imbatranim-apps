@@ -94,6 +94,47 @@ describe("reading a sheet's links", () => {
   });
 });
 
+describe("whether a save keeps every link of a sheet", () => {
+  const isAllKept = (hyperlinks: string, cells: Cells, relationships = "") =>
+    attachLinks(cells, { hyperlinks: `<hyperlinks>${hyperlinks}</hyperlinks>`, relationships });
+  const words = (): Cells => ({ 0: { 0: { v: "a" }, 1: { v: "b" } } });
+
+  it.each<[string, ICellData, boolean]>([
+    ["a number", { v: 0 }, true],
+    ["a formula without a result", { f: "=B1" }, true],
+    ["text of no length", { v: "" }, false],
+    ["a border", { s: { bd: {} } }, false],
+  ])("on a cell with %s", (_what, cell, isKept) => {
+    expect(isAllKept(`<hyperlink ref="A1" location="S!A9"/>`, { 0: { 0: cell } })).toBe(isKept);
+  });
+
+  it.each([
+    ["an address no file can hold", `<hyperlink ref="A1" r:id="rId1"/>`],
+    ["such an address beside a place", `<hyperlink ref="A1" r:id="rId1" location="S!A9"/>`],
+    ["such a place beside an address", `<hyperlink ref="A1" r:id="rId2" location="&#1;"/>`],
+    ["an address the file doesn't have", `<hyperlink ref="A1" r:id="rId9"/>`],
+    ["a cell that no sheet has", `<hyperlink ref="A0" r:id="rId2"/>`],
+  ])("not with %s", (_what, lost) => {
+    const relationships =
+      relationship("rId1", "https://example.test/&#1;") + relationship("rId2", "https://example.test/");
+    expect(isAllKept(`<hyperlink ref="B1" r:id="rId2" location=""/>`, words(), relationships)).toBe(true);
+    expect(isAllKept(`<hyperlink ref="B1" r:id="rId2" location=""/>${lost}`, words(), relationships)).toBe(false);
+  });
+
+  it("not when another link takes one of its cells", () => {
+    const both = `<hyperlink ref="A1:B1" location="S!A8"/><hyperlink ref="B1" location="S!A9"/>`;
+    expect(isAllKept(both, words())).toBe(false);
+  });
+
+  it("not with more than Excel takes in a sheet", () => {
+    const column = (rows: number): Cells =>
+      Object.fromEntries(Array.from({ length: rows }, (_, r) => [r, { 0: { v: r } }]));
+    const link = `<hyperlink ref="A1:A70000" location="S!A9"/>`;
+    expect(isAllKept(link, column(65_530))).toBe(true);
+    expect(isAllKept(link, column(65_531))).toBe(false);
+  });
+});
+
 describe("the place of the links in a sheet's XML", () => {
   const VALIDATIONS = `<dataValidations count="1"><dataValidation sqref="A1"/></dataValidations>`;
   const PRINT = `<printOptions gridLines="1"/>`;

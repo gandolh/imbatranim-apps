@@ -16,7 +16,7 @@ Promoted on 2026-12-24 to [task 43](../briefs/done/43-sheets-keeps-excels-theme-
 49](../briefs/done/49-newer-excel-functions-compute-and-are-saved-by-excels-names.md), [task
 50](../briefs/done/50-an-array-formula-stays-an-array-formula.md), [task
 51](../briefs/done/51-a-link-stays-on-its-cell-through-a-save.md) and [task
-52](../briefs/todo/52-the-sheets-warning-no-longer-names-links.md) (drawing approved).
+52](../briefs/done/52-the-sheets-warning-no-longer-names-links.md).
 
 Briefs 36 and 38 made a save keep every cell as it is shown, and the layout. Their builders listed what is still lost
 without a word ([sheets-app.md](../wiki/sheets-app.md), "Still lost on opening" and "Not kept"). Each line below was

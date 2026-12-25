@@ -66,7 +66,6 @@ const SHEET_EVIDENCE: { feature: LossyFeature; pattern: RegExp }[] = [
   { feature: "dataValidation", pattern: /<dataValidation[\s>]/ },
   { feature: "autoFilter", pattern: /<autoFilter[\s>]/ },
   { feature: "hiddenUnusedRows", pattern: /<sheetFormatPr\s[^>]*\bzeroHeight="(?:1|true)"/ },
-  { feature: "hyperlinks", pattern: /<hyperlink[\s>]/ },
 ];
 
 const USER_DEFINED_NAME = /<definedName\s[^>]*name="(?!_xlnm\.)[^"]+"/;
@@ -103,7 +102,11 @@ function detect(files: Record<string, Uint8Array>, strFromU8: (b: Uint8Array) =>
     found.add("definedNames");
   }
 
-  return REPORT_ORDER.filter((f) => found.has(f));
+  return inReportOrder([...found]);
+}
+
+export function inReportOrder(found: LossyFeature[]): LossyFeature[] {
+  return REPORT_ORDER.filter((feature) => found.includes(feature));
 }
 
 const STRIPPED_PREFIXES = ["xl/drawings/", "xl/charts/", "xl/media/", "xl/threadedComments/"];
@@ -211,9 +214,10 @@ export async function inspectXlsx(bytes: ArrayBuffer): Promise<InspectResult> {
   const palette = { theme: text("xl/theme/theme1.xml"), styles: text("xl/styles.xml") };
   const ownRowHeights = sheetsWithOwnRowHeight(text);
   const spilling = spillingArrays(text);
+  const links = sheetLinks(text);
   const stripped = Object.keys(files).filter(isStripped);
-  if (stripped.length === 0 && !lossy.includes("hyperlinks")) {
-    return { lossy, bytes, stripped: [], palette, ownRowHeights, links: new Map(), spillingArrays: spilling };
+  if (stripped.length === 0 && links.size === 0) {
+    return { lossy, bytes, stripped: [], palette, ownRowHeights, links, spillingArrays: spilling };
   }
 
   const kept: Record<string, Uint8Array> = {};
@@ -256,7 +260,7 @@ export async function inspectXlsx(bytes: ArrayBuffer): Promise<InspectResult> {
     stripped,
     palette,
     ownRowHeights,
-    links: sheetLinks(text),
+    links,
     spillingArrays: spilling,
   };
 }

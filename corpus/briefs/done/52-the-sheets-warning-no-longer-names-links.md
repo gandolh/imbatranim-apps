@@ -72,3 +72,37 @@ All settled. None is open.
 - The old fixture, `apps/sheets/src/engine/__fixtures__/fidelity.xlsx`, opened and saved, has its link when openpyxl
   reads it.
 - `npm run check` exits 0.
+
+## Outcome
+
+Built 2026-12-25, in the commit whose subject ends in (brief 52). The scan of the XML no longer looks for links.
+`attachLinks` in `apps/sheets/src/engine/links.ts` says whether a save keeps every link of a sheet, and `parse` in
+`xlsxMapping.ts` puts "hyperlinks" in the list, in its old place, when it doesn't.
+
+- **Links are named** when no cell of a link's range has a value, when its address or its place can't be written, when a later
+  link takes one of its cells, and when a sheet has more than Excel's limit. The words are the ones of before.
+- **For every other workbook they aren't.** One with nothing else to lose has no bar and no notification.
+- **What a save writes is the same.** `inspectXlsx` asked the list whether it had to take the links out for ExcelJS; it now asks
+  the links themselves.
+
+**Beside the drawing.** The two files were captured in light and dark at the drawing's size: no bar for the one with links
+alone, and the drawn sentence for charts and links, 26 pixels high as before. One difference, not in the bar: in the drawing's
+dark picture with the bar, "A1" and "Item" are missing from the formula bar and row 1's words sit a pixel lower, probably
+because it was taken a moment earlier. A third file, with a link on an empty cell, shows the bar and notification of before.
+
+**Links read with openpyxl** after opening and saving: the one of the old fixture is there, and so are a web address, a mail
+address, a part of a page, a file, a place in the workbook with its tip, one on a formula and one on a second sheet. One on an
+empty cell isn't, and is named.
+
+**Tests.** The link of the old fixture moved to what survives, and that test passed before the list changed. Four old tests
+expected links in the list and now expect none. 17 more: six open and save a workbook, for a link on an empty cell with a
+format, on a cell that isn't in the file, on a range with some and with only empty cells, for links that are all kept, and for
+the place in the order; eleven are for `attachLinks`. Each was seen to fail, on the code before or with links only taken out of the
+scan. 17 rules were broken one at a time, and each was caught.
+
+**Left as it is:** a tip that can't be written is dropped from its link without a word. Valid XML can't hold
+such a sign.
+
+**Checks run:** the full `npm run check`, which exited 0, after the last change of the code.
+**Checks skipped:** Excel, as none was at hand; a walk in the OS.
+**Owner steps:** the apps' release, then the OS's next pin.
