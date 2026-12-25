@@ -67,3 +67,32 @@ All settled. None is open.
 - "asks at the repository's top once a status has named it, whatever the button" passes unchanged.
 - The captures match the drawing, and beside a capture of today's dialog only the button's colour differs.
 - `npm run check` exits 0.
+
+## Outcome
+
+Built 2026-12-25, in the commit whose subject ends in (brief 41). The dialog is
+`developer/apps/git-gui/src/components/StashDialog.tsx`, from the kit's `Dialog`, `Input` and `Button`; `doStash` sends the
+call.
+
+- With an empty field, or one with spaces alone, Stash and Enter each send one call without `message`. With a label the call
+  is the one of before.
+- Cancel, Esc and the X send nothing, and the next dialog starts empty, as the kit's prompt does. A press beside the dialog
+  doesn't close it, as before.
+- The stash goes to the repository the dialog was opened for, as before.
+
+**Beside the drawing.** Captured at the drawing's size in light and dark. Beside a capture of the code before, the only
+pixels that differ are in the box of the Stash button, 87 by 47 at double size. Beside the drawing no difference is seen; its
+pictures are compressed, so they can't be compared pixel by pixel. The tip of the Pop button reads
+`Pop “WIP on main: abc1234 First”`.
+
+**Tried with git** on an invented repository: a stash without a message is listed as "WIP on main: 38bfb02 First", one with
+a message as "On main: for later".
+
+**Tests.** 10 new ones. The four for a stash without a label failed before the change; the others hold what stays. "asks at
+the repository's top once a status has named it, whatever the button" passes unchanged. 13 rules were broken one at a time,
+and each was caught.
+
+**Checks run:** `npm run check:fast` and the tests of Git GUI. The full `npm run check` runs once for this run's tasks, at its
+end.
+**Checks skipped:** a walk in the OS.
+**Owner steps:** the apps' release, then the OS's next pin.

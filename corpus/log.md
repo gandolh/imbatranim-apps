@@ -906,7 +906,7 @@ code before it became a brief. Nothing was built.
 
 - [Task 40](briefs/done/40-a-late-git-answer-never-fills-another-repository.md), A late git answer never fills another
   repository: a slow answer for a repository that was left no longer fills the lists of the one now open in Git GUI.
-- [Task 41](briefs/todo/41-a-stash-can-be-made-without-a-label.md), waits for its drawing, A stash can be made
+- [Task 41](briefs/done/41-a-stash-can-be-made-without-a-label.md), waits for its drawing, A stash can be made
   without a label: Git GUI's Stash dialog takes an empty label, as git does.
 - [Task 42](briefs/done/42-a-test-fails-when-its-button-cannot-be-pressed.md), A test fails when its button can't be
   pressed: the tests' click helper throws on a disabled button, and no test clicks through a question mark any more.
@@ -983,7 +983,7 @@ A test that presses a missing or a greyed out button now fails and names the but
 
 ## [2026-12-25] unblocked | Task 41: the owner's yes to the drawing
 
-[Task 41](briefs/todo/41-a-stash-can-be-made-without-a-label.md) is free to build. The pictures and their README are
+[Task 41](briefs/done/41-a-stash-can-be-made-without-a-label.md) is free to build. The pictures and their README are
 in `design/41-a-stash-can-be-made-without-a-label/`. Moved from `blocked/` to `todo/`.
 
 ## [2026-12-25] unblocked | Task 48: the owner's yes to the drawing
@@ -1022,3 +1022,7 @@ didn't before. It is built before the apps' next release. [Task 54](briefs/done/
 ## [2026-12-25] done | Task 54: An array with one result keeps its value in every cell
 
 In Sheets, a formula entered over several cells with a single result, `{=SUM(A1:A3)}` over `C1:C3`, shows and saves that result in every cell again, as Excel does. Task 50 had left it in the first cell alone; no release had it. See [the brief](briefs/done/54-an-array-with-one-result-keeps-its-value-in-every-cell.md).
+
+## [2026-12-25] done | Task 41: A stash can be made without a label
+
+Git GUI's Stash button works while the label is empty, and git names the stash. The dialog is the app's own, from the kit's parts ([the drawing](../design/41-a-stash-can-be-made-without-a-label/README.md)). See [the brief](briefs/done/41-a-stash-can-be-made-without-a-label.md).

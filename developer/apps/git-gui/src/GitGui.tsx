@@ -49,6 +49,7 @@ import { errorMessage } from "./lib/errors";
 import { filePath, gitPath } from "./lib/repoPath";
 import { DiffView } from "./components/DiffView";
 import { RecentRepos, RepoBar } from "./components/RepoBar";
+import { StashDialog } from "./components/StashDialog";
 import { forgotten, recentsStore, remembered } from "./recents";
 
 type Selection = { path: string; staged: boolean } | null;
@@ -83,6 +84,7 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
 
   const { confirm, confirmDialog } = useConfirm();
   const { prompt, promptDialog } = usePrompt();
+  const [stashing, setStashing] = useState<OpenRepo | null>(null);
   const { pickDirectory: chooseDirectory } = useFileDialog();
 
   const stateFolder = useMemo(() => ({ data: system.data && inFolder(system.data, "state") }), [system]);
@@ -349,21 +351,14 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
     })();
   };
 
-  const doStash = () => {
-    void (async () => {
-      if (!repo) return;
-      const label = await prompt({
-        title: "Stash changes",
-        message: "An optional label, so you can tell your stashes apart",
-        confirmLabel: "Stash",
-      });
-      if (label === null) return;
-      await run("Stash", async () => {
-        await stashPush(system.http, repo.root, gitPath(repo), label || undefined);
-        if (isOpen(repo)) closeFile();
-        system.notify({ level: "success", title: "Changes stashed" });
-      });
-    })();
+  const doStash = (label: string) => {
+    if (!stashing) return;
+    setStashing(null);
+    void run("Stash", async () => {
+      await stashPush(system.http, stashing.root, gitPath(stashing), label || undefined);
+      if (isOpen(stashing)) closeFile();
+      system.notify({ level: "success", title: "Changes stashed" });
+    });
   };
 
   const doStashPop = () =>
@@ -469,7 +464,7 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
         repoLabel={repo.path || GIT_ROOTS.find((r) => r.id === repo.root)?.label || repo.root}
         onSwitch={doSwitch}
         onCreateBranch={doCreateBranch}
-        onStash={doStash}
+        onStash={() => setStashing(repo)}
         onStashPop={doStashPop}
         onRefresh={() => void refresh()}
         onCloseRepo={() => {
@@ -661,6 +656,7 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
 
       {confirmDialog}
       {promptDialog}
+      <StashDialog open={stashing !== null} onStash={doStash} onCancel={() => setStashing(null)} />
     </div>
   );
 }

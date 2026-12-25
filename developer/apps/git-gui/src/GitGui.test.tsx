@@ -300,6 +300,79 @@ function namedRepositories(fake: FakeSystem) {
   };
 }
 
+describe("a stash", () => {
+  let sent: string[];
+
+  beforeEach(async () => {
+    sent = [];
+    const fake = createFakeSystem({ appId: "git-gui", intent: { root: "home", openPath: "proj" } });
+    repository(fake, { folders: ["proj"], top: "proj" });
+    const { post } = fake.system.http;
+    fake.system.http.post = ((url: string, body: Params) => {
+      if (url === "/git/stash") sent.push(JSON.stringify(body));
+      return post(url, body);
+    }) as never;
+    renderWithSystem(<GitGui windowId="window-1" />, fencedSystem(fake.system, "git-gui"));
+    await settle();
+    await press("Stash");
+  });
+
+  const label = () => dialog().querySelector("input") as HTMLInputElement;
+  const key = async (name: string) => {
+    act(() => void label().dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true })));
+    await settle();
+  };
+  const close = async () => {
+    act(() => (dialog().querySelector('[aria-label="Close"]') as HTMLElement).click());
+    await settle();
+  };
+
+  it.each([
+    ["the button", "", () => confirmDialog("Stash")],
+    ["Enter", "", () => key("Enter")],
+    ["the button, with spaces typed", "   ", () => confirmDialog("Stash")],
+    ["Enter, with spaces typed", "   ", () => key("Enter")],
+  ])("is made without a label by %s", async (_how, text, confirm) => {
+    if (text) type(label(), text);
+    await confirm();
+    expect(sent).toEqual(['{"root":"home","path":"proj"}']);
+    expect(dialog()).toBeNull();
+  });
+
+  it.each([
+    ["the button", () => confirmDialog("Stash")],
+    ["Enter", () => key("Enter")],
+  ])("has the label that was typed, by %s", async (_how, confirm) => {
+    type(label(), " for later ");
+    await confirm();
+    expect(sent).toEqual(['{"root":"home","path":"proj","message":"for later"}']);
+  });
+
+  it.each([
+    ["Cancel", () => confirmDialog("Cancel")],
+    ["Esc", () => key("Escape")],
+    ["the X", close],
+  ])("isn't made by %s, and the next one starts with an empty label", async (_how, leave) => {
+    type(label(), "for later");
+    await leave();
+    expect(sent).toEqual([]);
+    expect(dialog()).toBeNull();
+    await press("Stash");
+    expect(label().value).toBe("");
+  });
+
+  it("isn't left by a press beside the dialog, which would lose the label", async () => {
+    type(label(), "for later");
+    act(() => {
+      for (const name of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) {
+        document.body.dispatchEvent(new MouseEvent(name, { bubbles: true, cancelable: true }));
+      }
+    });
+    await settle();
+    expect(label().value).toBe("for later");
+  });
+});
+
 describe("a repository that was left", () => {
   let fake: FakeSystem;
   let git: ReturnType<typeof namedRepositories>;
