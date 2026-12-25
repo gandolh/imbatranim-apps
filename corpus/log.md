@@ -1013,3 +1013,8 @@ In Sheets, a workbook with an array formula no longer turns to `#SPILL!` at the 
 ## [2026-12-25] done | Task 51: A link stays on its cell through a save
 
 In Sheets, a save keeps every link with its address, its place and its tip, on the cell it was on. Nothing shows it yet, and the warning still names links until [task 52](briefs/todo/52-the-sheets-warning-no-longer-names-links.md). See [the brief](briefs/done/51-a-link-stays-on-its-cell-through-a-save.md).
+
+## [2026-12-25] brief | Task 54: an array with one result keeps its value in every cell
+
+Found when task 50 was checked: a fixed array with a single result loses the numbers in its other cells on a save, which it
+didn't before. It is built before the apps' next release. [Task 54](briefs/todo/54-an-array-with-one-result-keeps-its-value-in-every-cell.md).
