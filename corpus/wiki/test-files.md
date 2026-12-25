@@ -60,6 +60,7 @@ was the cadastre sheet tiled 3×3 (11,088 entities).
 | `far-ref.xlsx` | generate with openpyxl 3.1.5: 50 rows of `A{r}`, `=A{r}*2`, and C1 `=A1048576` | CC0 | what one reference at Excel's last row costs the grid | yes |
 | `edge.csv` | generate: BOM, CRLF, quoted commas and newlines, doubled quotes, `007`, 20-digit numbers, text dates, `=1+1` | CC0 | CSV fidelity | yes |
 | `fidelity.xlsx`, `styles.xlsx` | the built-in's, in `apps/sheets/src/engine/__fixtures__/` | ours | the fidelity bar | yes (already) |
+| `hidden-unused-rows.xlsx` | generate with openpyxl 3.1.5: three rows of two cells and `ws.sheet_format.zeroHeight = True`; in `apps/sheets/src/engine/__fixtures__/` | ours | the warning names hidden unused rows | yes |
 
 ## Docs
 

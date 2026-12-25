@@ -11,6 +11,7 @@ export type LossyFeature =
   | "dataValidation"
   | "definedNames"
   | "autoFilter"
+  | "hiddenUnusedRows"
   | "hyperlinks";
 
 export type Severity = "content" | "view";
@@ -26,6 +27,7 @@ export const FEATURE_INFO: Record<LossyFeature, { label: string; severity: Sever
   dataValidation: { label: "data validation", severity: "content" },
   definedNames: { label: "named ranges", severity: "content" },
   autoFilter: { label: "filters", severity: "view" },
+  hiddenUnusedRows: { label: "hidden unused rows", severity: "view" },
   hyperlinks: { label: "hyperlinks", severity: "content" },
 };
 
@@ -41,6 +43,7 @@ const REPORT_ORDER: LossyFeature[] = [
   "tables",
   "hyperlinks",
   "autoFilter",
+  "hiddenUnusedRows",
 ];
 
 const PART_EVIDENCE: { feature: LossyFeature; test: (name: string) => boolean }[] = [
@@ -62,6 +65,7 @@ const SHEET_EVIDENCE: { feature: LossyFeature; pattern: RegExp }[] = [
   { feature: "conditionalFormatting", pattern: /<conditionalFormatting[\s>]/ },
   { feature: "dataValidation", pattern: /<dataValidation[\s>]/ },
   { feature: "autoFilter", pattern: /<autoFilter[\s>]/ },
+  { feature: "hiddenUnusedRows", pattern: /<sheetFormatPr\s[^>]*\bzeroHeight="(?:1|true)"/ },
   { feature: "hyperlinks", pattern: /<hyperlink[\s>]/ },
 ];
 

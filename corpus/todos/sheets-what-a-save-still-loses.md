@@ -12,7 +12,7 @@ Promoted on 2026-12-24 to [task 43](../briefs/done/43-sheets-keeps-excels-theme-
 45](../briefs/done/45-a-csv-number-is-saved-as-it-was-written.md), [task
 46](../briefs/done/46-sheets-keeps-default-heights-groups-and-very-hidden-sheets.md), [task
 47](../briefs/done/47-a-formula-in-a-cell-with-a-link-stays-a-formula.md), [task
-48](../briefs/todo/48-the-sheets-warning-names-hidden-unused-rows.md) (drawing approved), [task
+48](../briefs/done/48-the-sheets-warning-names-hidden-unused-rows.md), [task
 49](../briefs/done/49-newer-excel-functions-compute-and-are-saved-by-excels-names.md), [task
 50](../briefs/done/50-an-array-formula-stays-an-array-formula.md), [task
 51](../briefs/done/51-a-link-stays-on-its-cell-through-a-save.md) and [task

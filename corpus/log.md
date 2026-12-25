@@ -922,7 +922,7 @@ code before it became a brief. Nothing was built.
   hidden sheet survive a save.
 - [Task 47](briefs/done/47-a-formula-in-a-cell-with-a-link-stays-a-formula.md), A formula in a cell with a link stays
   a formula: a formula in a cell that also has a link opens and is saved as a formula.
-- [Task 48](briefs/todo/48-the-sheets-warning-names-hidden-unused-rows.md), waits for its drawing, The Sheets
+- [Task 48](briefs/done/48-the-sheets-warning-names-hidden-unused-rows.md), waits for its drawing, The Sheets
   warning names hidden unused rows: the warning on opening says that a sheet's "hide all unused rows" setting will be
   lost.
 - [Task 49](briefs/done/49-newer-excel-functions-compute-and-are-saved-by-excels-names.md), Newer Excel functions
@@ -988,7 +988,7 @@ in `design/41-a-stash-can-be-made-without-a-label/`. Moved from `blocked/` to `t
 
 ## [2026-12-25] unblocked | Task 48: the owner's yes to the drawing
 
-[Task 48](briefs/todo/48-the-sheets-warning-names-hidden-unused-rows.md) is free to build. The pictures and their
+[Task 48](briefs/done/48-the-sheets-warning-names-hidden-unused-rows.md) is free to build. The pictures and their
 README are in `design/48-the-sheets-warning-names-hidden-unused-rows/`. Moved from `blocked/` to `todo/`.
 
 ## [2026-12-25] unblocked | Task 52: the owner's yes to the drawing
@@ -1026,3 +1026,7 @@ In Sheets, a formula entered over several cells with a single result, `{=SUM(A1:
 ## [2026-12-25] done | Task 41: A stash can be made without a label
 
 Git GUI's Stash button works while the label is empty, and git names the stash. The dialog is the app's own, from the kit's parts ([the drawing](../design/41-a-stash-can-be-made-without-a-label/README.md)). See [the brief](briefs/done/41-a-stash-can-be-made-without-a-label.md).
+
+## [2026-12-25] done | Task 48: The Sheets warning names hidden unused rows
+
+Sheets' warning on opening names hidden unused rows, which a save doesn't keep ([the drawing](../design/48-the-sheets-warning-names-hidden-unused-rows/README.md)). See [the brief](briefs/done/48-the-sheets-warning-names-hidden-unused-rows.md).

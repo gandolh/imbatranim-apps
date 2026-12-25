@@ -69,3 +69,25 @@ All settled. None is open.
   of `lossyWarning` passes unchanged.
 - The captures of both bars match the drawing.
 - `npm run check` exits 0.
+
+## Outcome
+
+Built 2026-12-25, in the commit whose subject ends in (brief 48). `hiddenUnusedRows` joins the lists in
+`apps/sheets/src/engine/xlsxScan.ts`, after the filters. It counts when a sheet's `sheetFormatPr` has `zeroHeight` as "1"
+or "true".
+
+**Beside the drawing.** Both files were captured in light and dark at the drawing's size. The bar, its icon, its X and both
+sentences are the drawn ones, and the notification has the same sentence. Two differences, neither in the bar: the
+captures show "A1" and "Item" in the formula bar where the drawing's first picture was taken before they came, and the
+words of row 1 sit up to one pixel (at double size) from the drawn ones. A file with `zeroHeight="false"` shows no bar.
+
+**Tests.** 7 new ones, on `__fixtures__/hidden-unused-rows.xlsx`, which openpyxl wrote. Three failed before the change (the
+sentence for that file alone, the one with charts and filters, and "true"); the others hold what stays: "0", "false" and no
+setting aren't named, and the saved file doesn't have it. Every test of `lossyWarning` passes unchanged. Seven rules were
+broken one at a time, and each was caught.
+
+**Beyond the files owned:** the fixture, and its line in [test-files.md](../../wiki/test-files.md).
+
+**Checks run:** the tests of Sheets, and the full `npm run check`, which exited 0.
+**Checks skipped:** a file from LibreOffice; a walk in the OS.
+**Owner steps:** the apps' release, then the OS's next pin.

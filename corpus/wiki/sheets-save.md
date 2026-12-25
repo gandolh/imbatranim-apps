@@ -167,5 +167,7 @@ A cell's `ref` is Univer's own field, see the array formula above.
 - ExcelJS marks a row as collapsed when its level reaches `outlineLevelRow`. The
   save writes that one above the highest level used, 7 at most.
 
-Not kept: "hide all unused rows" (`zeroHeight`), which ExcelJS can't write, and
-the `collapsed` mark beside a closed group; its rows stay hidden.
+Not kept: "hide all unused rows" (`zeroHeight`), which ExcelJS can't write. The
+warning on opening names it as "hidden unused rows", after the filters. A sheet
+that says "0" or "false" isn't named, as some programs write that on every sheet.
+Nor is the `collapsed` mark beside a closed group kept; its rows stay hidden.

@@ -142,6 +142,45 @@ describe("the round-trip — what is lost, and is therefore warned about", () =>
   });
 });
 
+describe("hidden unused rows, which openpyxl wrote as zeroHeight", () => {
+  const SHEET = "xl/worksheets/sheet1.xml";
+  const hiddenBytes = () => {
+    const buf = readFileSync(join(__dirname, "__fixtures__", "hidden-unused-rows.xlsx"));
+    return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer;
+  };
+  const written = (value: string) =>
+    editedPart(hiddenBytes(), SHEET, (xml) => xml.replace('zeroHeight="1"', value && `zeroHeight="${value}"`));
+
+  it("are named when nothing else is lost", async () => {
+    const { lossy } = await parse(hiddenBytes());
+    expect(lossyWarning(lossy)).toBe("Saving will not preserve this workbook’s hidden unused rows.");
+  });
+
+  it("come after the filters, among what touches only the view", async () => {
+    const both = editedPart(hiddenBytes(), SHEET, (xml) =>
+      xml.replace("</sheetData>", '</sheetData><autoFilter ref="A1:B3"/>'),
+    );
+    expect(lossyWarning(["charts", ...(await scanXlsx(both))])).toBe(
+      "This workbook contains charts, which Sheets cannot save. Saving will write the cells and lose it. " +
+        "It will also lose filters and hidden unused rows.",
+    );
+  });
+
+  it.each([
+    ["true", ["hiddenUnusedRows"]],
+    ["0", []],
+    ["false", []],
+    ["", []],
+  ])('count when the file says "%s"', async (value, found) => {
+    expect(await scanXlsx(written(value))).toEqual(found);
+  });
+
+  it("aren't in the saved file, as the warning says", async () => {
+    const { workbook } = await parse(hiddenBytes());
+    expect(await scanXlsx(await serialize(workbook as IWorkbookData))).toEqual([]);
+  });
+});
+
 describe("lossyWarning", () => {
   it("says nothing when there is nothing to say", () => {
     expect(lossyWarning([])).toBeNull();

@@ -162,6 +162,8 @@ Brief 54 (2026-12-25): an array with one result keeps it in every cell of its ra
 
 Brief 41 (2026-12-25): a stash can be made without a label in Git GUI. Reaches the OS with its next pin.
 
+Brief 48 (2026-12-25): the warning on opening names hidden unused rows in Sheets ([sheets-save.md](sheets-save.md)). Reaches the OS with its next pin.
+
 Open todos are in [todos/](../todos/).
 
 Test files for the walks: [test-files.md](test-files.md).
