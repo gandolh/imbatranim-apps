@@ -34,18 +34,25 @@ Two files in Sheets, light and dark, today beside the new state:
 
 All settled. None is open.
 
-- **The feature leaves the list,** as merged cells and frozen panes did when they were kept.
+- **Links are named only when a save would lose one.** Corrected 2026-12-25: the first builder found that a save still loses a
+  link on a cell without a value, because task 51 gives such a cell none. Nobody sees that link in Sheets, but Excel shows it, so
+  its loss is still said. The same holds for a link whose address can't be written, and for more links than a sheet may have.
+  The bar then has today's words, letter for letter. For every other workbook links are gone from the bar, as drawn.
+- **The parsed workbook decides it, not the scan of the XML.** Only after `attachLinks` is it known which links found a cell with a
+  value. A link over a range counts as kept when each of its cells with a value has it and at least one does.
 - **The test that every reported loss is a real one stays,** and links join the tests of what survives.
 - **Nothing that is saved changes.**
 
 ## Files you OWN
 
-- `apps/sheets/src/engine/xlsxScan.ts` (the lists), `apps/sheets/src/engine/fidelity.test.ts`
-- `corpus/wiki/sheets-app.md`
+- `apps/sheets/src/engine/xlsxScan.ts` (the lists), `apps/sheets/src/engine/links.ts`,
+  `apps/sheets/src/engine/xlsxMapping.ts` (only where the links are attached and the list is handed on), and the tests
+  beside them
+- `corpus/wiki/sheets-save.md`
 
 ## Files you must NOT touch
 
-- `apps/sheets/src/Sheets.tsx`, `apps/sheets/src/engine/xlsxMapping.ts`
+- `apps/sheets/src/Sheets.tsx`, what a save writes
 
 ## What to do
 
@@ -59,6 +66,8 @@ All settled. None is open.
 - The built page or window is captured beside the pictures in `design/52-the-sheets-warning-no-longer-names-links/`,
   and the outcome names every difference.
 - The two captures match the drawing.
+- A workbook with a link on an empty cell has today's bar, whether that cell is formatted or not in the file at all. A test holds
+  it, and one that a workbook with every link on a cell with a value has none.
 - For a workbook without links the warning is word for word the one of today.
 - The old fixture, `apps/sheets/src/engine/__fixtures__/fidelity.xlsx`, opened and saved, has its link when openpyxl
   reads it.

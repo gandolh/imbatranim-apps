@@ -1030,3 +1030,8 @@ Git GUI's Stash button works while the label is empty, and git names the stash. 
 ## [2026-12-25] done | Task 48: The Sheets warning names hidden unused rows
 
 Sheets' warning on opening names hidden unused rows, which a save doesn't keep ([the drawing](../design/48-the-sheets-warning-names-hidden-unused-rows/README.md)). See [the brief](briefs/done/48-the-sheets-warning-names-hidden-unused-rows.md).
+
+## [2026-12-25] brief | Task 52 corrected: links are named when one would be lost
+
+Its builder stopped, because a save still loses a link on an empty cell. The warning keeps today's words for such a workbook and
+drops links for every other. [Task 52](briefs/todo/52-the-sheets-warning-no-longer-names-links.md).
