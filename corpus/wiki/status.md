@@ -39,7 +39,7 @@ are not pushed; brief numbering restarted at 01 on 2026-11-02 (see
   calculation (2026-11-05); a refused file picked again is read again
   (2026-12-22); a save keeps filled formulas, lines, styled words and truth
   values, dates in a CSV, widths, heights, merges, frozen panes and hidden
-  parts (2026-12-23) ([sheets-app.md](sheets-app.md)).
+  parts (2026-12-23) ([sheets-save.md](sheets-save.md)).
 - **PDF** (2026-10-22, walked 2026-10-28). PDF Viewer and norPDF in one app;
   first page 574 ms against PDF Viewer's 534 in the OS ([pdf.md](pdf.md)).
 
@@ -142,7 +142,7 @@ Brief 43 (2026-12-24): Sheets shows and saves the colours a workbook takes from 
 
 Brief 44 (2026-12-24): Sheets keeps error values, the look of empty cells and a merged cell's borders. Reaches the OS with its next pin.
 
-Brief 46 (2026-12-25): Sheets keeps a sheet's own default row height, its groups and a very hidden sheet, in the `custom` fields Univer leaves to the app ([sheets-app.md](sheets-app.md)). Reaches the OS with its next pin.
+Brief 46 (2026-12-25): Sheets keeps a sheet's own default row height, its groups and a very hidden sheet, in the `custom` fields Univer leaves to the app ([sheets-save.md](sheets-save.md)). Reaches the OS with its next pin.
 
 Brief 47 (2026-12-25): a formula in a cell with a link opens in Sheets and is saved as a formula. Reaches the OS with its next pin.
 
@@ -153,6 +153,8 @@ Brief 40 (2026-12-25): a late git answer never fills another repository's window
 Brief 42 (2026-12-25): the test helpers refuse a button that can't be pressed. Nothing changes in an app.
 
 Brief 53 (2026-12-25): Git GUI sends a branch name only to the repository whose list it came from, and shows only the picked file's diff. Reaches the OS with its next pin.
+
+Brief 50 (2026-12-25): Sheets computes a file's array formulas and saves them as arrays, with every value ([sheets-save.md](sheets-save.md)). Reaches the OS with its next pin.
 
 Open todos are in [todos/](../todos/).
 

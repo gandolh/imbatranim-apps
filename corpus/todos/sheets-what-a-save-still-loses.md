@@ -14,7 +14,7 @@ Promoted on 2026-12-24 to [task 43](../briefs/done/43-sheets-keeps-excels-theme-
 47](../briefs/done/47-a-formula-in-a-cell-with-a-link-stays-a-formula.md), [task
 48](../briefs/todo/48-the-sheets-warning-names-hidden-unused-rows.md) (drawing approved), [task
 49](../briefs/done/49-newer-excel-functions-compute-and-are-saved-by-excels-names.md), [task
-50](../briefs/todo/50-an-array-formula-stays-an-array-formula.md), [task
+50](../briefs/done/50-an-array-formula-stays-an-array-formula.md), [task
 51](../briefs/todo/51-a-link-stays-on-its-cell-through-a-save.md) and [task
 52](../briefs/todo/52-the-sheets-warning-no-longer-names-links.md) (drawing approved).
 

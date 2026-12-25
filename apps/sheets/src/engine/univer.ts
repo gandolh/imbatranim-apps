@@ -1,4 +1,5 @@
 import type { ICellData, IWorkbookData, IWorksheetData } from "@univerjs/presets";
+import { putArrays, SET_ARRAYS, takeSpilledValues, type Arrays } from "./arrays";
 import { resolveStyle } from "./cellText";
 import { trackFirstCalculation, type CalculationEvents } from "./firstCalculation";
 import { expandSharedFormulas, type MoveFormula } from "./sharedFormulas";
@@ -9,6 +10,7 @@ type UniverCommand = { type: number; id: string; params?: { subUnitId?: string; 
 type UniverApi = {
   createWorkbook: (data: Partial<IWorkbookData>) => UniverWorkbook;
   onCommandExecuted: (cb: (command: UniverCommand) => void) => { dispose: () => void };
+  executeCommand: (id: string, params: object) => Promise<boolean>;
   syncExecuteCommand: (id: string, params: object) => boolean;
   getFormula: () => CalculationEvents & {
     onCalculationResultApplied: (timeout?: number) => Promise<void>;
@@ -97,6 +99,7 @@ export async function createSheetEngine(container: HTMLElement, { dark = false }
 
   let unfitted: Partial<IWorkbookData> = {};
   const unhidden = new Set<string>();
+  let arrays: Arrays | null = null;
 
   const fitRows = (sheetId: string | undefined) => {
     const sheet = sheetId && unfitted.sheets?.[sheetId];
@@ -114,6 +117,7 @@ export async function createSheetEngine(container: HTMLElement, { dark = false }
 
   const commandSub = univerAPI.onCommandExecuted((command) => {
     const { subUnitId, hidden } = command.params ?? {};
+    if (command.id === SET_ARRAYS) arrays = command.params as Arrays;
     if (command.id === SHEET_SHOWN) fitRows(subUnitId);
     if (command.id === SHEET_HIDING && !hidden && subUnitId) unhidden.add(subUnitId);
     if (isEdit(command) && !suppressEdits) {
@@ -130,7 +134,10 @@ export async function createSheetEngine(container: HTMLElement, { dark = false }
       suppressEdits = true;
       firstCalculation.reset();
       unhidden.clear();
+      const spilled = takeSpilledValues(data);
       workbook = univerAPI.createWorkbook(data);
+      // Not at once: Univer tells of the arrays of the workbook before only after this call, and would drop these.
+      if (spilled) void univerAPI.executeCommand(SET_ARRAYS, spilled);
       unfitted = { ...data, sheets: { ...data.sheets } };
       setTimeout(() => {
         suppressEdits = false;
@@ -148,6 +155,7 @@ export async function createSheetEngine(container: HTMLElement, { dark = false }
       const snapshot = workbook?.save() ?? null;
       if (snapshot) {
         expandSharedFormulas(snapshot, formula.moveFormulaRefOffset.bind(formula));
+        putArrays(snapshot, arrays);
         for (const id of unhidden) forgetVeryHidden(snapshot.sheets[id] ?? {});
       }
       return snapshot;

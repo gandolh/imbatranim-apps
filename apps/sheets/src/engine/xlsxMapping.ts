@@ -9,7 +9,7 @@ import type {
 } from "@univerjs/presets";
 import { cellValue, hasLines, resolveStyle, textRuns, toDocument, univerValue } from "./cellText";
 import { inspectXlsx, type LossyFeature } from "./xlsxScan";
-import { SheetExtents } from "./extent";
+import { parseRange, SheetExtents } from "./extent";
 import { fromExcelNames, toExcelNames } from "./functionNames";
 import { readPalette, type Palette, type PaletteColor } from "./palette";
 import { Merges, readLayout, sheetState, writeLayout } from "./sheetLayout";
@@ -177,13 +177,18 @@ function richTextToUniver(
   return plain && !hasLines(text) ? { v: text } : { p: toDocument(runs) };
 }
 
-function cellValueToUniver(cell: ExcelJS.Cell, palette: Palette): Pick<ICellData, "v" | "t" | "f" | "p" | "custom"> {
+type CellValue = Pick<ICellData, "v" | "t" | "f" | "p" | "ref" | "custom">;
+type ArrayRange = { shareType?: string; ref?: string };
+
+function cellValueToUniver(cell: ExcelJS.Cell, palette: Palette): CellValue {
   const v = cell.value;
   if (v == null) return {};
   if (typeof v === "object") {
     if ("formula" in v || "sharedFormula" in v) {
       const formula = cell.formula;
-      const out: Pick<ICellData, "v" | "t" | "f"> = formula ? { f: "=" + fromExcelNames(formula) } : {};
+      const out: CellValue = formula ? { f: "=" + fromExcelNames(formula) } : {};
+      const { shareType, ref } = v as ArrayRange;
+      if (formula && shareType === "array" && ref) out.ref = ref;
       const result = cell.result;
       if (result != null && typeof result !== "object") Object.assign(out, univerValue(result));
       return out;
@@ -242,6 +247,8 @@ export async function parse(bytes: ArrayBuffer): Promise<ParseResult> {
         (cellData[r] ||= {})[c] = uc;
         extents.include(ws.name, r, c);
         if (typeof uc.f === "string") extents.includeReferences(ws.name, uc.f);
+        const array = uc.ref ? parseRange(uc.ref) : null;
+        if (array) extents.include(ws.name, array.endRow, array.endColumn);
       }
     }
 
@@ -385,7 +392,9 @@ export async function serialize(snapshot: IWorkbookData): Promise<ArrayBuffer> {
         const value = cellValue(uc);
         applyUniverStyle(cell, style);
         if (uc.f) {
+          const array: ArrayRange = uc.ref ? { shareType: "array", ref: uc.ref } : {};
           cell.value = {
+            ...array,
             formula: toExcelNames(String(uc.f).replace(/^=/, "")),
             result: isExcelError(value) ? { error: value } : (value ?? undefined),
           };

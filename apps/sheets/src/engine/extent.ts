@@ -16,6 +16,34 @@ function columnIndex(letters: string): number {
   return n - 1;
 }
 
+export type CellRange = { startRow: number; startColumn: number; endRow: number; endColumn: number };
+
+const RANGE = /^\$?([A-Z]{1,3})\$?(\d+)(?::\$?([A-Z]{1,3})\$?(\d+))?$/;
+
+export function parseRange(name: string): CellRange | null {
+  const [, left, top, right = left, bottom = top] = RANGE.exec(name) ?? [];
+  if (!left) return null;
+  const range = {
+    startRow: Number(top) - 1,
+    startColumn: columnIndex(left),
+    endRow: Number(bottom) - 1,
+    endColumn: columnIndex(right),
+  };
+  const isInGrid = range.startRow >= 0 && range.endRow < EXCEL_ROWS && range.endColumn < EXCEL_COLUMNS;
+  return isInGrid && range.startRow <= range.endRow && range.startColumn <= range.endColumn ? range : null;
+}
+
+function columnName(index: number): string {
+  const rest = Math.floor(index / 26);
+  return (rest > 0 ? columnName(rest - 1) : "") + String.fromCharCode(65 + (index % 26));
+}
+
+export function rangeName({ startRow, startColumn, endRow, endColumn }: CellRange): string {
+  const first = `${columnName(startColumn)}${startRow + 1}`;
+  const last = `${columnName(endColumn)}${endRow + 1}`;
+  return first === last ? first : `${first}:${last}`;
+}
+
 export function referencedCells(formula: string): ReferencedCell[] {
   const out: ReferencedCell[] = [];
   const text = formula.replace(STRING_LITERAL, '""');

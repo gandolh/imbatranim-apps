@@ -102,3 +102,42 @@ All settled. None is open.
 - On a copy of an invented workbook without arrays, a save from before the change and one from after it have the same
   sheets, byte for byte.
 - `npm run check` exits 0.
+
+## Outcome
+
+Built 2026-12-25, in the commit whose subject ends in (brief 50). The arrays are in `apps/sheets/src/engine/arrays.ts`:
+`takeSpilledValues` on opening, `putArrays` on saving.
+
+- **The formula worker takes the command.** Walked first, as step 2 asks. With the array untouched and another cell of
+  `=SUM(C1:C3)+J1` changed, the sum is 141 with the values handed over and 11 without.
+- **The command runs a moment after the workbook is made.** Found by script: Univer tells of the arrays of a closed
+  workbook only after the call that closed it, and took the new ones along. A second file opened in the same window was
+  walked and keeps its arrays.
+- **The file's range is used only while the formula gives an error.** A formula with one result is saved as an array of
+  one cell, whatever range the file had. Otherwise a `FILTER` that shrinks to one row, or a sum typed over the first
+  cell, would stand in Excel once for each cell of the old range.
+- No range is written over values of another array either: two ranges that overlap make a file Excel refuses.
+- `corpus/wiki/sheets-app.md` went over the corpus's 200 lines. What a save keeps is now in
+  [sheets-save.md](../../wiki/sheets-save.md), and the arrays are described there.
+
+**Known gaps.** One result over several cells (`{=SUM(A1:A3)}` over `C1:C3`): Sheets shows it once as soon as it
+calculates, and saves what it shows. Before, the other cells kept their old numbers. Excel's own mark for its newer,
+spilling arrays is dropped by ExcelJS, so such an array is saved over a fixed range.
+
+**Walked** in a browser with the worker, on a copy of the code: opened, A2 changed, a row added above, saved, opened again,
+saved after an edit far away; a number typed into the array, saved, taken out, saved; `=SEQUENCE(3)` in an .xlsx and in a
+CSV; a file from openpyxl without saved results. The files were read with openpyxl: ranges and values are right in each.
+**No Excel was at hand.**
+
+**Before and after.** An invented workbook without arrays, saved by the code before and after, straight and through
+Univer: 63 facts read by openpyxl, none different, and every part byte for byte the same but `docProps/core.xml`, which
+has the time.
+
+**Tests.** 39 new ones; those from before are unchanged. Four of them run Univer's own engine and read the saved XML. 26
+failed first against a stub. 26 rules were taken out or loosened one at a time: 24 were caught at once, and the other two
+(an array too long for its sheet, a filled formula's range) got a test each, which then caught them.
+
+**Checks run:** `npm run check:fast` and the tests of Sheets. The full `npm run check` runs once for this run's tasks, at
+its end; the last one's outcome has the result.
+**Checks skipped:** Excel; a walk in the OS.
+**Owner steps:** the apps' release, then the OS's next pin.

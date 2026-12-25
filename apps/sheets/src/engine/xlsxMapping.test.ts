@@ -336,3 +336,34 @@ describe("a save and a reopening", () => {
     expect(cell).toEqual({ v: "x", s: own });
   });
 });
+
+describe("an array formula", () => {
+  const array = (ref: string) =>
+    ({ formula: "B1:B3*2", ref, shareType: "array", result: 2 }) as ExcelJS.CellFormulaValue;
+
+  it("opens with its range on the first cell, and a sheet as large as the range", async () => {
+    const sheet = await openedSheet((ws) => (ws.getCell("A1").value = array("A1:A1200")));
+    expect(sheet?.cellData?.[0]?.[0]).toEqual({ f: "=B1:B3*2", v: 2, ref: "A1:A1200" });
+    expect(sheet?.rowCount).toBe(1200);
+  });
+
+  it("is saved as one, with the names Excel stores", async () => {
+    const cell = await savedCell({ f: "=SEQUENCE(3)", v: 1, ref: "A1:A3" });
+    expect(cell.value).toEqual({ formula: "_xlfn.SEQUENCE(3)", ref: "A1:A3", shareType: "array", result: 1 });
+  });
+
+  it("is not what a filled formula is, which has a range in the file as well", async () => {
+    const sheet = await openedSheet((ws) => ws.fillFormula("A1:A3", "B1*2", [2, 4, 6]));
+    expect(sheet?.cellData).toEqual({
+      0: { 0: { f: "=B1*2", v: 2 } },
+      1: { 0: { f: "=B2*2", v: 4 } },
+      2: { 0: { f: "=B3*2", v: 6 } },
+    });
+  });
+
+  it("is no mark on an ordinary formula, nor on a number typed over one", async () => {
+    expect((await openedCell((cell) => (cell.value = { formula: "B1*2", result: 2 })))?.ref).toBeUndefined();
+    expect((await savedCell({ f: "=B1*2", v: 2 })).value).toEqual({ formula: "B1*2", result: 2 });
+    expect((await savedCell({ v: 5, ref: "A1:A3" })).value).toBe(5);
+  });
+});

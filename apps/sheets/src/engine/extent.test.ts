@@ -1,11 +1,38 @@
 import { describe, expect, it } from "vitest";
 import type { IWorkbookData, IWorksheetData } from "@univerjs/presets";
-import { referencedCells, sheetSize } from "./extent";
+import { parseRange, rangeName, referencedCells, sheetSize } from "./extent";
 import { parse } from "./xlsxMapping";
 import { csvToUniver } from "./csv";
 
 const at = (row: number, column: number, sheet?: string) =>
   sheet === undefined ? { row, column } : { sheet, row, column };
+
+describe("the name of a range", () => {
+  const range = (startRow: number, startColumn: number, endRow: number, endColumn: number) => ({
+    startRow,
+    startColumn,
+    endRow,
+    endColumn,
+  });
+
+  it.each([
+    ["A1", range(0, 0, 0, 0)],
+    ["C1:C3", range(0, 2, 2, 2)],
+    ["Z9:AA10", range(8, 25, 9, 26)],
+    ["AZ1:XFD1048576", range(0, 51, 1048575, 16383)],
+  ])("%s is read and written", (name, cells) => {
+    expect(parseRange(name)).toEqual(cells);
+    expect(rangeName(cells)).toBe(name);
+  });
+
+  it("is read with the signs of an absolute one", () => {
+    expect(parseRange("$B$2:$C$4")).toEqual(range(1, 1, 3, 2));
+  });
+
+  it.each(["", "C", "C0", "C3:C1", "XFE1", "A1048577", "A1:B2:C3", "Sheet!A1"])("is not read from %j", (name) => {
+    expect(parseRange(name)).toBeNull();
+  });
+});
 
 describe("referencedCells", () => {
   it("finds plain, absolute and other-sheet references, 0-based", () => {

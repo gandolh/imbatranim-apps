@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ICellData, IWorkbookData } from "@univerjs/presets";
+import { SET_ARRAYS } from "./arrays";
 import { LostFormulaError } from "./sharedFormulas";
 import { CALCULATION_WAIT_MS, type PROGRESS_STRINGS, createSheetEngine } from "./univer";
 
@@ -20,6 +21,7 @@ const u = vi.hoisted(() => ({
   starts: [] as ((force: boolean) => void)[],
   ends: [] as ((state: number) => void)[],
   options: null as null | { locales: Record<string, unknown> },
+  created: [] as Partial<IWorkbookData>[],
 }));
 
 const STOPPED = 1;
@@ -39,8 +41,12 @@ vi.mock("@univerjs/presets", () => ({
         },
       },
       univerAPI: {
-        createWorkbook: () => ({
-          dispose: () => {},
+        createWorkbook: (data: Partial<IWorkbookData>) => ({
+          created: u.created.push(structuredClone(data)),
+          // Univer tells of the arrays that went with a workbook a moment after the call.
+          dispose: () => {
+            void Promise.resolve().then(() => u.commandListener?.({ type: 2, id: SET_ARRAYS, params: {} }));
+          },
           save: () => {
             u.saved++;
             u.order.push("save");
@@ -53,6 +59,11 @@ vi.mock("@univerjs/presets", () => ({
         onCommandExecuted: (cb: (c: { type: number; id: string; params?: object }) => void) => {
           u.commandListener = cb;
           return { dispose: () => {} };
+        },
+        executeCommand: async (id: string, params: object) => {
+          await Promise.resolve();
+          u.commandListener?.({ type: 2, id, params });
+          return true;
         },
         syncExecuteCommand: (id: string, { subUnitId, ranges }: FitRows) => {
           if (id !== "sheet.operation.mark-dirty-row-auto-height") return false;
@@ -128,6 +139,7 @@ beforeEach(() => {
     starts: [],
     ends: [],
     options: null,
+    created: [],
   });
 });
 
@@ -229,6 +241,52 @@ describe("the Sheets engine", () => {
     engine.loadWorkbook({ id: "wb" });
     u.sheets = sheetsOf({ 2: { 3: { si: "gone", v: 120 } } });
     await expect(engine.snapshot()).rejects.toThrow(LostFormulaError);
+  });
+
+  describe("with an array formula", () => {
+    const first = (v: number) => ({ f: "=B1:B2*2", v, ref: "A1:A2" });
+    const opened = (v: number) => ({
+      id: "wb",
+      sheetOrder: ["s1"],
+      sheets: sheetsOf({ 0: { 0: first(v) }, 1: { 0: { v: v * 2 } } }),
+    });
+    const range = { startRow: 0, startColumn: 0, endRow: 1, endColumn: 0 };
+
+    it("opens it with the other cells empty, and saves it with their values", async () => {
+      const engine = await createSheetEngine(document.createElement("div"));
+      engine.loadWorkbook(opened(10));
+      expect(u.created[0].sheets?.s1.cellData).toEqual({ 0: { 0: first(10) }, 1: {} });
+      u.sheets = sheetsOf({ 0: { 0: first(10) } });
+      expect((await engine.snapshot())?.sheets.s1.cellData).toEqual({ 0: { 0: first(10) }, 1: { 0: { v: 20, t: 2 } } });
+    });
+
+    it("saves the values that were calculated last", async () => {
+      const engine = await createSheetEngine(document.createElement("div"));
+      engine.loadWorkbook(opened(10));
+      await Promise.resolve();
+      u.commandListener!({
+        type: 2,
+        id: SET_ARRAYS,
+        params: {
+          arrayFormulaRange: { wb: { s1: { 0: { 0: range } } } },
+          arrayFormulaCellData: { wb: { s1: { 0: { 0: { v: 11, t: 2 } }, 1: { 0: { v: 22, t: 2 } } } } },
+        },
+      });
+      u.sheets = sheetsOf({ 0: { 0: first(11) } });
+      expect((await engine.snapshot())?.sheets.s1.cellData).toEqual({ 0: { 0: first(11) }, 1: { 0: { v: 22, t: 2 } } });
+    });
+
+    it("saves a second workbook with its own arrays, and one without arrays with none", async () => {
+      const engine = await createSheetEngine(document.createElement("div"));
+      engine.loadWorkbook(opened(10));
+      await engine.snapshot();
+      engine.loadWorkbook(opened(30));
+      u.sheets = sheetsOf({ 0: { 0: first(30) } });
+      expect((await engine.snapshot())?.sheets.s1.cellData?.[1]).toEqual({ 0: { v: 60, t: 2 } });
+      engine.loadWorkbook({ id: "wb" });
+      u.sheets = sheetsOf({ 0: { 0: { f: "=B1", v: 1 } } });
+      expect((await engine.snapshot())?.sheets.s1.cellData).toEqual({ 0: { 0: { f: "=B1", v: 1 } } });
+    });
   });
 
   it("forgets that a sheet was very hidden once it was shown, and only then", async () => {
