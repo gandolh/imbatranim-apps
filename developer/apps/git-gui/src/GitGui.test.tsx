@@ -101,7 +101,7 @@ async function selectFile(nth = 0) {
   await settle();
 }
 
-async function switchTo(branch: string) {
+async function chooseBranch(branch: string) {
   act(() => (document.querySelector('[role="combobox"]') as HTMLElement).click());
   await settle();
   const option = [...document.querySelectorAll('[role="option"]')].find((o) => o.textContent === branch) as HTMLElement;
@@ -110,6 +110,10 @@ async function switchTo(branch: string) {
     option.click();
   });
   await settle();
+}
+
+async function switchTo(branch: string) {
+  await chooseBranch(branch);
   await confirmDialog("Switch");
 }
 
@@ -473,6 +477,151 @@ describe("a repository that was left", () => {
       expect(page()).toContain("second line");
       expect(page()).not.toContain("went wrong");
     }
+  });
+});
+
+describe("the branch list of the repository before", () => {
+  const start = async (dirty: boolean) => {
+    const fake = createFakeSystem({ appId: "git-gui", intent: { root: "home", openPath: "first" } });
+    const git = namedRepositories(fake);
+    git.hold("GET /git/branches first");
+    renderWithSystem(<GitGui windowId="window-1" />, fencedSystem(fake.system, "git-gui"));
+    await settle();
+    const branches = [
+      { name: "first-main", current: true },
+      { name: "shared", current: false },
+    ];
+    await git.answer("GET /git/branches first", {
+      data: { branches, current: "first-main", detached: false, dirty },
+    });
+    git.hold("GET /git/status second");
+    const openSecond = async () => {
+      act(() => fake.deliverIntent({ root: "home", openPath: "second" }));
+      await settle();
+    };
+    const switches = () => git.calls.filter((call) => call.startsWith("POST /git/switch"));
+    return { fake, git, openSecond, switches };
+  };
+
+  it.each([
+    ["clean", false],
+    ["with uncommitted changes", true],
+  ])("switches nothing while the second one loads (%s), and its own list switches after that", async (_how, dirty) => {
+    const { git, openSecond, switches } = await start(dirty);
+    await openSecond();
+    await chooseBranch("shared");
+    expect(dialog()).toBeNull();
+    expect(switches()).toEqual([]);
+
+    await git.answer("GET /git/status second");
+    await switchTo("second-other");
+    expect(switches()).toEqual(["POST /git/switch second"]);
+  });
+
+  it.each([
+    ["is clean", false],
+    ["has uncommitted changes", true],
+  ])("switches nothing when it is replaced while it is open, by one of a repository that %s", async (_how, dirty) => {
+    const { git, openSecond, switches } = await start(false);
+    act(() => (document.querySelector('[role="combobox"]') as HTMLElement).click());
+    await settle();
+    git.hold("GET /git/branches second");
+    await openSecond();
+    await git.answer("GET /git/status second");
+    await git.answer("GET /git/branches second", {
+      data: {
+        branches: [{ name: "second-main", current: true }],
+        current: "second-main",
+        detached: false,
+        dirty,
+      },
+    });
+    expect(document.body.textContent).toContain("second-main");
+    expect(dialog()).toBeNull();
+    expect(switches()).toEqual([]);
+  });
+
+  it.each([
+    ["still loads", false],
+    ["has loaded", true],
+  ])("switches nothing when the question is answered while the second one %s", async (_how, loaded) => {
+    const { fake, git, openSecond, switches } = await start(true);
+    await chooseBranch("shared");
+    await openSecond();
+    if (loaded) await git.answer("GET /git/status second");
+    await confirmDialog("Switch");
+    expect(switches()).toEqual([]);
+    expect(fake.notifications).toEqual([]);
+  });
+});
+
+describe("a diff that comes after another file was picked", () => {
+  const STATUS = "GET /git/status first";
+  const DIFF = "GET /git/diff first";
+  const files = {
+    data: { entries: ["one", "two"].map((n) => ({ index: "M", worktree: "M", path: `${n}.txt`, staged: true })) },
+  };
+  const diffOf = (name: string) => ({ data: { diff: DIFF_OF(name) } });
+  const page = () => document.body.textContent ?? "";
+  const pick = async (name: string, side: "staged" | "unstaged") => {
+    const rows = [...document.querySelectorAll("li button")].filter((b) => b.textContent?.includes(`${name}.txt`));
+    act(() => (rows[side === "staged" ? 0 : 1] as HTMLElement).click());
+    await settle();
+  };
+  const start = async () => {
+    const fake = createFakeSystem({ appId: "git-gui", intent: { root: "home", openPath: "first" } });
+    const git = namedRepositories(fake);
+    [STATUS, DIFF].forEach(git.hold);
+    renderWithSystem(<GitGui windowId="window-1" />, fencedSystem(fake.system, "git-gui"));
+    await settle();
+    await git.answer(STATUS, files);
+    await pick("one", "unstaged");
+    await git.answer(DIFF, diffOf("first"));
+    expect(page()).toContain("first line");
+    return git;
+  };
+
+  describe.each([
+    ["another file", "two", "unstaged"],
+    ["the other side of the file", "one", "staged"],
+  ] as const)("%s", (_what, name, side) => {
+    it.each([
+      ["the diff", diffOf("late")],
+      ["a failure", { status: 500, message: "went wrong" }],
+    ])("keeps the picked one's when a refresh brings %s", async (_which, late) => {
+      const git = await start();
+      await pressLabelled("Refresh");
+      await git.answer(STATUS, files);
+      await pick(name, side);
+      await git.answer(DIFF, diffOf("picked"), 1);
+      await git.answer(DIFF, late);
+      expect(page()).toContain("picked line");
+      expect(page()).not.toContain("late line");
+      expect(page()).not.toContain("went wrong");
+    });
+
+    it("keeps the picked one's when a hunk was staged", async () => {
+      const git = await start();
+      await press("Stage hunk");
+      await pick(name, side);
+      await git.answer(DIFF, diffOf("picked"), 1);
+      await git.answer(DIFF, diffOf("late"));
+      expect(page()).toContain("picked line");
+      expect(page()).not.toContain("late line");
+    });
+  });
+
+  it("still shows the new one of a file that stayed picked", async () => {
+    const git = await start();
+    await pressLabelled("Refresh");
+    await git.answer(STATUS, files);
+    await pick("one", "unstaged");
+    await git.answer(DIFF, diffOf("picked"), 1);
+    await git.answer(DIFF, diffOf("refreshed"));
+    expect(page()).toContain("refreshed line");
+    await press("Stage hunk");
+    await git.answer(DIFF, diffOf("staged"));
+    expect(page()).toContain("staged line");
   });
 });
 

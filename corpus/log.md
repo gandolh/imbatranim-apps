@@ -975,7 +975,7 @@ A test that presses a missing or a greyed out button now fails and names the but
 
 ## [2026-12-25] filed | Task 53, from what task 40 left
 
-- [Task 53](briefs/todo/53-git-gui-asks-only-about-what-it-shows.md), Git GUI asks only about what it shows: a branch
+- [Task 53](briefs/done/53-git-gui-asks-only-about-what-it-shows.md), Git GUI asks only about what it shows: a branch
   picked while another repository loads isn't sent to that one, and a late refresh doesn't bring back the diff of a
   file that is no longer picked.
 - [Sheets, what a save drops without a word](todos/sheets-what-a-save-drops-without-a-word.md) got a fifth item: the
@@ -1001,3 +1001,7 @@ are in `design/52-the-sheets-warning-no-longer-names-links/`. Moved from `blocke
 The board's columns were fixed at 24 px while a cell is 19.5 px in the OS, whose spacing step is 3.25 px, so there were
 gaps between the columns. The columns now take their width from the cells: 1 px between cells both ways, measured with the
 OS's theme. A test holds it.
+
+## [2026-12-25] done | Task 53: Git GUI asks only about what it shows
+
+In Git GUI, a branch picked from the list of the repository before is no longer sent to the one that is loading, and a late refresh or a staged hunk no longer brings back the diff of a file that isn't picked any more. A list that was replaced while it was open no longer asks "Switch to null?". See [the brief](briefs/done/53-git-gui-asks-only-about-what-it-shows.md).

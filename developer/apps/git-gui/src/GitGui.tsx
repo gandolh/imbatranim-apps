@@ -56,6 +56,9 @@ type RightTab = "diff" | "history";
 type PhoneView = "list" | "detail";
 type Shown = { repo: RecentRepo | null; load: number };
 
+const isSameRepo = (a: RecentRepo | null, b: RecentRepo | null) => a?.root === b?.root && a?.path === b?.path;
+const isSameFile = (a: Selection, b: Selection) => a?.path === b?.path && a?.staged === b?.staged;
+
 export function GitGui({ windowId: _windowId }: { windowId: string }) {
   const system = useSystem();
   const [repo, setRepo] = useState<OpenRepo | null>(null);
@@ -63,6 +66,7 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
   const [entries, setEntries] = useState<GitStatusEntry[]>([]);
   const [commits, setCommits] = useState<GitCommit[]>([]);
   const [branches, setBranches] = useState<BranchesResponse | null>(null);
+  const [listsOf, setListsOf] = useState<RecentRepo | null>(null);
   const [stashes, setStashes] = useState<StashEntry[]>([]);
   const [checked, setChecked] = useState<Set<string>>(new Set());
 
@@ -106,8 +110,13 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
   const shown = useRef<Shown>({ repo: null, load: 0 });
   const isOpen = useCallback((asked: RecentRepo, load = shown.current.load) => {
     const { repo: open, load: latest } = shown.current;
-    return open?.root === asked.root && open.path === asked.path && load === latest;
+    return isSameRepo(open, asked) && load === latest;
   }, []);
+
+  const picked = useRef<Selection>(null);
+  useEffect(() => {
+    picked.current = selection;
+  }, [selection]);
 
   const reload = useCallback(
     async (asked: OpenRepo): Promise<{ ok: true } | { ok: false; status?: number }> => {
@@ -128,6 +137,7 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
         setEntries(status.entries);
         setCommits(log.commits);
         setBranches(branchState);
+        setListsOf(asked);
         setStashes(stashState.stashes);
         setChecked(new Set());
         return { ok: true };
@@ -202,7 +212,7 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
     const res = await fetchDiff(system.http, repo.root, gitPath(repo), selection.staged, selection.path)
       .then(({ diff }) => ({ diff, error: null }))
       .catch((err) => ({ diff: "", error: errorMessage(err, "Could not load this diff") }));
-    if (!isOpen(repo, load)) return;
+    if (!isOpen(repo, load) || !isSameFile(picked.current, selection)) return;
     setDiffError(res.error);
     setDiff(res.diff);
   }, [repo, reload, selection, system, isOpen]);
@@ -303,15 +313,17 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
 
   const doSwitch = (name: string) => {
     void (async () => {
-      if (!repo) return;
-      if (branches?.dirty) {
+      if (!repo || !isSameRepo(listsOf, repo)) return;
+      // An open list whose branches are replaced under it reports a value that is none of them.
+      if (!branches?.branches.some((branch) => branch.name === name)) return;
+      if (branches.dirty) {
         const ok = await confirm({
           title: `Switch to ${name}?`,
           message:
             "You have uncommitted changes. Git will carry them across if it can, and refuse the switch if it cannot. Stash first if you would rather set them aside.",
           confirmLabel: "Switch",
         });
-        if (!ok) return;
+        if (!ok || !isOpen(repo)) return;
       }
       await run("Switch", async () => {
         await switchBranch(system.http, repo.root, gitPath(repo), name);
@@ -409,7 +421,7 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
         selection?.staged ?? false,
         selection?.path,
       ).catch(() => ({ diff: "" }));
-      if (isOpen(repo)) setDiff(res.diff);
+      if (isOpen(repo) && isSameFile(picked.current, selection)) setDiff(res.diff);
     });
 
   const pickDirectory = () => {

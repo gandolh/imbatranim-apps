@@ -61,3 +61,23 @@ All settled. None is open.
 - After a late refresh the diff on the screen is the one of the picked file.
 - The older tests of Git GUI pass unchanged.
 - `npm run check` exits 0. Deploy step: the apps' release, then the OS's next pin, both the owner's.
+
+## Outcome
+
+Built 2026-12-25, in the commit whose subject ends in (brief 53), in `developer/apps/git-gui/src/GitGui.tsx`.
+
+- The window remembers which repository its lists are from (`listsOf`, set together with the lists). `doSwitch` does
+  nothing while that isn't the open repository, and asks again whether it is open after the question.
+- A ref holds the picked file and its side. A refresh and "Stage hunk" write their diff only while the same one is picked.
+- **A third way to the wrong name, found by the test of the question.** When the lists are replaced while the branch
+  list is open, the kit's list reports that nothing is chosen, and the bar passes that on as a branch named "null". The
+  window then asked "Switch to null?", and with a clean tree it sent that name to the second repository without a
+  question. A name that isn't in the open repository's list is now ignored.
+
+**Tests.** 13 new ones; those from before are unchanged. 12 failed first. The other one holds that a file that stayed
+picked still gets its new diff. Nine conditions were taken out or loosened one at a time, and each made a test fail.
+
+**Checks run:** `npm run check:fast` and the tests of Git GUI (78 passed). The full `npm run check` runs once for this
+run's tasks, at its end; the last one's outcome has the result.
+**Checks skipped:** a walk in a browser or in the OS.
+**Owner steps:** the apps' release, then the OS's next pin.

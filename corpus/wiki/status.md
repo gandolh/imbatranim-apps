@@ -152,6 +152,8 @@ Brief 40 (2026-12-25): a late git answer never fills another repository's window
 
 Brief 42 (2026-12-25): the test helpers refuse a button that can't be pressed. Nothing changes in an app.
 
+Brief 53 (2026-12-25): Git GUI sends a branch name only to the repository whose list it came from, and shows only the picked file's diff. Reaches the OS with its next pin.
+
 Open todos are in [todos/](../todos/).
 
 Test files for the walks: [test-files.md](test-files.md).
