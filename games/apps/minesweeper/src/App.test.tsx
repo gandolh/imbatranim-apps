@@ -15,4 +15,11 @@ describe("Minesweeper as a kit app", () => {
     clickButton("☺");
     expect(container.querySelectorAll('[aria-label^="Cell "]')).toHaveLength(81);
   });
+
+  it("takes its column width from the cells, whose size follows the desktop's spacing", () => {
+    const { system } = createFakeSystem({ appId: "minesweeper" });
+    const { container } = renderWithSystem(<App />, fencedSystem(system, "minesweeper"));
+    const board = container.querySelector<HTMLElement>('[aria-label="Minesweeper board"]');
+    expect(board?.style.gridTemplateColumns).toBe("repeat(9, max-content)");
+  });
 });

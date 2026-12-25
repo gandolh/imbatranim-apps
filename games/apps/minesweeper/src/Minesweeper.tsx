@@ -126,7 +126,7 @@ export function Minesweeper() {
             role="grid"
             aria-label="Minesweeper board"
             className="inline-grid gap-px"
-            style={{ gridTemplateColumns: `repeat(${board.width}, 24px)` }}
+            style={{ gridTemplateColumns: `repeat(${board.width}, max-content)` }}
           >
             {board.cells.map((cell, i) => {
               const lostHere = board.lostAt === i;

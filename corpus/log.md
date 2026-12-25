@@ -995,3 +995,9 @@ README are in `design/48-the-sheets-warning-names-hidden-unused-rows/`. Moved fr
 
 [Task 52](briefs/todo/52-the-sheets-warning-no-longer-names-links.md) is free to build. The pictures and their README
 are in `design/52-the-sheets-warning-no-longer-names-links/`. Moved from `blocked/` to `todo/`.
+
+## [2026-12-25] fix | Minesweeper's columns are as wide as its cells
+
+The board's columns were fixed at 24 px while a cell is 19.5 px in the OS, whose spacing step is 3.25 px, so there were
+gaps between the columns. The columns now take their width from the cells: 1 px between cells both ways, measured with the
+OS's theme. A test holds it.
