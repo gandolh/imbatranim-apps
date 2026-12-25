@@ -236,6 +236,7 @@ export async function parse(bytes: ArrayBuffer): Promise<ParseResult> {
     worksheets.set(id, ws);
     const cellData: Record<number, Record<number, ICellData>> = {};
     const merges = new Merges();
+    const spilling = inspected.spillingArrays.get(ws.name);
 
     for (let r = 0; r < ws.rowCount; r++) {
       const row = ws.findRow(r + 1);
@@ -250,6 +251,7 @@ export async function parse(bytes: ArrayBuffer): Promise<ParseResult> {
         if (typeof uc.f === "string") extents.includeReferences(ws.name, uc.f);
         const array = uc.ref ? parseRange(uc.ref) : null;
         if (array) extents.include(ws.name, array.endRow, array.endColumn);
+        if (array && spilling?.has(cell.address)) uc.custom = { ...uc.custom, spills: true };
       }
     }
 

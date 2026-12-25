@@ -1,5 +1,5 @@
 ---
-summary: What Sheets keeps through a save, and where (split from sheets-app.md on 2026-12-25). The cell forms Univer's snapshot has and both writers must read (shared formulas, documents, truth values, errors), how an array formula keeps its range and values, cells with a link, colours, the prefix Excel stores its newer functions with, the layout (widths, heights, merges, frozen panes, hidden parts, groups), and what sits in Univer's `custom` fields. Read before changing the xlsx or CSV reader, the writer or `snapshot()`.
+summary: What Sheets keeps through a save, and where (split from sheets-app.md on 2026-12-25). The cell forms Univer's snapshot has and both writers must read (shared formulas, documents, truth values, errors), how an array formula keeps its range and values, how a single result is repeated over a fixed range, cells with a link, colours, the prefix Excel stores its newer functions with, the layout (widths, heights, merges, frozen panes, hidden parts, groups), and what sits in Univer's `custom` fields. Read before changing the xlsx or CSV reader, the writer or `snapshot()`.
 updated: 2026-12-25
 ---
 
@@ -80,16 +80,31 @@ the array (`#SPILL!`).
   `.xlsx` and a CSV get all of them.
 - The first cell has the file's range in `ref`. Only its size counts, because a
   row added above moves the cell and not the text. Univer's range wins. The
-  file's is used while the formula gives an error, and a formula with one result
-  is saved as an array of one cell.
+  file's is used while the formula gives an error. One result is another case,
+  see below.
 - No range is written over a cell with something of its own in it, nor when the
   first cell says `#SPILL!`: Excel would fill the range, over what was typed.
 - An array formula typed in Sheets that fills only its own cell is saved without
-  a mark. Excel's mark for its newer, spilling arrays is lost, as ExcelJS drops
-  it: they are saved as arrays over a fixed range.
-- Known gap: one result over several cells, which Excel repeats in each
-  (`{=SUM(A1:A3)}` over `C1:C3`). Sheets shows it once as soon as it calculates,
-  and saves what it shows.
+  a mark. Excel's mark for its newer, spilling arrays (`cm` on the cell) is lost,
+  as ExcelJS drops it: they are saved as arrays over a fixed range.
+
+**An array with one result** (2026-12-25, `engine/repeatedResults.ts`). Over a
+fixed range, `{=SUM(A1:A3)}` over `C1:C3`, Excel repeats it in every cell. A
+spilling array has as many cells as results. Univer knows only the second kind.
+
+- `engine/xlsxScan.ts` finds the cells with `cm`, and such an array has `spills`
+  in its first cell's `custom` field. Every other one counts as fixed.
+- After a change the result is put into the other cells through the same command
+  as above, so they never block the array, are no edit and no step to undo. Then
+  a second calculation runs for the formulas that read them, when the result is
+  a new one. A save waits for it.
+- An array is known by its `ref` and its formula without the references: a row
+  added above changes those, and a formula typed over it changes the rest. That
+  one is saved as an array of one cell.
+- A cell of the range with something of its own takes the repeated results out,
+  and the array is one cell's until it goes.
+- One row or column of results over a larger range isn't repeated, as Excel
+  would do.
 
 **Colours** (2026-12-24). `engine/palette.ts` finds a colour of the theme by its
 number and tint in the file's own `theme1.xml`, and a numbered one in the file's
@@ -138,6 +153,7 @@ columns, merges and frozen panes; `xlsxMapping.ts` hides the sheets
 | a sheet | `summaryBelow`, `summaryRight` | `false` when a group's summary is on the other side |
 | a cell | `error` | its word is an error, see above |
 | a cell of a CSV | `written` | the number's own characters in the file |
+| a cell | `spills` | its array has as many cells as results, see above |
 | a cell | `link` | the address, the place and the tip of its link |
 
 A cell's `ref` is Univer's own field, see the array formula above.

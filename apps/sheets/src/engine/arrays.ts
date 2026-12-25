@@ -4,7 +4,7 @@ import { parseRange, rangeName, type CellRange } from "./extent";
 
 export type Rows<T> = Record<number, Record<number, T>>;
 type Units<T> = Record<string, Record<string, Rows<T>>>;
-type SpilledValue = Pick<ICellData, "v" | "t">;
+export type SpilledValue = Pick<ICellData, "v" | "t">;
 
 export type Arrays = { arrayFormulaRange: Units<CellRange>; arrayFormulaCellData: Units<SpilledValue> };
 
@@ -13,7 +13,7 @@ export const SET_ARRAYS = "formula.mutation.set-array-formula-data";
 const TEXT = 1;
 const NUMBER = 2;
 const SPILL = "#SPILL!";
-const ERROR = /^#(?:N\/A|DIV\/0!|[A-Z]+[!?])$/;
+export const ERROR = /^#(?:N\/A|DIV\/0!|[A-Z]+[!?])$/;
 
 export function* cellsIn<T>(rows: Rows<T>, { startRow, startColumn, endRow, endColumn }: CellRange) {
   for (let row = startRow; row <= endRow; row++) {
@@ -24,7 +24,7 @@ export function* cellsIn<T>(rows: Rows<T>, { startRow, startColumn, endRow, endC
   }
 }
 
-function formulasOf(cells: Rows<ICellData>) {
+export function formulasOf(cells: Rows<ICellData>) {
   return Object.entries(cells).flatMap(([row, columns]) =>
     Object.entries(columns)
       .filter(([, cell]) => cell?.f)
@@ -33,18 +33,18 @@ function formulasOf(cells: Rows<ICellData>) {
 }
 
 // A row added above moves the cell and leaves the range in its `ref` as the file had it, so only the size counts.
-function fileRange(row: number, column: number, ref: ICellData["ref"]): CellRange | null {
+export function fileRange(row: number, column: number, ref: ICellData["ref"]): CellRange | null {
   const range = ref ? parseRange(ref) : null;
   if (!range) return null;
   const endRow = row + range.endRow - range.startRow;
   return { startRow: row, startColumn: column, endRow, endColumn: column + range.endColumn - range.startColumn };
 }
 
-function hasContent({ v, f, si, p }: ICellData): boolean {
+export function hasContent({ v, f, si, p }: ICellData): boolean {
   return (v != null && v !== "") || !!f || !!si || !!p;
 }
 
-function spilledValue({ v, t, p }: ICellData): SpilledValue {
+export function spilledValue({ v, t, p }: ICellData): SpilledValue {
   const value = p
     ? textRuns(p)
         .map((run) => run.text)

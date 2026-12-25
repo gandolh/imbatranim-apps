@@ -1,4 +1,5 @@
 import ExcelJS from "exceljs";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import type { ICellData, IDocumentData, IStyleData, ITextRun, IWorkbookData, IWorksheetData } from "@univerjs/presets";
 import { parse, serialize } from "./xlsxMapping";
@@ -346,6 +347,33 @@ describe("an array formula", () => {
     const sheet = await openedSheet((ws) => (ws.getCell("A1").value = array("A1:A1200")));
     expect(sheet?.cellData?.[0]?.[0]).toEqual({ f: "=B1:B3*2", v: 2, ref: "A1:A1200" });
     expect(sheet?.rowCount).toBe(1200);
+  });
+
+  it("opens with a mark when the file says that it spills, on that sheet and cell only", async () => {
+    const wb = new ExcelJS.Workbook();
+    for (const name of ["One", "Two"]) {
+      const ws = wb.addWorksheet(name);
+      ws.getCell("A1").value = array("A1:A3");
+      ws.getCell("C1").value = array("C1:C3");
+      ws.getCell("E1").value = 5;
+    }
+    const files = unzipSync(new Uint8Array(await wb.xlsx.writeBuffer()));
+    const xml = strFromU8(files["xl/worksheets/sheet2.xml"]);
+    files["xl/worksheets/sheet2.xml"] = strToU8(
+      xml
+        .replace('<c r="A1"', '<c r="A1" cm="0"')
+        .replace('<c r="C1"', '<c cm="1" r="C1"')
+        .replace('<c r="E1"', '<c r="E1" cm="1"'),
+    );
+    const packed = zipSync(files);
+    const { workbook: opened } = await parse(packed.slice().buffer);
+    const marks = ["sheet-1", "sheet-2"].map((id) =>
+      [0, 2, 4].map((column) => opened.sheets?.[id]?.cellData?.[0]?.[column]?.custom),
+    );
+    expect(marks).toEqual([
+      [undefined, undefined, undefined],
+      [undefined, { spills: true }, undefined],
+    ]);
   });
 
   it("is saved as one, with the names Excel stores", async () => {

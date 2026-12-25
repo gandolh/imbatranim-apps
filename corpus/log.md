@@ -1017,4 +1017,8 @@ In Sheets, a save keeps every link with its address, its place and its tip, on t
 ## [2026-12-25] brief | Task 54: an array with one result keeps its value in every cell
 
 Found when task 50 was checked: a fixed array with a single result loses the numbers in its other cells on a save, which it
-didn't before. It is built before the apps' next release. [Task 54](briefs/todo/54-an-array-with-one-result-keeps-its-value-in-every-cell.md).
+didn't before. It is built before the apps' next release. [Task 54](briefs/done/54-an-array-with-one-result-keeps-its-value-in-every-cell.md).
+
+## [2026-12-25] done | Task 54: An array with one result keeps its value in every cell
+
+In Sheets, a formula entered over several cells with a single result, `{=SUM(A1:A3)}` over `C1:C3`, shows and saves that result in every cell again, as Excel does. Task 50 had left it in the first cell alone; no release had it. See [the brief](briefs/done/54-an-array-with-one-result-keeps-its-value-in-every-cell.md).

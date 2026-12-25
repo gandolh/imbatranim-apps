@@ -169,6 +169,18 @@ function sheetLinks(read: ReadPart): Map<string, LinkParts> {
   return links;
 }
 
+// A `cm` on a cell with an array formula is how Excel says that the array spills. ExcelJS drops it.
+const CELL_WITH_METADATA = /<c(?=\s)[^>]*?\scm="[1-9]\d*"[^>]*>/g;
+
+function spillingArrays(read: ReadPart): Map<string, Set<string>> {
+  const arrays = new Map<string, Set<string>>();
+  for (const [name, part] of sheetParts(read)) {
+    const cells = [...(read(part) ?? "").matchAll(CELL_WITH_METADATA)].map(([tag]) => attribute(tag, "r") ?? "");
+    if (cells.length > 0) arrays.set(name, new Set(cells));
+  }
+  return arrays;
+}
+
 export type InspectResult = {
   lossy: LossyFeature[];
   bytes: ArrayBuffer;
@@ -176,6 +188,7 @@ export type InspectResult = {
   palette: PaletteParts;
   ownRowHeights: ReadonlySet<string>;
   links: ReadonlyMap<string, LinkParts>;
+  spillingArrays: ReadonlyMap<string, ReadonlySet<string>>;
 };
 
 export async function inspectXlsx(bytes: ArrayBuffer): Promise<InspectResult> {
@@ -185,16 +198,18 @@ export async function inspectXlsx(bytes: ArrayBuffer): Promise<InspectResult> {
   try {
     files = unzipSync(new Uint8Array(bytes));
   } catch {
-    return { lossy: [], bytes, stripped: [], palette: {}, ownRowHeights: new Set(), links: new Map() };
+    const nothing = { links: new Map(), spillingArrays: new Map() };
+    return { lossy: [], bytes, stripped: [], palette: {}, ownRowHeights: new Set(), ...nothing };
   }
 
   const lossy = detect(files, strFromU8);
   const text: ReadPart = (name) => files[name] && strFromU8(files[name]);
   const palette = { theme: text("xl/theme/theme1.xml"), styles: text("xl/styles.xml") };
   const ownRowHeights = sheetsWithOwnRowHeight(text);
+  const spilling = spillingArrays(text);
   const stripped = Object.keys(files).filter(isStripped);
   if (stripped.length === 0 && !lossy.includes("hyperlinks")) {
-    return { lossy, bytes, stripped: [], palette, ownRowHeights, links: new Map() };
+    return { lossy, bytes, stripped: [], palette, ownRowHeights, links: new Map(), spillingArrays: spilling };
   }
 
   const kept: Record<string, Uint8Array> = {};
@@ -238,6 +253,7 @@ export async function inspectXlsx(bytes: ArrayBuffer): Promise<InspectResult> {
     palette,
     ownRowHeights,
     links: sheetLinks(text),
+    spillingArrays: spilling,
   };
 }
 

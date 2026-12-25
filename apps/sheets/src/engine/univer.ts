@@ -2,10 +2,15 @@ import type { ICellData, IWorkbookData, IWorksheetData } from "@univerjs/presets
 import { putArrays, SET_ARRAYS, takeSpilledValues, type Arrays } from "./arrays";
 import { resolveStyle } from "./cellText";
 import { trackFirstCalculation, type CalculationEvents } from "./firstCalculation";
+import { fixedArrays, repeatSingleResults, type RepeatedResult } from "./repeatedResults";
 import { expandSharedFormulas, type MoveFormula } from "./sharedFormulas";
 import { forgetVeryHidden } from "./sheetLayout";
 
-type UniverWorkbook = { dispose: () => void; save: () => IWorkbookData };
+type UniverWorkbook = {
+  dispose: () => void;
+  save: () => IWorkbookData;
+  getWorkbook: () => { getSnapshot: () => IWorkbookData };
+};
 type UniverCommand = { type: number; id: string; params?: { subUnitId?: string; trigger?: string; hidden?: number } };
 type UniverApi = {
   createWorkbook: (data: Partial<IWorkbookData>) => UniverWorkbook;
@@ -39,6 +44,8 @@ export const PROGRESS_STRINGS = {
 const FIT_ROWS = "sheet.operation.mark-dirty-row-auto-height";
 const SHEET_SHOWN = "sheet.operation.set-worksheet-active";
 const SHEET_HIDING = "sheet.mutation.set-worksheet-hidden";
+const SHEET_CHANGE = "sheet.mutation.";
+const RECALCULATE = "formula.mutation.set-trigger-formula-calculation-start";
 const WRAP = 3;
 
 function isEdit({ id, params }: UniverCommand): boolean {
@@ -100,6 +107,28 @@ export async function createSheetEngine(container: HTMLElement, { dark = false }
   let unfitted: Partial<IWorkbookData> = {};
   const unhidden = new Set<string>();
   let arrays: Arrays | null = null;
+  let fixed: string[] = [];
+  let shown: RepeatedResult[] = [];
+  let recalculations = 0;
+  let repeatTimer: ReturnType<typeof setTimeout> | undefined;
+
+  const repeatResults = (): boolean => {
+    clearTimeout(repeatTimer);
+    repeatTimer = undefined;
+    if (!workbook || fixed.length === 0) return false;
+    const live = workbook.getWorkbook().getSnapshot();
+    const next = repeatSingleResults(live, arrays, fixed, shown);
+    shown = next.repeated;
+    if (next.arrays && next.arrays !== arrays) univerAPI.syncExecuteCommand(SET_ARRAYS, next.arrays);
+    // Another formula may read these cells, an array too. An array that reads its own cells would never come to an end.
+    if (next.changed.length === 0 || recalculations > fixed.length + 2) return false;
+    recalculations++;
+    return univerAPI.syncExecuteCommand(RECALCULATE, { dirtyRanges: next.changed });
+  };
+
+  const repeatSoon = () => {
+    if (fixed.length > 0) repeatTimer ??= setTimeout(repeatResults, 0);
+  };
 
   const fitRows = (sheetId: string | undefined) => {
     const sheet = sheetId && unfitted.sheets?.[sheetId];
@@ -118,8 +147,10 @@ export async function createSheetEngine(container: HTMLElement, { dark = false }
   const commandSub = univerAPI.onCommandExecuted((command) => {
     const { subUnitId, hidden } = command.params ?? {};
     if (command.id === SET_ARRAYS) arrays = command.params as Arrays;
+    if (command.id.startsWith(SHEET_CHANGE)) repeatSoon();
     if (command.id === SHEET_SHOWN) fitRows(subUnitId);
     if (command.id === SHEET_HIDING && !hidden && subUnitId) unhidden.add(subUnitId);
+    if (isEdit(command)) recalculations = 0;
     if (isEdit(command) && !suppressEdits) {
       editCount++;
       editListeners.forEach((cb) => cb());
@@ -134,6 +165,9 @@ export async function createSheetEngine(container: HTMLElement, { dark = false }
       suppressEdits = true;
       firstCalculation.reset();
       unhidden.clear();
+      shown = [];
+      recalculations = 0;
+      fixed = fixedArrays(data);
       const spilled = takeSpilledValues(data);
       workbook = univerAPI.createWorkbook(data);
       // Not at once: Univer tells of the arrays of the workbook before only after this call, and would drop these.
@@ -142,6 +176,7 @@ export async function createSheetEngine(container: HTMLElement, { dark = false }
       setTimeout(() => {
         suppressEdits = false;
         fitRows(data.sheetOrder?.find((id) => !data.sheets?.[id]?.hidden));
+        repeatSoon();
       }, 0);
     },
     snapshot: async () => {
@@ -152,6 +187,7 @@ export async function createSheetEngine(container: HTMLElement, { dark = false }
         await firstCalculation.whenDone(FIRST_CALCULATION_WAIT_MS);
         await formula.onCalculationResultApplied(CALCULATION_WAIT_MS);
       }
+      while (repeatResults()) await formula.onCalculationResultApplied(CALCULATION_WAIT_MS);
       const snapshot = workbook?.save() ?? null;
       if (snapshot) {
         expandSharedFormulas(snapshot, formula.moveFormulaRefOffset.bind(formula));
@@ -167,6 +203,7 @@ export async function createSheetEngine(container: HTMLElement, { dark = false }
     editCount: () => editCount,
     destroy: () => {
       editListeners = [];
+      clearTimeout(repeatTimer);
       commandSub.dispose();
       firstCalculation.dispose();
       workbook?.dispose();

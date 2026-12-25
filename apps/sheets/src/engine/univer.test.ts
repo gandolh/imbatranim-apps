@@ -22,6 +22,7 @@ const u = vi.hoisted(() => ({
   ends: [] as ((state: number) => void)[],
   options: null as null | { locales: Record<string, unknown> },
   created: [] as Partial<IWorkbookData>[],
+  asked: [] as { id: string; params: object }[],
 }));
 
 const STOPPED = 1;
@@ -55,6 +56,7 @@ vi.mock("@univerjs/presets", () => ({
               ? { id: "wb", sheetOrder: [] }
               : { id: "wb", sheetOrder: [], values: u.values };
           },
+          getWorkbook: () => ({ getSnapshot: () => ({ ...data, ...(u.sheets && { sheets: u.sheets }) }) }),
         }),
         onCommandExecuted: (cb: (c: { type: number; id: string; params?: object }) => void) => {
           u.commandListener = cb;
@@ -65,8 +67,13 @@ vi.mock("@univerjs/presets", () => ({
           u.commandListener?.({ type: 2, id, params });
           return true;
         },
-        syncExecuteCommand: (id: string, { subUnitId, ranges }: FitRows) => {
-          if (id !== "sheet.operation.mark-dirty-row-auto-height") return false;
+        syncExecuteCommand: (id: string, params: object) => {
+          if (id !== "sheet.operation.mark-dirty-row-auto-height") {
+            u.asked.push({ id, params });
+            u.commandListener?.({ type: 2, id, params });
+            return true;
+          }
+          const { subUnitId, ranges } = params as FitRows;
           for (const { startRow, endRow } of ranges) {
             for (let row = startRow; row <= endRow; row++) u.fitted.push([subUnitId, row]);
           }
@@ -140,6 +147,7 @@ beforeEach(() => {
     ends: [],
     options: null,
     created: [],
+    asked: [],
   });
 });
 
@@ -274,6 +282,90 @@ describe("the Sheets engine", () => {
       });
       u.sheets = sheetsOf({ 0: { 0: first(11) } });
       expect((await engine.snapshot())?.sheets.s1.cellData).toEqual({ 0: { 0: first(11) }, 1: { 0: { v: 22, t: 2 } } });
+    });
+
+    describe("that has one result", () => {
+      const ALL = { startRow: 0, startColumn: 0, endRow: 1, endColumn: 0 };
+      const RECALCULATE = "formula.mutation.set-trigger-formula-calculation-start";
+      const formula = (v: number) => ({ f: "=SUM(B1:B2)", v, t: 2, ref: "A1:A2" });
+      const file = (v: number) => ({
+        id: "wb",
+        sheetOrder: ["s1"],
+        sheets: sheetsOf({ 0: { 0: formula(v) }, 1: { 0: { v, t: 2 } } }),
+      });
+      const calculated = (v: number) => {
+        u.sheets = sheetsOf({ 0: { 0: formula(v) } });
+        u.commandListener?.({ type: 2, id: SET_ARRAYS, params: {} });
+        u.commandListener?.({ type: 2, id: "sheet.mutation.set-range-values", params: {} });
+        vi.runAllTimers();
+      };
+      const results = (v: number) => ({
+        id: SET_ARRAYS,
+        params: {
+          arrayFormulaRange: { wb: { s1: { 0: { 0: ALL } } } },
+          arrayFormulaCellData: { wb: { s1: { 0: { 0: { v, t: 2 } }, 1: { 0: { v, t: 2 } } } } },
+        },
+      });
+      const recalculation = (...values: number[]) => ({
+        id: RECALCULATE,
+        params: { dirtyRanges: values.map((v) => expect.objectContaining({ range: ALL, result: { v, t: 2 } })) },
+      });
+
+      beforeEach(() => void vi.useFakeTimers());
+      afterEach(() => void vi.useRealTimers());
+
+      const opened = async (v: number) => {
+        const engine = await createSheetEngine(document.createElement("div"));
+        engine.loadWorkbook(file(v));
+        u.sheets = sheetsOf({ 0: { 0: formula(v) } });
+        await Promise.resolve();
+        vi.runAllTimers();
+        return engine;
+      };
+
+      it("computes nothing on opening when the file has it in every cell", async () => {
+        await opened(6);
+        expect(u.asked).toEqual([]);
+      });
+
+      it("fills the range after a calculation, and computes what reads it once for each new result", async () => {
+        await opened(6);
+        calculated(9);
+        expect(u.asked).toEqual([results(9), recalculation(6, 9)]);
+        u.asked = [];
+        calculated(9);
+        expect(u.asked).toEqual([results(9)]);
+      });
+
+      it("goes on doing so for as many changes as a person makes", async () => {
+        await opened(0);
+        for (let v = 1; v <= 10; v++) {
+          u.asked = [];
+          u.commandListener?.({ type: 0, id: "sheet.command.set-range-values" });
+          calculated(v);
+          expect(u.asked).toEqual([results(v), recalculation(v - 1, v)]);
+        }
+      });
+
+      it("forgets the workbook before", async () => {
+        const engine = await opened(6);
+        engine.loadWorkbook(file(8));
+        u.sheets = sheetsOf({ 0: { 0: formula(8) } });
+        await Promise.resolve();
+        await Promise.resolve();
+        vi.runAllTimers();
+        expect(u.asked).toEqual([]);
+      });
+
+      it("does nothing more when the window has closed", async () => {
+        const engine = await opened(6);
+        u.sheets = sheetsOf({ 0: { 0: formula(9) } });
+        u.commandListener?.({ type: 2, id: SET_ARRAYS, params: {} });
+        u.commandListener?.({ type: 2, id: "sheet.mutation.set-range-values", params: {} });
+        engine.destroy();
+        vi.runAllTimers();
+        expect(u.asked).toEqual([]);
+      });
     });
 
     it("saves a second workbook with its own arrays, and one without arrays with none", async () => {

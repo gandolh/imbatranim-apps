@@ -72,3 +72,39 @@ All settled. None is open.
 - Task 50's tests pass unchanged, except one that states the gap.
 - A workbook without arrays is byte for byte the same in every part except the time in `docProps/core.xml`.
 - `npm run check` exits 0. No Excel is at hand: say so.
+
+## Outcome
+
+Built 2026-12-25, in the commit whose subject ends in (brief 54). The code is in `apps/sheets/src/engine/repeatedResults.ts`,
+called from `univer.ts`.
+
+- **The window shows the result in every cell.** It goes to Univer through the command Univer uses for an array's own
+  results, not into the cells. So it never blocks the array (no `#SPILL!`), and it is no edit and no step to undo.
+- **Formulas that read those cells count them.** `=SUM(C1:C3)` over a sum of 9 is 27, as in Excel. For that a second
+  calculation runs when a repeated result is new, and a save waits for it.
+- **The mark is on the spilling array, not on the fixed one.** The scan finds the cells with `cm`, and the first cell
+  carries `spills` in its `custom` field; every other array counts as fixed. A mark on the fixed ones would have changed a
+  test of task 50 that compares the whole cell.
+- **A formula typed over the first cell is one cell's array,** as task 50 left it. Univer keeps the old `ref` there, so an
+  array of the file is known by its `ref` and its formula without the references, which move with the rows.
+- A number typed into `C2` takes the result out of `C3` too, in the window and in the file, as task 50 left it.
+- One row or one column of results over a larger range isn't repeated, as Excel would do; the brief leaves arrays with
+  several results alone.
+
+**Walked** in a browser with the worker, on a copy of the code: A2 changed, undone and done again, a row added above, a
+number typed into the array and taken out, the first cell copied elsewhere; and a workbook from openpyxl without saved
+results. Read with openpyxl, `ArrayFormula` has its whole range and the sum is in every cell of it, after a save without a
+change, after `A2` was changed and after the row above. **No Excel was at hand.**
+
+**Before and after.** An invented workbook without arrays, saved by the code before and after, straight and through Univer:
+every part is byte for byte the same but `docProps/core.xml`, which has the time.
+
+**Tests.** 13 run the window's own engine on Univer's preset for Node, with files that have the `cm` mark and its metadata
+part. 10 of them failed on the code before. 22 more are for the rules on their own, 5 for the window's side, 1 for the
+mark. Task 50's tests are unchanged; the stand-in for Univer in `univer.test.ts` got one more method. 35 rules were taken
+out one at a time: 30 were caught, four got a test each, and one line turned out to be needless and is gone.
+
+**Checks run:** `npm run check:fast` and the tests of Sheets. The full `npm run check` runs once for this run's tasks, at its
+end.
+**Checks skipped:** Excel; a walk in the OS.
+**Owner steps:** the apps' release, then the OS's next pin.
