@@ -4,11 +4,27 @@ How each image was made, so the next refresh is a re-run. Take an image again wh
 
 | File | Shows | How to reach that state | Viewport | Data | Taken |
 | --- | --- | --- | --- | --- | --- |
-| docs.webp | Docs with `garden-plan.docx` | File Manager → Documents → double-click the file, wait for the window, screenshot the window element | 1440×900 @2x, window at its default size | `demo-docs.py` | 2026-12-07 |
-| sheets.webp | Sheets with `garden-harvest.xlsx`, totals computed | same, with that file | 1440×900 @2x | `demo-docs.py` | 2026-12-07 |
-| slides.webp | Slides with `garden-season.pptx` on its title slide | same, with that file | 1440×900 @2x | `demo-docs.py` | 2026-12-07 |
-| pdf.webp | PDF with `garden-plan.pdf` | same, with that file | 1440×900 @2x | `demo-docs.py`, PDF from LibreOffice | 2026-12-07 |
-| cad.webp | CAD with `apartment.dxf`, in the OS's dark mode | same, with that file, after switching the OS to dark (below) | 1440×900 @2x | `apps/cad/fixtures/apartment.dxf` | 2026-12-07 |
+| docs.webp | Docs with `garden-plan.docx` | File Manager → Documents → double-click the file, wait for the window, screenshot the window element | 1440×900 @2x, window at its default size | `demo-docs.py` | 2026-12-25 |
+| sheets.webp | Sheets with `garden-harvest.xlsx`, totals computed | same, with that file | 1440×900 @2x | `demo-docs.py` | 2026-12-25 |
+| slides.webp | Slides with `garden-season.pptx` on its title slide | same, with that file | 1440×900 @2x | `demo-docs.py` | 2026-12-25 |
+| pdf.webp | PDF with `garden-plan.pdf` | same, with that file | 1440×900 @2x | `demo-docs.py`, PDF from LibreOffice | 2026-12-25 |
+| cad.webp | CAD with `apartment.dxf`, in the OS's dark mode | same, with that file, after switching the OS to dark (below) | 1440×900 @2x | `apps/cad/fixtures/apartment.dxf` | 2026-12-25 |
+| git.webp | Git with a small repository open and one changed file selected | Open a repository → Projects → garden-planner → Select this folder, click `src/beds.ts` | 1440×900 @2x, window 1300×520 | the repository below | 2026-12-25 |
+| rest-client.webp | REST Client with an answer | dismiss the hint, `https://example.org/`, the header `Accept: text/html`, Send | 1440×900 @2x, cropped to 900 px high | example.org | 2026-12-25 |
+| solitaire.webp | Solitaire after 12 moves | draw from the stock and double-click what can go home | 1440×900 @2x, cropped to 900 px high | a random deal | 2026-12-25 |
+| todo.webp | Todo with five tasks, one done and one starred | type each task and press Enter | 1440×900 @2x | invented tasks | 2026-12-25 |
+
+## 2026-12-25
+
+The OS ran in its production container, as its own [shots.md](https://github.com/gandolh/ImbatranimOS/blob/main/docs/images/shots.md) describes, with `MARKETPLACE_ALLOW_LOCAL_REPOS=true`. All four groups came from this repo at `ca34e59`, following [os/README.md](../../os/README.md#installing-from-a-local-checkout):
+
+1. `npm run prebuilt -- <group>` for `office`, `games`, `accessories` and `developer`.
+2. A clone of the repo and `dist/prebuilt` copied into the container's home, and a small file server inside the container on `127.0.0.1:6199` for the archives.
+3. Each group's `os/descriptor.template.json` with `source.repo` `file:///home/imbatranim/.fixtures/apps`, `source.ref` at the full commit, and `build.prebuilt` with the archive's address, SHA-256 and commit, copied over the container's `/app/marketplace/<id>.json`.
+4. `POST /api/marketplace/apps/<id>/install` for each. The four took 7 seconds.
+5. The demo documents and `apartment.dxf` in `~/Documents`, owned by the OS user. For Git, a repository `~/Projects/garden-planner` with three commits by `Demo <demo@example.com>`, then a change to `src/beds.ts` and a new `notes.md`.
+
+CAD was taken in dark mode, as below.
 
 ## 2026-12-07
 
