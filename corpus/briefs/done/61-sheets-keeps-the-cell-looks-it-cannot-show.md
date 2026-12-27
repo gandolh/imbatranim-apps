@@ -74,3 +74,36 @@ All settled. None is open.
 - An invented workbook with none of them, saved by the code from before and by this one, is byte for byte the same in
   every part but the one with the time.
 - `npm run check` exits 0. No Excel is at hand: say so.
+
+## Outcome
+
+Built 2026-12-27, in the commit whose subject ends in (brief 61). The new `apps/sheets/src/engine/cellLook.ts` reads what Univer has no
+word for into the key `own` of the cell's style, and writes it back where Univer's own fields have left room for it.
+
+- **openpyxl reads the same look in every cell** before and after a save, straight and through Univer, from a file it wrote: 26
+  cells with a hatched, a grey and two graded fills, indents, "fill", "justify", "distributed", centring across three with two empty
+  cells in it, shrinking, both reading orders, both accounting underlines, diagonal lines, the six folded kinds of line, and a
+  merged cell with a line on its last cell. The code before lost all of them.
+- **Theme colours are RGB** after the save: accent 1 with a tint of 0.4 is 95B3D7, as in Office's palette. These two cells are the
+  only ones that openpyxl reads otherwise.
+- **The rules for a person's own choice** are in the tests: a fill, a place, an underline, and an edge's colour or kind each win over
+  the file's. A double accounting underline also goes when the cell gets a single one.
+- **Univer keeps the key** through typing, clearing, a new fill, another place, a row added above and undo. "Clear format" takes it.
+- **Univer drops it from a cell that it writes anew,** which the brief didn't know: a deleted row brought back by undo, a pasted
+  cell and an added row had the known parts of the style only. For a locked form that would have closed the open cells of such a
+  row (task 64). `carryLooks` puts the key back after that one command, from what the command carries. `engine/univer.ts` calls it, and
+  only for a workbook that has the key somewhere.
+- **A reading order of "0"** means that it follows the text. ExcelJS takes it for one from the left, and Google's files say it of
+  every cell. When the file has a "0" anywhere, "from the left" isn't kept for its cells; "from the right" always is.
+- **Not kept:** a graded fill with a colour that can't be read, and an accounting underline of a part of a cell's text.
+- **Before and after.** An invented workbook with none of them, saved by the code before and by this one, straight and through
+  Univer: every part is byte for byte the same but `docProps/core.xml`, which has the time.
+
+**Tests.** 29 in the new `cellLook.test.ts` and two in `univerKeeps.test.ts`. 28 of the 30 written first failed on the code before; the
+one for a deleted row and a pasted cell came with `carryLooks`.
+
+**The running app.** One walk takes tasks 60 to 64, after the last, with the captures; what it found is in the outcome of
+[task 64](64-sheets-keeps-a-sheets-lock-and-its-open-cells.md).
+**Checks run:** `npm run check:fast` and the tests of Sheets. The full `npm run check` runs once for tasks 60 to 64, at their end.
+**Checks skipped:** Excel and LibreOffice, as neither was at hand; a walk in the OS.
+**Owner steps:** the apps' release, then the OS's next pin.

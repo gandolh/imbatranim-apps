@@ -1,5 +1,6 @@
 import type { ICellData, IWorkbookData, IWorksheetData } from "@univerjs/presets";
 import { putArrays, SET_ARRAYS, takeSpilledValues, type Arrays } from "./arrays";
+import { carryLooks, hasOwnLooks, type LiveCells } from "./cellLook";
 import { resolveStyle } from "./cellText";
 import { trackFirstCalculation, type CalculationEvents } from "./firstCalculation";
 import { fixedArrays, repeatSingleResults, type RepeatedResult } from "./repeatedResults";
@@ -9,7 +10,7 @@ import { forgetVeryHidden } from "./sheetLayout";
 type UniverWorkbook = {
   dispose: () => void;
   save: () => IWorkbookData;
-  getWorkbook: () => { getSnapshot: () => IWorkbookData };
+  getWorkbook: () => LiveCells & { getSnapshot: () => IWorkbookData };
 };
 type UniverCommand = { type: number; id: string; params?: { subUnitId?: string; trigger?: string; hidden?: number } };
 type UniverApi = {
@@ -106,6 +107,7 @@ export async function createSheetEngine(container: HTMLElement, { dark = false }
 
   let unfitted: Partial<IWorkbookData> = {};
   const unhidden = new Set<string>();
+  let hasLooks = false;
   let arrays: Arrays | null = null;
   let fixed: string[] = [];
   let shown: RepeatedResult[] = [];
@@ -147,6 +149,7 @@ export async function createSheetEngine(container: HTMLElement, { dark = false }
   const commandSub = univerAPI.onCommandExecuted((command) => {
     const { subUnitId, hidden } = command.params ?? {};
     if (command.id === SET_ARRAYS) arrays = command.params as Arrays;
+    if (hasLooks && workbook) carryLooks(workbook.getWorkbook(), command);
     if (command.id.startsWith(SHEET_CHANGE)) repeatSoon();
     if (command.id === SHEET_SHOWN) fitRows(subUnitId);
     if (command.id === SHEET_HIDING && !hidden && subUnitId) unhidden.add(subUnitId);
@@ -168,6 +171,7 @@ export async function createSheetEngine(container: HTMLElement, { dark = false }
       shown = [];
       recalculations = 0;
       fixed = fixedArrays(data);
+      hasLooks = hasOwnLooks(data);
       const spilled = takeSpilledValues(data);
       workbook = univerAPI.createWorkbook(data);
       // Not at once: Univer tells of the arrays of the workbook before only after this call, and would drop these.

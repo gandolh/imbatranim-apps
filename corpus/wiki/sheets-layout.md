@@ -50,6 +50,7 @@ columns, merges and frozen panes; `xlsxMapping.ts` hides the sheets
 | a cell | `spills` | its array has as many cells as results, see the same page |
 | a cell | `link` | the address, the place and the tip of its link |
 
+What a cell's look has beyond Univer's words is in its style, under `own`, see [sheets-save.md](sheets-save.md).
 A cell's `ref` is Univer's own field, see the array formula in [sheets-save.md](sheets-save.md).
 
 - A default height counts only with `customHeight` in the file. Nearly every

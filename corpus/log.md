@@ -1061,7 +1061,7 @@ code before it became a brief. Nothing was built.
   Sheets, also when it was rotated there.
 - [Task 60](briefs/done/60-sheets-keeps-how-a-sheet-is-set-up-for-paper.md), Sheets keeps how a sheet is set up for
   paper: landscape, paper, margins, scaling, headers and footers stay through a save in Sheets.
-- [Task 61](briefs/todo/61-sheets-keeps-the-cell-looks-it-cannot-show.md), Sheets keeps the cell looks it cannot show:
+- [Task 61](briefs/done/61-sheets-keeps-the-cell-looks-it-cannot-show.md), Sheets keeps the cell looks it cannot show:
   patterns, gradients, indents, centring across cells and the finer lines of a cell stay through a save in Sheets.
 - [Task 62](briefs/todo/62-sheets-keeps-the-style-of-a-whole-column.md), Sheets keeps the style of a whole column or
   row: the style of a whole column or row stays through a save in Sheets, and a cell typed into it takes it on.
@@ -1100,3 +1100,7 @@ Rotated, raised, lowered and double underlined text stays through a save in Shee
 ## [2026-12-27] done | Task 60: Sheets keeps how a sheet is set up for paper
 
 Landscape, paper, margins, scaling, printed gridlines, headers and footers stay through a save in Sheets; a sheet that was set up for paper used to print as a plain upright grid afterwards. See [the brief](briefs/done/60-sheets-keeps-how-a-sheet-is-set-up-for-paper.md).
+
+## [2026-12-27] done | Task 61: Sheets keeps the cell looks it cannot show
+
+Patterned and graded fills, indents, centring across cells, shrinking text, reading order, accounting underlines, diagonal lines and the finer kinds of line stay through a save in Sheets. The window still doesn't show them. See [the brief](briefs/done/61-sheets-keeps-the-cell-looks-it-cannot-show.md).

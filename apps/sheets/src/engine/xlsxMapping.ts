@@ -8,6 +8,7 @@ import type {
   IWorksheetData,
 } from "@univerjs/presets";
 import { cellValue, hasLines, resolveStyle, textRuns, toDocument, univerValue } from "./cellText";
+import { EDGES, lookReader, withOwnLines, writeLook, type LookReader } from "./cellLook";
 import { inReportOrder, inspectXlsx, type LossyFeature, type SetForPaper } from "./xlsxScan";
 import { parseRange, rangeName, SheetExtents } from "./extent";
 import { fromExcelNames, toExcelNames } from "./functionNames";
@@ -75,13 +76,6 @@ const UNIVER_TO_BORDER: Record<number, ExcelJS.BorderStyle> = {
   [B_THICK]: "thick",
 };
 
-const EDGES = [
-  { univer: "t", excel: "top" },
-  { univer: "r", excel: "right" },
-  { univer: "b", excel: "bottom" },
-  { univer: "l", excel: "left" },
-] as const;
-
 const DEFAULT_FONT = { name: "Calibri", size: 11 };
 const BLACK = "#000000";
 const DARK_1 = 1;
@@ -116,7 +110,7 @@ function cellFontToStyle(cell: ExcelJS.Cell, palette: Palette): ITextStyle {
   return isDefaultFont(cell.font, palette) ? {} : fontToStyle(cell.font, palette);
 }
 
-function cellToUniverStyle(cell: ExcelJS.Cell, palette: Palette): IStyleData | undefined {
+function cellToUniverStyle(cell: ExcelJS.Cell, palette: Palette, withLook: LookReader): IStyleData | undefined {
   const st: IStyleData = cellFontToStyle(cell, palette);
 
   const fill = cell.fill;
@@ -142,13 +136,16 @@ function cellToUniverStyle(cell: ExcelJS.Cell, palette: Palette): IStyleData | u
 
   const nf = cell.numFmt;
   if (nf && nf !== "General") st.n = { pattern: nf };
-  return Object.keys(st).length ? st : undefined;
+  const looks = withLook(cell, st);
+  return Object.keys(looks).length ? looks : undefined;
 }
 
-function cellToUniverBorders(cell: ExcelJS.Cell, palette: Palette): IStyleData["bd"] | undefined {
+type Sides = Partial<Record<(typeof EDGES)[number]["univer"], { s: number; cl: { rgb: string } }>>;
+
+function cellToUniverBorders(cell: ExcelJS.Cell, palette: Palette): Sides | undefined {
   const src = cell.border;
   if (!src) return undefined;
-  const bd: Record<string, { s: number; cl: { rgb: string } }> = {};
+  const bd: Sides = {};
   for (const edge of EDGES) {
     const side = src[edge.excel];
     if (!side?.style) continue;
@@ -211,12 +208,12 @@ function isInsideMerge(cell: ExcelJS.Cell): boolean {
   return cell.isMerged && cell.master !== cell;
 }
 
-function cellToUniver(cell: ExcelJS.Cell, palette: Palette): ICellData | undefined {
+function cellToUniver(cell: ExcelJS.Cell, palette: Palette, withLook: LookReader): ICellData | undefined {
   if (isInsideMerge(cell)) {
-    const borders = cellToUniverBorders(cell, palette);
-    return borders ? { s: { bd: borders } } : undefined;
+    const lines = withOwnLines(cell.border, cellToUniverBorders(cell, palette), palette);
+    return lines && { s: lines };
   }
-  const style = cellToUniverStyle(cell, palette);
+  const style = cellToUniverStyle(cell, palette, withLook);
   const uc: ICellData = { ...cellValueToUniver(cell, palette), ...(style && { s: style }) };
   return Object.keys(uc).length ? uc : undefined;
 }
@@ -255,6 +252,7 @@ export async function parse(bytes: ArrayBuffer): Promise<ParseResult> {
   const wb = new ExcelJSLib.Workbook();
   await wb.xlsx.load(inspected.bytes);
   const palette = readPalette(inspected.palette);
+  const withLook = lookReader(palette, inspected.palette.styles);
 
   const sheets: Record<string, Partial<IWorksheetData>> = {};
   const sheetOrder: string[] = [];
@@ -277,7 +275,7 @@ export async function parse(bytes: ArrayBuffer): Promise<ParseResult> {
         const cell = row.findCell(c + 1);
         if (!cell) continue;
         if (isInsideMerge(cell)) merges.include(cell);
-        const uc = cellToUniver(cell, palette);
+        const uc = cellToUniver(cell, palette, withLook);
         if (!uc) continue;
         if (uc.f) uc.f = renameInFormula(uc.f, renamedSheets);
         (cellData[r] ||= {})[c] = uc;
@@ -393,6 +391,7 @@ function applyUniverStyle(cell: ExcelJS.Cell, st: IStyleData | undefined): void 
   if (border) cell.border = border;
 
   if (st.n && typeof st.n === "object" && st.n.pattern) cell.numFmt = st.n.pattern;
+  writeLook(cell, st);
 }
 
 const EXCEL_ERRORS: ReadonlySet<unknown> = new Set<ExcelJS.CellErrorValue["error"]>([

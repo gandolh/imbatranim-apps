@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createUniver, LocaleType, type IWorkbookData } from "@univerjs/presets";
 import { UniverSheetsNodeCorePreset } from "@univerjs/presets/preset-sheets-node-core";
 import enUS from "@univerjs/presets/preset-sheets-node-core/locales/en-US";
+import { carryLooks, type LiveCells } from "./cellLook";
 import { parse, serialize } from "./xlsxMapping";
 
 // What a file says and Univer has no word for must come back out of Univer's own `save()`.
@@ -18,6 +19,8 @@ async function opened(bytes: ArrayBuffer) {
   });
   close = () => univer.dispose();
   const book = univerAPI.createWorkbook((await parse(bytes)).workbook);
+  // As the engine does it for the window.
+  univerAPI.onCommandExecuted((command) => carryLooks(book.getWorkbook() as unknown as LiveCells, command));
   return { book, sheet: book.getActiveSheet(), saved: () => saved(book.save()) };
 }
 
@@ -113,5 +116,68 @@ describe("a workbook that went through Univer", { timeout: 60_000 }, () => {
     expect(ws.headerFooter.oddHeader).toBe("&LPlums && pears");
     expect(ws.getCell("A2").hyperlink).toBe("https://example.test/");
     expect(plain.pageSetup).toMatchObject({ orientation: "portrait", fitToPage: false });
+  });
+
+  it("has the looks of a cell through typing, clearing, a new fill, a row above and undo", async () => {
+    const hatched = { type: "pattern", pattern: "lightUp", fgColor: { argb: "FF336699" } } as const;
+    const {
+      book,
+      sheet,
+      saved: savedNow,
+    } = await opened(
+      await file((wb) => {
+        const row = wb.addWorksheet("S").addRow(["typed over", "cleared", "filled", "centred", "wiped"]);
+        row.eachCell((cell) => Object.assign(cell, { fill: hatched, alignment: { horizontal: "left", indent: 2 } }));
+      }),
+    );
+    sheet.getRange("A1").setValue("new words");
+    sheet.getRange("B1").clearContent();
+    sheet.getRange("B1").setValue("typed again");
+    sheet.getRange("C1").setBackground("#ff0000");
+    sheet.getRange("D1").setHorizontalAlignment("center");
+    sheet.getRange("E1").clearFormat();
+    sheet.insertRowBefore(0);
+    const looks = async () => {
+      const row = (await savedNow()).worksheets[0].getRow(2);
+      return [1, 2, 3, 4, 5].map((c) => [
+        (row.getCell(c).fill as ExcelJS.FillPattern)?.pattern,
+        row.getCell(c).alignment,
+      ]);
+    };
+    const kept = ["lightUp", { horizontal: "left", indent: 2 }];
+    const [, indented] = kept;
+    const now = [kept, kept, ["solid", indented], ["lightUp", { horizontal: "center" }], [undefined, undefined]];
+    expect(await looks()).toEqual(now);
+    book.undo();
+    book.undo();
+    sheet.insertRowBefore(0);
+    expect((await looks())[4]).toEqual(kept);
+  });
+
+  it("has a deleted row's looks again after undo, and a pasted one's no longer", async () => {
+    const {
+      book,
+      sheet,
+      saved: savedNow,
+    } = await opened(
+      await file((wb) => {
+        const ws = wb.addWorksheet("S");
+        ws.addRow(["plain", "indented"]).getCell(2).alignment = { indent: 2 };
+        ws.getCell("C2").alignment = { indent: 3 };
+      }),
+    );
+    const indents = async () => {
+      const [ws] = (await savedNow()).worksheets;
+      return ["A1", "B1", "C1", "C2"].map((at) => ws.getCell(at).alignment?.indent);
+    };
+    sheet.deleteRow(1);
+    sheet.deleteRow(0);
+    book.undo();
+    book.undo();
+    expect(await indents()).toEqual([undefined, 2, undefined, 3]);
+    sheet.getRange("A1").setValues([[sheet.getRange("B1").getCellData() ?? {}]]);
+    expect(await indents()).toEqual([2, 2, undefined, 3]);
+    book.undo();
+    expect(await indents()).toEqual([undefined, 2, undefined, 3]);
   });
 });
