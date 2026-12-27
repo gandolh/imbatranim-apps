@@ -1,7 +1,7 @@
 import type { ICellData } from "@univerjs/presets";
 import { cellsIn, hasContent, type Rows } from "./arrays";
 import { parseRange } from "./extent";
-import { attribute, relationshipsPart, sheetParts, type LinkParts } from "./xlsxScan";
+import { attribute, escaped, relationshipsPart, sheetParts, type LinkParts } from "./xlsxScan";
 
 export type CellLink = { address?: string; place?: string; tip?: string };
 export type LinkedCell = { ref: string; link: CellLink };
@@ -53,12 +53,6 @@ export function attachLinks(cells: Rows<ICellData>, { hyperlinks, relationships 
     ({ link, linked }) => linked.length > 0 && linked.every((cell) => cell.custom?.link === link),
   );
   return isEachReadable && isEachOnItsCells && attached.flatMap(({ linked }) => linked).length <= MOST_LINKS;
-}
-
-const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" };
-
-function escaped(text: string): string {
-  return text.replace(/[&<>"'\t\n\r]/g, (sign) => ESCAPES[sign] ?? `&#${sign.charCodeAt(0)};`);
 }
 
 function tagOf(name: string, attributes: Record<string, string | undefined>): string {

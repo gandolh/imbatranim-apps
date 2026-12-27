@@ -1,6 +1,6 @@
 ---
-summary: How the Sheets app is built, moved in from the OS on 2026-10-22. Univer 0.25.1 with the ExcelJS bridge, the shared refcounted xlsx worker, Univer's formula engine in a worker of each window's own (2026-10-28), why each sheet is sized to its data and its formulas' references (the row-1000 bug), the main-thread task the owner accepted, the big first calculation (a save waits for it since 2026-11-05; the freezes stay, no Univer setting spaces the results), the formula bar's progress words. What a save keeps of a cell and of the layout is in sheets-save.md.
-updated: 2026-12-25
+summary: How the Sheets app is built, moved in from the OS on 2026-10-22. Univer 0.25.1 with the ExcelJS bridge, the shared refcounted xlsx worker, Univer's formula engine in a worker of each window's own (2026-10-28), why each sheet is sized to its data and its formulas' references (the row-1000 bug), the main-thread task the owner accepted, the big first calculation (a save waits for it since 2026-11-05; the freezes stay, no Univer setting spaces the results), the formula bar's progress words. What a save keeps of a cell is in sheets-save.md, and of the layout in sheets-layout.md.
+updated: 2026-12-27
 ---
 
 # Sheets
@@ -36,7 +36,8 @@ tried.
 ## What a save keeps
 
 [sheets-save.md](sheets-save.md): the forms a cell has in Univer's snapshot, array formulas, colours, the names of
-newer functions, the layout, and what sits in the `custom` fields. Read it before changing the reader, the writer or
+newer functions and of sheets. [sheets-layout.md](sheets-layout.md): the layout, and what sits in the `custom` fields.
+Read them before changing the reader, the writer or
 `snapshot()`.
 
 ## Sheet size: the row-1000 bug

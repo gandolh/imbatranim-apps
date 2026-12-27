@@ -142,7 +142,7 @@ Brief 43 (2026-12-24): Sheets shows and saves the colours a workbook takes from 
 
 Brief 44 (2026-12-24): Sheets keeps error values, the look of empty cells and a merged cell's borders. Reaches the OS with its next pin.
 
-Brief 46 (2026-12-25): Sheets keeps a sheet's own default row height, its groups and a very hidden sheet, in the `custom` fields Univer leaves to the app ([sheets-save.md](sheets-save.md)). Reaches the OS with its next pin.
+Brief 46 (2026-12-25): Sheets keeps a sheet's own default row height, its groups and a very hidden sheet, in the `custom` fields Univer leaves to the app ([sheets-layout.md](sheets-layout.md)). Reaches the OS with its next pin.
 
 Brief 47 (2026-12-25): a formula in a cell with a link opens in Sheets and is saved as a formula. Reaches the OS with its next pin.
 
@@ -162,9 +162,11 @@ Brief 54 (2026-12-25): an array with one result keeps it in every cell of its ra
 
 Brief 41 (2026-12-25): a stash can be made without a label in Git GUI. Reaches the OS with its next pin.
 
-Brief 48 (2026-12-25): the warning on opening names hidden unused rows in Sheets ([sheets-save.md](sheets-save.md)). Reaches the OS with its next pin.
+Brief 48 (2026-12-25): the warning on opening names hidden unused rows in Sheets ([sheets-layout.md](sheets-layout.md)). Reaches the OS with its next pin.
 
 Brief 52 (2026-12-25): the warning on opening names links only when a save would lose one ([sheets-save.md](sheets-save.md)). Reaches the OS with its next pin.
+
+Brief 55 (2026-12-27): a sheet's name never stops a workbook from opening or being saved in Sheets ([sheets-save.md](sheets-save.md)). Reaches the OS with its next pin.
 
 Open todos are in [todos/](../todos/).
 

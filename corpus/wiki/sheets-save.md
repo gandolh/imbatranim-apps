@@ -1,12 +1,12 @@
 ---
-summary: What Sheets keeps through a save, and where (split from sheets-app.md on 2026-12-25). The cell forms Univer's snapshot has and both writers must read (shared formulas, documents, truth values, errors), how an array formula keeps its range and values, how a single result is repeated over a fixed range, cells with a link, colours, the prefix Excel stores its newer functions with, the layout (widths, heights, merges, frozen panes, hidden parts, groups), and what sits in Univer's `custom` fields. Read before changing the xlsx or CSV reader, the writer or `snapshot()`.
-updated: 2026-12-25
+summary: What Sheets keeps through a save, and where (split from sheets-app.md on 2026-12-25). The cell forms Univer's snapshot has and both writers must read (shared formulas, documents, truth values, errors), how an array formula keeps its range and values, how a single result is repeated over a fixed range, cells with a link, colours, the prefix Excel stores its newer functions with, and the names of sheets. The layout and the table of Univer's `custom` fields are in sheets-layout.md. Read before changing the xlsx or CSV reader, the writer or `snapshot()`.
+updated: 2026-12-27
 ---
 
 # What a save keeps in Sheets
 
-The engine, the workers and the sizes are in [sheets-app.md](sheets-app.md). The code wins where this page and it
-disagree.
+The engine, the workers and the sizes are in [sheets-app.md](sheets-app.md), the layout and the table of `custom` fields
+in [sheets-layout.md](sheets-layout.md). The code wins where this page and it disagree.
 
 ## What a saved cell looks like
 
@@ -126,52 +126,18 @@ copy of Univer's `NEW_EXCEL_FUNCTIONS` with `CONCAT` and `AGGREGATE` added, beca
 test compares the two. Any other prefixed name, and a whole formula with `_xlpm.` in it (`LET`, `LAMBDA`), is kept as it is
 and doesn't compute.
 
-## The layout
+## The names of sheets
 
-`engine/sheetLayout.ts` reads and writes widths, heights, hidden rows and
-columns, merges and frozen panes; `xlsxMapping.ts` hides the sheets
-(2026-12-23). Things that aren't plain from the types:
+Excel takes a name of 1 to 31 signs, without `: \ / ? * [ ]`, without an apostrophe at either end, not "History" in any
+case, and not one that another sheet has in other capitals. ExcelJS throws at such a name, on opening and on saving.
+`engine/sheetNames.ts` gives each sheet a name that Excel takes (2026-12-27): forbidden signs become `_`, a longer name is
+cut, and a taken or reserved one gets " 2", " 3" and so on inside the 31. A name that Excel takes never changes, also when
+an earlier sheet's name is cut to it.
 
-- 7 px a character unit, 96 px to 72 pt. Widths become whole pixels; heights
-  don't, so 40 pt is 40 pt again after a save.
-- Univer marks a row whose height was set with `ia: 0`; only those are written.
-  A set height equal to its default has no `h`, and `ah` is Univer's own fit.
-- A sheet's default column width (Google Sheets writes one) becomes the width
-  of each shown column, because the snapshot has no word for it.
-- ExcelJS leaves out a column of exactly 9 characters and a hidden row with no
-  cells; the first gets 9.001, the second a height.
-- `freeze.startRow` is the first row that scrolls. When a person froze the
-  panes after scrolling it is more than `ySplit`, and the rows above would be
-  out of reach, so the file freezes them all.
-- Undoing a width runs no `sheet.command.`. An undo counts as an edit when one
-  of its mutations ran, so Ctrl+Z with nothing to undo leaves Save off.
-
-**What Univer has no word for** sits in the `custom` field it leaves to the app
-(2026-12-25). A row's or column's moves with it when another is added above.
-
-| On | Field | Says |
-|---|---|---|
-| a row, a column | `outlineLevel` | its level in a group, 1 to 7 |
-| a sheet | `ownRowHeight` | `defaultRowHeight` is the file's own |
-| a sheet | `veryHidden` | hidden by a macro's author, not in Excel's list |
-| a sheet | `summaryBelow`, `summaryRight` | `false` when a group's summary is on the other side |
-| a cell | `error` | its word is an error, see above |
-| a cell of a CSV | `written` | the number's own characters in the file |
-| a cell | `spills` | its array has as many cells as results, see above |
-| a cell | `link` | the address, the place and the tip of its link |
-
-A cell's `ref` is Univer's own field, see the array formula above.
-
-- A default height counts only with `customHeight` in the file. Nearly every
-  Excel file names 15 or 14.4, which nobody chose. ExcelJS drops that attribute,
-  so `engine/xlsxScan.ts` reads it from the sheet's own part. It writes it for
-  every height but 15, which is saved as 15.001.
-- The snapshot can't tell that a sheet was shown and hidden again, so
-  `engine/univer.ts` notes it and drops `veryHidden` from the snapshot.
-- ExcelJS marks a row as collapsed when its level reaches `outlineLevelRow`. The
-  save writes that one above the highest level used, 7 at most.
-
-Not kept: "hide all unused rows" (`zeroHeight`), which ExcelJS can't write. The
-warning on opening names it as "hidden unused rows", after the filters. A sheet
-that says "0" or "false" isn't named, as some programs write that on every sheet.
-Nor is the `collapsed` mark beside a closed group kept; its rows stay hidden.
+- **On opening** the new names go into the workbook's part before anything reads it, so ExcelJS and the maps by sheet name
+  (links, own row heights, spilling arrays) see the same one. The tab shows it.
+- **On saving** they are given once more, for a name typed in Sheets, which takes "History", and for a copied sheet, which
+  Univer calls "(Copy)" with no look at the length. The tab keeps the name as it was typed until the file is opened again.
+- **Formulas and links follow**, in quotes. Text in quotes, a table's column and a sheet of another workbook
+  (`[1]History!A1`) stay as they are, and so does a link's place when it has an address: that is a place in another file. An
+  address that begins with `#` is one in this workbook.

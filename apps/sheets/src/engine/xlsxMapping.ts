@@ -14,6 +14,7 @@ import { fromExcelNames, toExcelNames } from "./functionNames";
 import { attachLinks, writeLinks, type CellLink, type LinkedCell } from "./links";
 import { readPalette, type Palette, type PaletteColor } from "./palette";
 import { Merges, readLayout, sheetState, writeLayout } from "./sheetLayout";
+import { renameInFormula, renameInLink, sheetNames } from "./sheetNames";
 
 export type ParseResult = {
   workbook: Partial<IWorkbookData>;
@@ -230,6 +231,7 @@ export async function parse(bytes: ArrayBuffer): Promise<ParseResult> {
   const extents = new SheetExtents();
   const worksheets = new Map<string, ExcelJS.Worksheet>();
   const lossy = [...inspected.lossy];
+  const { renamedSheets } = inspected;
 
   wb.eachSheet((ws, sheetIndex) => {
     const id = `sheet-${sheetIndex}`;
@@ -247,9 +249,10 @@ export async function parse(bytes: ArrayBuffer): Promise<ParseResult> {
         if (isInsideMerge(cell)) merges.include(cell);
         const uc = cellToUniver(cell, palette);
         if (!uc) continue;
+        if (uc.f) uc.f = renameInFormula(uc.f, renamedSheets);
         (cellData[r] ||= {})[c] = uc;
         extents.include(ws.name, r, c);
-        if (typeof uc.f === "string") extents.includeReferences(ws.name, uc.f);
+        if (uc.f) extents.includeReferences(ws.name, uc.f);
         const array = uc.ref ? parseRange(uc.ref) : null;
         if (array) extents.include(ws.name, array.endRow, array.endColumn);
         if (array && spilling?.has(cell.address)) uc.custom = { ...uc.custom, spills: true };
@@ -258,6 +261,11 @@ export async function parse(bytes: ArrayBuffer): Promise<ParseResult> {
 
     const links = inspected.links.get(ws.name);
     if (links && !attachLinks(cellData, links)) lossy.push("hyperlinks");
+    for (const row of links && renamedSheets.size > 0 ? Object.values(cellData) : []) {
+      for (const { custom } of Object.values(row)) {
+        if (custom?.link) custom.link = renameInLink(custom.link as CellLink, renamedSheets);
+      }
+    }
 
     const mergeData = merges.ranges();
     for (const { endRow, endColumn } of mergeData) extents.include(ws.name, endRow, endColumn);
@@ -382,11 +390,12 @@ export async function serialize(snapshot: IWorkbookData): Promise<ArrayBuffer> {
   const ExcelJSLib = await loadExcelJS();
   const wb = new ExcelJSLib.Workbook();
   const links = new Map<string, LinkedCell[]>();
+  const sheetIds = snapshot.sheetOrder.filter((id) => snapshot.sheets[id]);
+  const { names, renamed } = sheetNames(sheetIds.map((id) => snapshot.sheets[id].name || id));
 
-  for (const sheetId of snapshot.sheetOrder) {
+  for (const [i, sheetId] of sheetIds.entries()) {
     const sd = snapshot.sheets[sheetId];
-    if (!sd) continue;
-    const ws = wb.addWorksheet(sd.name || sheetId, { state: sheetState(sd) });
+    const ws = wb.addWorksheet(names[i], { state: sheetState(sd) });
     const linkedCells: LinkedCell[] = [];
     const cellData = sd.cellData ?? {};
     for (const rowKey of Object.keys(cellData)) {
@@ -404,7 +413,7 @@ export async function serialize(snapshot: IWorkbookData): Promise<ArrayBuffer> {
           const array: ArrayRange = uc.ref ? { shareType: "array", ref: uc.ref } : {};
           cell.value = {
             ...array,
-            formula: toExcelNames(String(uc.f).replace(/^=/, "")),
+            formula: toExcelNames(renameInFormula(String(uc.f).replace(/^=/, ""), renamed)),
             result: isExcelError(value) ? { error: value } : (value ?? undefined),
           };
         } else if (uc.p) {
@@ -417,7 +426,8 @@ export async function serialize(snapshot: IWorkbookData): Promise<ArrayBuffer> {
         }
         const link = uc.custom?.link as CellLink | undefined;
         if (link && cell.value !== null && cell.value !== "") {
-          linkedCells.push({ ref: rangeName({ startRow: r, startColumn: c, endRow: r, endColumn: c }), link });
+          const ref = rangeName({ startRow: r, startColumn: c, endRow: r, endColumn: c });
+          linkedCells.push({ ref, link: renameInLink(link, renamed) });
         }
       }
     }

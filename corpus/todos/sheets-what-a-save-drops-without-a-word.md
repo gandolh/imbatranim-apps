@@ -7,7 +7,7 @@ tags: [sheets]
 
 # Sheets, what a save drops without a word
 
-Promoted on 2026-12-27 to [task 55](../briefs/todo/55-a-sheets-name-never-stops-a-workbook.md), [task
+Promoted on 2026-12-27 to [task 55](../briefs/done/55-a-sheets-name-never-stops-a-workbook.md), [task
 56](../briefs/todo/56-sheets-keeps-a-workbooks-author-and-title.md), [task
 57](../briefs/todo/57-the-mark-beside-a-closed-group-stays.md), [task
 58](../briefs/todo/58-sheets-keeps-a-tabs-colour-and-hidden-gridlines.md), [task

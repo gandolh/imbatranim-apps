@@ -86,3 +86,39 @@ All settled. None is open.
   parts, saved by the code from before and by this one, is byte for byte the same in every part but the one with the
   time (core.xml), straight and through Univer.
 - `npm run check` exits 0. No Excel is at hand: say so.
+
+## Outcome
+
+Built 2026-12-27, in the commit whose subject ends in (brief 55). `sheetNames` in the new `apps/sheets/src/engine/sheetNames.ts`
+gives each sheet a name that Excel takes. `inspectXlsx` puts the names into the workbook's part before anything reads it, and
+`serialize` asks for them once more on saving. Formulas and links follow in both.
+
+- **The number** begins at 2: "History 2". A name that Excel takes is given out first, so an earlier sheet whose long name is
+  cut to it gets the number.
+- **Two names that differ only in capitals** stopped a workbook too. The second gets a number.
+- **A reference over several sheets** (`History:Now!A1`) follows at both ends. A renamed sheet stands in quotes in a formula.
+- **A link with an address** keeps its place as it is, because that is a place in another file. One whose address begins with
+  `#` is a place in this workbook, and follows.
+- **Two more changes in the code:** `escaped` moved from `links.ts` to `xlsxScan.ts`, where the names need it, and the list of
+  sheets is read right when a name has a `>` in it.
+
+**Files made with openpyxl** (a name of 40 characters with a default height of 30, a sheet "History", two names with the same
+first 31 characters) all failed to open on the code before. Now they open, and openpyxl reads after a save, straight and through
+Univer: names of 31 characters at most, all different, each formula on a sheet that is there, and the height of 30.
+`="History"&A1` keeps its text.
+
+**Before and after.** An invented workbook with values, formulas, formats, colours, widths, heights, merges, links, groups and
+hidden parts, saved by the code before and by this one, straight and through Univer: every part is byte for byte the same but
+`docProps/core.xml`, which has the time.
+
+**Tests.** 35 in `sheetNames.test.ts`: a table of names, formulas and links that follow or stay, and four that open and save
+a whole workbook. Those four failed on the code before.
+
+**The wiki.** "The layout" moved whole to `corpus/wiki/sheets-layout.md`, with the table of `custom` fields. Its three "see
+above" name the page now.
+
+**The running app.** One walk takes tasks 55 to 59, after the last; what it found is in the outcome of
+[task 59](59-sheets-keeps-rotated-raised-and-double-underlined-text.md).
+**Checks run:** `npm run check:fast` and the tests of Sheets. The full `npm run check` runs once for tasks 55 to 59, at their end.
+**Checks skipped:** Excel and LibreOffice, as neither was at hand; a walk in the OS.
+**Owner steps:** the apps' release, then the OS's next pin.

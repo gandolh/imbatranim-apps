@@ -1046,7 +1046,7 @@ The owner had the Backlog's open todos read on 2026-12-27 and asked for every it
 data stays as it is, and a person sees no difference without an approved drawing. Each item was checked again in the
 code before it became a brief. Nothing was built.
 
-- [Task 55](briefs/todo/55-a-sheets-name-never-stops-a-workbook.md), A sheet's name never stops a workbook from
+- [Task 55](briefs/done/55-a-sheets-name-never-stops-a-workbook.md), A sheet's name never stops a workbook from
   opening or being saved: a workbook with a long sheet name or one called "History" opens and saves in Sheets, and its
   formulas follow the name.
 - [Task 56](briefs/todo/56-sheets-keeps-a-workbooks-author-and-title.md), Sheets keeps a workbook's author and title:
@@ -1076,3 +1076,7 @@ code before it became a brief. Nothing was built.
 - [Task 66](briefs/todo/66-git-guis-recents-keep-a-folder-missing-on-one-branch.md), Git GUI's recents keep a folder
   that one branch doesn't have: a repository reopened from Git GUI's recents opens on a branch that doesn't have its
   folder, and stays in the list.
+
+## [2026-12-27] done | Task 55: A sheet's name never stops a workbook from opening or being saved
+
+A sheet name that Excel doesn't take (too long, "History", taken) no longer stops a workbook in Sheets from opening or being saved: the sheet gets a name that Excel takes, and formulas and links follow. The wiki's page on what a save keeps was split; the layout has [its own](wiki/sheets-layout.md). See [the brief](briefs/done/55-a-sheets-name-never-stops-a-workbook.md).

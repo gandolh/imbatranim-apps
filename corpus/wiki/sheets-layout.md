@@ -1,0 +1,56 @@
+---
+summary: The layout that Sheets keeps through a save (split from sheets-save.md on 2026-12-27) - widths, heights, merges, frozen panes, hidden rows, columns and sheets, groups, a sheet's own default height - and the table of what sits in Univer's `custom` fields. Read before changing `engine/sheetLayout.ts` or adding a `custom` field.
+updated: 2026-12-27
+---
+
+# The layout that a save keeps in Sheets
+
+What a save keeps of a cell is in [sheets-save.md](sheets-save.md). The code wins where this page and it disagree.
+
+`engine/sheetLayout.ts` reads and writes widths, heights, hidden rows and
+columns, merges and frozen panes; `xlsxMapping.ts` hides the sheets
+(2026-12-23). Things that aren't plain from the types:
+
+- 7 px a character unit, 96 px to 72 pt. Widths become whole pixels; heights
+  don't, so 40 pt is 40 pt again after a save.
+- Univer marks a row whose height was set with `ia: 0`; only those are written.
+  A set height equal to its default has no `h`, and `ah` is Univer's own fit.
+- A sheet's default column width (Google Sheets writes one) becomes the width
+  of each shown column, because the snapshot has no word for it.
+- ExcelJS leaves out a column of exactly 9 characters and a hidden row with no
+  cells; the first gets 9.001, the second a height.
+- `freeze.startRow` is the first row that scrolls. When a person froze the
+  panes after scrolling it is more than `ySplit`, and the rows above would be
+  out of reach, so the file freezes them all.
+- Undoing a width runs no `sheet.command.`. An undo counts as an edit when one
+  of its mutations ran, so Ctrl+Z with nothing to undo leaves Save off.
+
+**What Univer has no word for** sits in the `custom` field it leaves to the app
+(2026-12-25). A row's or column's moves with it when another is added above.
+
+| On | Field | Says |
+|---|---|---|
+| a row, a column | `outlineLevel` | its level in a group, 1 to 7 |
+| a sheet | `ownRowHeight` | `defaultRowHeight` is the file's own |
+| a sheet | `veryHidden` | hidden by a macro's author, not in Excel's list |
+| a sheet | `summaryBelow`, `summaryRight` | `false` when a group's summary is on the other side |
+| a cell | `error` | its word is an error, see [sheets-save.md](sheets-save.md) |
+| a cell of a CSV | `written` | the number's own characters in the file |
+| a cell | `spills` | its array has as many cells as results, see the same page |
+| a cell | `link` | the address, the place and the tip of its link |
+
+A cell's `ref` is Univer's own field, see the array formula in [sheets-save.md](sheets-save.md).
+
+- A default height counts only with `customHeight` in the file. Nearly every
+  Excel file names 15 or 14.4, which nobody chose. ExcelJS drops that attribute,
+  so `engine/xlsxScan.ts` reads it from the sheet's own part. It writes it for
+  every height but 15, which is saved as 15.001.
+- The snapshot can't tell that a sheet was shown and hidden again, so
+  `engine/univer.ts` notes it and drops `veryHidden` from the snapshot.
+- ExcelJS marks a row as collapsed when its level reaches `outlineLevelRow`. The
+  save writes that one above the highest level used, 7 at most.
+
+Not kept: "hide all unused rows" (`zeroHeight`), which ExcelJS can't write. The
+warning on opening names it as "hidden unused rows", after the filters. A sheet
+that says "0" or "false" isn't named, as some programs write that on every sheet.
+Nor is the `collapsed` mark beside a closed group kept; its rows stay hidden.

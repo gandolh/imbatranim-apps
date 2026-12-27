@@ -1,4 +1,5 @@
 import type { PaletteParts } from "./palette";
+import { sheetNames, type RenamedSheets } from "./sheetNames";
 
 export type LossyFeature =
   | "charts"
@@ -137,6 +138,14 @@ export function attribute(tag: string, name: string): string | undefined {
   );
 }
 
+const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" };
+
+export function escaped(text: string): string {
+  return text.replace(/[&<>"'\t\n\r]/g, (sign) => ESCAPES[sign] ?? `&#${sign.charCodeAt(0)};`);
+}
+
+const SHEET_ENTRY = /<sheet\s(?:"[^"]*"|[^">])*>/g;
+
 export function sheetParts(read: ReadPart): Map<string, string> {
   const targets = new Map<string | undefined, string>();
   for (const [tag] of (read("xl/_rels/workbook.xml.rels") ?? "").matchAll(/<Relationship\s[^>]*>/g)) {
@@ -144,12 +153,24 @@ export function sheetParts(read: ReadPart): Map<string, string> {
     targets.set(attribute(tag, "Id"), `xl/${target.replace(/^\/xl\//, "")}`);
   }
   const parts = new Map<string, string>();
-  for (const [tag] of (read("xl/workbook.xml") ?? "").matchAll(/<sheet\s[^>]*>/g)) {
+  for (const [tag] of (read("xl/workbook.xml") ?? "").matchAll(SHEET_ENTRY)) {
     const name = attribute(tag, "name");
     const part = targets.get(attribute(tag, "r:id"));
     if (name && part) parts.set(name, part);
   }
   return parts;
+}
+
+// ExcelJS refuses a workbook with a sheet name that Excel doesn't take, so each gets its new one before it is read.
+function nameSheets(workbookXml: string): { xml: string; renamed: RenamedSheets } {
+  const old = [...workbookXml.matchAll(SHEET_ENTRY)].map(([tag]) => attribute(tag, "name") ?? "");
+  const { names, renamed } = sheetNames(old);
+  let at = 0;
+  const xml = workbookXml.replace(SHEET_ENTRY, (tag) => {
+    const name = names[at];
+    return name === old[at++] ? tag : tag.replace(/(\sname=)"[^"]*"/, (_all, start) => `${start}"${escaped(name)}"`);
+  });
+  return { xml, renamed };
 }
 
 // ExcelJS reads a sheet's default row height and drops the one attribute that says a person set it.
@@ -196,6 +217,7 @@ export type InspectResult = {
   ownRowHeights: ReadonlySet<string>;
   links: ReadonlyMap<string, LinkParts>;
   spillingArrays: ReadonlyMap<string, ReadonlySet<string>>;
+  renamedSheets: RenamedSheets;
 };
 
 export async function inspectXlsx(bytes: ArrayBuffer): Promise<InspectResult> {
@@ -205,20 +227,23 @@ export async function inspectXlsx(bytes: ArrayBuffer): Promise<InspectResult> {
   try {
     files = unzipSync(new Uint8Array(bytes));
   } catch {
-    const nothing = { links: new Map(), spillingArrays: new Map() };
+    const nothing = { links: new Map(), spillingArrays: new Map(), renamedSheets: new Map() };
     return { lossy: [], bytes, stripped: [], palette: {}, ownRowHeights: new Set(), ...nothing };
   }
 
   const lossy = detect(files, strFromU8);
   const text: ReadPart = (name) => files[name] && strFromU8(files[name]);
+  const workbookXml = text("xl/workbook.xml") ?? "";
+  const { xml: namedXml, renamed: renamedSheets } = nameSheets(workbookXml);
+  const isNamedAnew = namedXml !== workbookXml;
+  if (isNamedAnew) files["xl/workbook.xml"] = strToU8(namedXml);
   const palette = { theme: text("xl/theme/theme1.xml"), styles: text("xl/styles.xml") };
   const ownRowHeights = sheetsWithOwnRowHeight(text);
   const spilling = spillingArrays(text);
   const links = sheetLinks(text);
   const stripped = Object.keys(files).filter(isStripped);
-  if (stripped.length === 0 && links.size === 0) {
-    return { lossy, bytes, stripped: [], palette, ownRowHeights, links, spillingArrays: spilling };
-  }
+  const read = { palette, ownRowHeights, links, spillingArrays: spilling, renamedSheets };
+  if (stripped.length === 0 && links.size === 0 && !isNamedAnew) return { lossy, bytes, stripped: [], ...read };
 
   const kept: Record<string, Uint8Array> = {};
   for (const [name, data] of Object.entries(files)) {
@@ -258,10 +283,7 @@ export async function inspectXlsx(bytes: ArrayBuffer): Promise<InspectResult> {
     lossy,
     bytes: repacked.buffer.slice(repacked.byteOffset, repacked.byteOffset + repacked.byteLength) as ArrayBuffer,
     stripped,
-    palette,
-    ownRowHeights,
-    links,
-    spillingArrays: spilling,
+    ...read,
   };
 }
 
