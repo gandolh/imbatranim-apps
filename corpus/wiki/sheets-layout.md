@@ -1,5 +1,5 @@
 ---
-summary: The layout that Sheets keeps through a save (split from sheets-save.md on 2026-12-27) - widths, heights, merges, frozen panes, hidden rows, columns and sheets, groups, a sheet's own default height - and the table of what sits in Univer's `custom` fields. Read before changing `engine/sheetLayout.ts` or adding a `custom` field.
+summary: The layout that Sheets keeps through a save (split from sheets-save.md on 2026-12-27) - widths, heights, merges, frozen panes, hidden rows, columns and sheets, groups and the mark beside a closed one, a sheet's own default height - and the table of what sits in Univer's `custom` fields. Read before changing `engine/sheetLayout.ts` or adding a `custom` field.
 updated: 2026-12-27
 ---
 
@@ -32,6 +32,7 @@ columns, merges and frozen panes; `xlsxMapping.ts` hides the sheets
 |---|---|---|
 | the workbook | `about` | its author, title and the rest, see [sheets-save.md](sheets-save.md) |
 | a row, a column | `outlineLevel` | its level in a group, 1 to 7 |
+| a row, a column | `collapsed` | the group beside it is closed |
 | a sheet | `ownRowHeight` | `defaultRowHeight` is the file's own |
 | a sheet | `veryHidden` | hidden by a macro's author, not in Excel's list |
 | a sheet | `summaryBelow`, `summaryRight` | `false` when a group's summary is on the other side |
@@ -50,8 +51,16 @@ A cell's `ref` is Univer's own field, see the array formula in [sheets-save.md](
   `engine/univer.ts` notes it and drops `veryHidden` from the snapshot.
 - ExcelJS marks a row as collapsed when its level reaches `outlineLevelRow`. The
   save writes that one above the highest level used, 7 at most.
+- The mark beside a closed group (2026-12-27), where Excel draws its plus, is read
+  from the sheet's own part, as ExcelJS drops it. On saving, each row and column
+  gets a `collapsed` of its own on the ExcelJS object, which takes the place of
+  the rule above. Columns get an `equivalentTo` of their own too: ExcelJS joins
+  neighbours that are alike but for the mark.
+- The mark is written while a row or column of the group is hidden. The group is on
+  the side that `summaryBelow` and `summaryRight` say, up to the first one whose
+  level isn't deeper than the marked one's. The mark right after the sheet's last
+  row or column is kept too, though the window doesn't show that one.
 
 Not kept: "hide all unused rows" (`zeroHeight`), which ExcelJS can't write. The
 warning on opening names it as "hidden unused rows", after the filters. A sheet
 that says "0" or "false" isn't named, as some programs write that on every sheet.
-Nor is the `collapsed` mark beside a closed group kept; its rows stay hidden.

@@ -209,6 +209,26 @@ function spillingArrays(read: ReadPart): Map<string, Set<string>> {
   return arrays;
 }
 
+// ExcelJS drops the mark that Excel puts on the row or column beside a closed group.
+const CLOSED_BESIDE = /<(row|col)\s(?:[^>]*?\s)?collapsed="(?:1|true)"[^>]*>/g;
+
+export type CollapsedMarks = { rows: ReadonlySet<number>; columns: ReadonlySet<number> };
+
+function collapsedMarks(read: ReadPart): Map<string, CollapsedMarks> {
+  const marks = new Map<string, CollapsedMarks>();
+  for (const [name, part] of sheetParts(read)) {
+    const rows = new Set<number>();
+    const columns = new Set<number>();
+    for (const [tag, kind] of (read(part) ?? "").matchAll(CLOSED_BESIDE)) {
+      if (kind === "row") rows.add(Number(attribute(tag, "r")) - 1);
+      const last = kind === "col" ? Number(attribute(tag, "max")) : 0;
+      for (let column = Number(attribute(tag, "min")); column <= last; column++) columns.add(column - 1);
+    }
+    if (rows.size > 0 || columns.size > 0) marks.set(name, { rows, columns });
+  }
+  return marks;
+}
+
 export type InspectResult = {
   lossy: LossyFeature[];
   bytes: ArrayBuffer;
@@ -218,6 +238,7 @@ export type InspectResult = {
   links: ReadonlyMap<string, LinkParts>;
   spillingArrays: ReadonlyMap<string, ReadonlySet<string>>;
   renamedSheets: RenamedSheets;
+  collapsed: ReadonlyMap<string, CollapsedMarks>;
 };
 
 export async function inspectXlsx(bytes: ArrayBuffer): Promise<InspectResult> {
@@ -227,7 +248,7 @@ export async function inspectXlsx(bytes: ArrayBuffer): Promise<InspectResult> {
   try {
     files = unzipSync(new Uint8Array(bytes));
   } catch {
-    const nothing = { links: new Map(), spillingArrays: new Map(), renamedSheets: new Map() };
+    const nothing = { links: new Map(), spillingArrays: new Map(), renamedSheets: new Map(), collapsed: new Map() };
     return { lossy: [], bytes, stripped: [], palette: {}, ownRowHeights: new Set(), ...nothing };
   }
 
@@ -241,8 +262,9 @@ export async function inspectXlsx(bytes: ArrayBuffer): Promise<InspectResult> {
   const ownRowHeights = sheetsWithOwnRowHeight(text);
   const spilling = spillingArrays(text);
   const links = sheetLinks(text);
+  const collapsed = collapsedMarks(text);
   const stripped = Object.keys(files).filter(isStripped);
-  const read = { palette, ownRowHeights, links, spillingArrays: spilling, renamedSheets };
+  const read = { palette, ownRowHeights, links, spillingArrays: spilling, renamedSheets, collapsed };
   if (stripped.length === 0 && links.size === 0 && !isNamedAnew) return { lossy, bytes, stripped: [], ...read };
 
   const kept: Record<string, Uint8Array> = {};

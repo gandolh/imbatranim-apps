@@ -62,3 +62,30 @@ All settled. None is open.
 - An invented workbook without groups, saved by the code from before and by this one, is byte for byte the same in
   every part but the one with the time.
 - `npm run check` exits 0. No Excel is at hand: say so.
+
+## Outcome
+
+Built 2026-12-27, in the commit whose subject ends in (brief 57). `inspectXlsx` reads the mark from the sheet's own XML,
+`readLayout` puts it into the row's or column's `custom` field as `collapsed`, and `writeLayout` gives each row and column
+that it writes a `collapsed` of its own.
+
+- **openpyxl reads the mark** on the same rows and columns as before a save, and on no other, straight and through Univer, in
+  three files it wrote: two closed groups of rows, a closed group of columns with the summary on the left, and a group seven
+  levels deep. The code before lost all of them, and marked the three rows of the last one.
+- **With the group's rows shown** the file has no mark for it, and still the one of the other group.
+- **With a row added above**, both marks are one row further down.
+- **Which group is beside a mark** follows from the side that the sheet has its summaries on, and goes up to the first row
+  or column whose level isn't deeper.
+- **Columns needed one more thing.** ExcelJS writes neighbours with the same width as one, and the mark would have gone or
+  spread. Each column that is written compares its mark too.
+- **A group that ends with the sheet's last column or row** has its mark on one that the window doesn't show. It is kept,
+  and the sheet doesn't grow.
+- **Before and after.** An invented workbook without groups, saved by the code before and by this one, straight and through
+  Univer: every part is byte for byte the same but `docProps/core.xml`. So is one with a group that isn't closed.
+
+**Tests.** Six in `sheetLayout.test.ts` and one in `univerKeeps.test.ts`, which adds a row and shows the group. All seven failed on
+the code before.
+
+**Checks run:** `npm run check:fast` and the tests of Sheets. The full `npm run check` runs once for tasks 55 to 59, at their end.
+**Checks skipped:** Excel and LibreOffice, as neither was at hand; a walk in the OS.
+**Owner steps:** the apps' release, then the OS's next pin.

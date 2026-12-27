@@ -301,7 +301,8 @@ export async function parse(bytes: ArrayBuffer): Promise<ParseResult> {
   });
   for (const [id, ws] of worksheets) {
     const size = extents.size(ws.name);
-    Object.assign(sheets[id], size, readLayout(ws, size, inspected.ownRowHeights.has(ws.name)));
+    const inXml = { ownRowHeight: inspected.ownRowHeights.has(ws.name), collapsed: inspected.collapsed.get(ws.name) };
+    Object.assign(sheets[id], size, readLayout(ws, size, inXml));
   }
   const [first] = sheetOrder;
   if (first && sheetOrder.every((id) => sheets[id].hidden)) sheets[first].hidden = 0;

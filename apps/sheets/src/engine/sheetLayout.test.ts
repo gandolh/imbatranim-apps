@@ -244,6 +244,126 @@ describe("what Univer has no word for, saved", () => {
   });
 });
 
+describe("the mark beside a closed group", () => {
+  const SHEET = "xl/worksheets/sheet1.xml";
+  const ROWS = 9;
+
+  // ExcelJS writes the mark by a rule of its own, so it goes into the file afterwards.
+  const marked =
+    (...tags: string[]) =>
+    (xml: string) =>
+      tags.reduce(
+        (all, tag) => {
+          expect(all).toContain(`<${tag}`);
+          return all.replace(`<${tag}`, `<${tag} collapsed="1"`);
+        },
+        xml.replace(/ collapsed="1"/g, ""),
+      );
+
+  const oneByOne = (xml: string) =>
+    xml.replace(/<col min="(\d+)" max="(\d+)"([^>]*)>/g, (_all, min, max, rest) =>
+      Array.from({ length: max - min + 1 }, (_, i) => `<col min="${+min + i}" max="${+min + i}"${rest}>`).join(""),
+    );
+
+  function table(ws: ExcelJS.Worksheet, level = 1, hidden = true): void {
+    for (let r = 1; r <= ROWS; r++) ws.addRow(["a", "b", "c", "d", "e", "f"]);
+    for (const r of [3, 4]) Object.assign(ws.getRow(r), { hidden, outlineLevel: level });
+    for (const c of [1, 2, 3, 4, 5, 6]) ws.getColumn(c).width = 12;
+    for (const c of [3, 4]) Object.assign(ws.getColumn(c), { hidden, outlineLevel: level });
+  }
+
+  async function marksOf(workbook: IWorkbookData): Promise<{ rows: number[]; columns: string[] }> {
+    const xml = strFromU8(unzipSync(new Uint8Array(await serialize(workbook)))[SHEET]);
+    const tags = [...xml.matchAll(/<(?:row|col) [^>]*collapsed="1"[^>]*>/g)].map(([tag]) => tag);
+    const at = (tag: string, name: string) => new RegExp(` ${name}="(\\d+)"`).exec(tag)?.[1] ?? "";
+    return {
+      rows: tags.filter((tag) => tag.startsWith("<row")).map((tag) => Number(at(tag, "r"))),
+      columns: tags.filter((tag) => tag.startsWith("<col")).map((tag) => `${at(tag, "min")}-${at(tag, "max")}`),
+    };
+  }
+
+  it("is on the same row and column after a save, though the columns beside it are as wide", async () => {
+    const { workbook, sheets } = await opened((wb) => table(wb.addWorksheet("S")), {
+      [SHEET]: (xml) => marked('row r="5"', 'col min="5" max="5"')(oneByOne(xml)),
+    });
+    expect(sheets[0].rowData?.[4]).toEqual({ custom: { collapsed: true } });
+    expect(sheets[0].columnData?.[4]).toEqual({ w: 84, custom: { collapsed: true } });
+    expect(await marksOf(workbook)).toEqual({ rows: [5], columns: ["5-5"] });
+  });
+
+  it("is on the other side when the sheet's summary is there, whatever another group does", async () => {
+    const { workbook, sheets } = await opened(
+      (wb) => {
+        const ws = wb.addWorksheet("S", {
+          properties: { outlineProperties: { summaryBelow: false, summaryRight: false } },
+        });
+        table(ws);
+        for (const r of [7, 8]) ws.getRow(r).outlineLevel = 1;
+      },
+      {
+        [SHEET]: (xml) => marked('row r="2"', 'row r="6"', 'col min="2" max="2"')(oneByOne(xml)),
+      },
+    );
+    expect(sheets[0].rowData?.[5]?.custom).toEqual({ collapsed: true });
+    expect(await marksOf(workbook)).toEqual({ rows: [2], columns: ["2-2"] });
+  });
+
+  it("is on no row or column of a group seven levels deep", async () => {
+    const { workbook } = await opened((wb) => table(wb.addWorksheet("S"), 7), { [SHEET]: marked('row r="5"') });
+    expect(await marksOf(workbook)).toEqual({ rows: [5], columns: [] });
+  });
+
+  it("goes when the rows of its group are shown, and stays while one of them is hidden", async () => {
+    const { workbook, sheets } = await opened((wb) => table(wb.addWorksheet("S")), { [SHEET]: marked('row r="5"') });
+    const rows = sheets[0].rowData ?? {};
+    rows[3].hd = 0;
+    expect((await marksOf(workbook)).rows).toEqual([5]);
+    rows[2].hd = 0;
+    expect((await marksOf(workbook)).rows).toEqual([]);
+  });
+
+  it("is read past a deeper group in it, and not past the end of its own", async () => {
+    const mark = { custom: { collapsed: true } };
+    const row = (outlineLevel: number, hd: 0 | 1) => ({ hd, custom: { outlineLevel } });
+    const rowData = {
+      1: row(1, 1),
+      2: row(2, 0),
+      3: mark,
+      5: row(1, 1),
+      7: mark,
+      9: row(1, 1),
+      10: row(1, 0),
+      11: row(1, 0),
+    };
+    const inner = { custom: { outlineLevel: 1, collapsed: true } };
+    expect(await marksOf(workbookOf({ cellData: {}, rowData }))).toMatchObject({ rows: [4] });
+    expect(await marksOf(workbookOf({ cellData: {}, rowData: { ...rowData, 12: inner } }))).toMatchObject({
+      rows: [4],
+    });
+  });
+
+  it("is on a row without cells, which gets the height it is shown with, and right after the last column", async () => {
+    const { workbook, sheets } = await opened(
+      (wb) => {
+        const ws = wb.addWorksheet("S");
+        ws.getCell("T1").value = "column 20";
+        ws.getColumn(20).outlineLevel = 1;
+        ws.getColumn(20).hidden = true;
+        ws.getColumn(21).width = 12;
+        for (const r of [2, 3]) Object.assign(ws.getRow(r), { hidden: true, outlineLevel: 1, height: 20 });
+        ws.getRow(4).height = 20;
+      },
+      {
+        [SHEET]: (xml) =>
+          marked('row r="4"', 'col min="21" max="21"')(xml.replace(/(<row r="4") ht="20" customHeight="1"/, "$1")),
+      },
+    );
+    expect(sheets[0].columnCount).toBe(20);
+    expect(await marksOf(workbook)).toEqual({ rows: [4], columns: ["21-21"] });
+    expect((await savedFile(workbook)).worksheets[0].getRow(4).height).toBe(18);
+  });
+});
+
 describe("a sheet's layout, saved", () => {
   it("is the file's own after an opening without an edit", async () => {
     const { workbook } = await opened(tidyTable);

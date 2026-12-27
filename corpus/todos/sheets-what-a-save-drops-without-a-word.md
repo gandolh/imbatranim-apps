@@ -9,7 +9,7 @@ tags: [sheets]
 
 Promoted on 2026-12-27 to [task 55](../briefs/done/55-a-sheets-name-never-stops-a-workbook.md), [task
 56](../briefs/done/56-sheets-keeps-a-workbooks-author-and-title.md), [task
-57](../briefs/todo/57-the-mark-beside-a-closed-group-stays.md), [task
+57](../briefs/done/57-the-mark-beside-a-closed-group-stays.md), [task
 58](../briefs/todo/58-sheets-keeps-a-tabs-colour-and-hidden-gridlines.md), [task
 59](../briefs/todo/59-sheets-keeps-rotated-raised-and-double-underlined-text.md), [task
 60](../briefs/todo/60-sheets-keeps-how-a-sheet-is-set-up-for-paper.md), [task

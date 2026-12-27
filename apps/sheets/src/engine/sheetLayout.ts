@@ -1,5 +1,6 @@
 import type ExcelJS from "exceljs";
 import type { IColumnData, IFreeze, IRange, IRowData, IWorksheetData } from "@univerjs/presets";
+import type { CollapsedMarks } from "./xlsxScan";
 
 const PIXELS_PER_CHARACTER = 7;
 const PIXELS_PER_POINT = 96 / 72;
@@ -39,36 +40,47 @@ function readMarks(ws: ExcelJS.Worksheet, ownRowHeight: boolean): SheetMarks | u
   return Object.keys(marks).length ? marks : undefined;
 }
 
+type InXml = { ownRowHeight: boolean; collapsed?: CollapsedMarks };
+
+function readGroup(item: { outlineLevel?: number } | undefined, isCollapsed: boolean | undefined) {
+  const { outlineLevel = 0 } = item ?? {};
+  if (!outlineLevel && !isCollapsed) return undefined;
+  return { custom: { ...(outlineLevel && { outlineLevel }), ...(isCollapsed && { collapsed: true }) } };
+}
+
 export function readLayout(
   ws: ExcelJS.Worksheet,
   { rowCount, columnCount }: { rowCount: number; columnCount: number },
-  hasOwnRowHeight: boolean,
+  { ownRowHeight, collapsed }: InXml,
 ): Partial<IWorksheetData> {
+  // A group that ends with the sheet's last column has its mark on the one after it, and so has one of rows.
+  const pastLast = (last: number, marks?: ReadonlySet<number>) => (marks?.has(last) ? last + 1 : last);
   const columnData: Record<number, Partial<IColumnData>> = {};
-  for (let c = 0; c < columnCount; c++) {
+  for (let c = 0; c < pastLast(columnCount, collapsed?.columns); c++) {
     const column = ws.columns?.[c];
     const width = column?.width || ws.properties?.defaultColWidth;
     if (!width && !column?.hidden) continue;
     columnData[c] = {
       ...(width && { w: Math.round(width * PIXELS_PER_CHARACTER) }),
       ...(column?.hidden && { hd: 1 }),
-      ...(column?.outlineLevel && { custom: { outlineLevel: column.outlineLevel } }),
+      ...readGroup(column, collapsed?.columns.has(c)),
     };
   }
 
   const rowData: Record<number, Partial<IRowData>> = {};
-  for (let r = 0; r < Math.min(rowCount, ws.rowCount); r++) {
+  for (let r = 0; r < Math.min(pastLast(rowCount, collapsed?.rows), ws.rowCount); r++) {
     const row = ws.findRow(r + 1);
-    if (!row?.height && !row?.hidden && !row?.outlineLevel) continue;
+    const group = readGroup(row, collapsed?.rows.has(r));
+    if (!row?.height && !row?.hidden && !group) continue;
     rowData[r] = {
-      ...(row.height && { h: row.height * PIXELS_PER_POINT, ia: 0 }),
-      ...(row.hidden && { hd: 1 }),
-      ...(row.outlineLevel && { custom: { outlineLevel: row.outlineLevel } }),
+      ...(row?.height && { h: row.height * PIXELS_PER_POINT, ia: 0 }),
+      ...(row?.hidden && { hd: 1 }),
+      ...group,
     };
   }
 
   const freeze = readFreeze(ws);
-  const height = hasOwnRowHeight ? ws.properties.defaultRowHeight : 0;
+  const height = ownRowHeight ? ws.properties.defaultRowHeight : 0;
   const custom = readMarks(ws, height > 0);
   return {
     columnData,
@@ -114,6 +126,32 @@ function levelsOf(items: Partial<IRowData | IColumnData>[]): number {
   return highest && Math.min(highest + 1, DEEPEST_LEVEL);
 }
 
+// Excel draws a closed group's plus on the row or column beside it, on the side where the sheet has its summaries.
+function besideClosed(items: Record<string, Partial<IRowData | IColumnData>>, summaryIsAfter: boolean): Set<string> {
+  const isClosed = ([at, item]: [string, Partial<IRowData | IColumnData>]) => {
+    if (!item.custom?.collapsed) return false;
+    const step = summaryIsAfter ? -1 : 1;
+    for (let next = Number(at) + step; outlineLevel(items[next] ?? {}) > outlineLevel(item); next += step) {
+      if (items[next].hd) return true;
+    }
+    return false;
+  };
+  return new Set(
+    Object.entries(items)
+      .filter(isClosed)
+      .map(([at]) => at),
+  );
+}
+
+// ExcelJS works the mark out from the levels, and writes neighbours as one column when they differ in it alone.
+function setCollapsed(item: ExcelJS.Row | ExcelJS.Column, collapsed: boolean): void {
+  Object.defineProperty(item, "collapsed", { value: collapsed });
+  if (!("equivalentTo" in item)) return;
+  const isAlike = item.equivalentTo.bind(item);
+  const equivalentTo = (other: ExcelJS.Column) => other.collapsed === collapsed && isAlike(other);
+  Object.defineProperty(item, "equivalentTo", { value: equivalentTo });
+}
+
 export function sheetState({ hidden, custom }: Partial<IWorksheetData>): ExcelJS.WorksheetState {
   if (!hidden) return "visible";
   return custom?.veryHidden ? "veryHidden" : "hidden";
@@ -124,25 +162,31 @@ export function forgetVeryHidden({ custom }: Partial<IWorksheetData>): void {
 }
 
 export function writeLayout(ws: ExcelJS.Worksheet, sheet: Partial<IWorksheetData>): void {
+  const { ownRowHeight, summaryBelow = true, summaryRight = true }: SheetMarks = sheet.custom ?? {};
   const columns = (sheet.columnData ?? {}) as Record<string, Partial<IColumnData>>;
-  for (const [c, column] of Object.entries(columns)) {
-    if (column.w) ws.getColumn(Number(c) + 1).width = toExcelWidth(column.w);
-    if (column.hd) ws.getColumn(Number(c) + 1).hidden = true;
-    if (outlineLevel(column)) ws.getColumn(Number(c) + 1).outlineLevel = outlineLevel(column);
+  const closedColumns = besideClosed(columns, summaryRight);
+  for (const [c, columnData] of Object.entries(columns)) {
+    const column = ws.getColumn(Number(c) + 1);
+    if (columnData.w) column.width = toExcelWidth(columnData.w);
+    if (columnData.hd) column.hidden = true;
+    if (outlineLevel(columnData)) column.outlineLevel = outlineLevel(columnData);
+    setCollapsed(column, closedColumns.has(c));
   }
   const rows = (sheet.rowData ?? {}) as Record<string, Partial<IRowData>>;
+  const closedRows = besideClosed(rows, summaryBelow);
   const defaultHeight = sheet.defaultRowHeight ?? UNIVER_ROW_HEIGHT;
   for (const [r, rowData] of Object.entries(rows)) {
     const { h = defaultHeight, ia, hd } = rowData;
     const level = outlineLevel(rowData);
-    if (ia !== 0 && !hd && !level) continue;
+    const isBesideClosed = closedRows.has(r);
+    if (ia !== 0 && !hd && !level && !isBesideClosed) continue;
     const row = ws.getRow(Number(r) + 1);
     const excelJsLeavesItOut = !row.hasValues;
     if (ia === 0 || excelJsLeavesItOut) row.height = h / PIXELS_PER_POINT;
     if (hd) row.hidden = true;
     if (level) row.outlineLevel = level;
+    setCollapsed(row, isBesideClosed);
   }
-  const { ownRowHeight, summaryBelow = true, summaryRight = true }: SheetMarks = sheet.custom ?? {};
   ws.properties.outlineLevelRow = levelsOf(Object.values(rows));
   ws.properties.outlineLevelCol = levelsOf(Object.values(columns));
   if (!summaryBelow || !summaryRight) ws.properties.outlineProperties = { summaryBelow, summaryRight };

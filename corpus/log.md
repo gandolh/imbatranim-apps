@@ -1051,7 +1051,7 @@ code before it became a brief. Nothing was built.
   formulas follow the name.
 - [Task 56](briefs/done/56-sheets-keeps-a-workbooks-author-and-title.md), Sheets keeps a workbook's author and title:
   a save in Sheets keeps the workbook's author, title and the other facts about it.
-- [Task 57](briefs/todo/57-the-mark-beside-a-closed-group-stays.md), The mark beside a closed group stays through a
+- [Task 57](briefs/done/57-the-mark-beside-a-closed-group-stays.md), The mark beside a closed group stays through a
   save: the row or column beside a closed group says that it is closed after a save in Sheets, and only that one.
 - [Task 58](briefs/todo/58-sheets-keeps-a-tabs-colour-and-hidden-gridlines.md), Sheets keeps a tab's colour, hidden
   gridlines and the zoom: a tab's colour, hidden gridlines and the zoom stay through a save in Sheets, also when they
@@ -1084,3 +1084,7 @@ A sheet name that Excel doesn't take (too long, "History", taken) no longer stop
 ## [2026-12-27] done | Task 56: Sheets keeps a workbook's author and title
 
 A save in Sheets keeps a workbook's author, title and nine other facts about it; it used to say "Unknown" and today. See [the brief](briefs/done/56-sheets-keeps-a-workbooks-author-and-title.md).
+
+## [2026-12-27] done | Task 57: The mark beside a closed group stays through a save
+
+The row or column beside a closed group says so after a save in Sheets, where Excel draws its plus, and only that one. See [the brief](briefs/done/57-the-mark-beside-a-closed-group-stays.md).

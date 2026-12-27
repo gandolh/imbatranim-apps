@@ -1,4 +1,5 @@
 import ExcelJS from "exceljs";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { afterEach, describe, expect, it } from "vitest";
 import { createUniver, LocaleType, type IWorkbookData } from "@univerjs/presets";
 import { UniverSheetsNodeCorePreset } from "@univerjs/presets/preset-sheets-node-core";
@@ -43,5 +44,26 @@ describe("a workbook that went through Univer", { timeout: 60_000 }, () => {
     );
     book.sheet.getRange("A1").setValue(2);
     expect(await book.saved()).toMatchObject(facts);
+  });
+
+  it("has the mark beside a closed group one row further down when a row is added above", async () => {
+    const bytes = await file((wb) => {
+      const ws = wb.addWorksheet("S");
+      for (let r = 1; r <= 6; r++) ws.addRow([r]);
+      for (const r of [2, 3]) Object.assign(ws.getRow(r), { hidden: true, outlineLevel: 1 });
+    });
+    const files = unzipSync(new Uint8Array(bytes));
+    const SHEET = "xl/worksheets/sheet1.xml";
+    files[SHEET] = strToU8(strFromU8(files[SHEET]).replace('<row r="4"', '<row r="4" collapsed="true"'));
+    const { book, sheet } = await opened(zipSync(files).slice().buffer);
+    const marks = async () => {
+      const xml = strFromU8(unzipSync(new Uint8Array(await serialize(book.save())))[SHEET]);
+      return [...xml.matchAll(/<row r="(\d+)"[^>]*collapsed="1"/g)].map(([, r]) => Number(r));
+    };
+    expect(await marks()).toEqual([4]);
+    sheet.insertRowBefore(0);
+    expect(await marks()).toEqual([5]);
+    sheet.showRows(2, 2);
+    expect(await marks()).toEqual([]);
   });
 });

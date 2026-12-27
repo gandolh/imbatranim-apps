@@ -170,6 +170,8 @@ Brief 55 (2026-12-27): a sheet's name never stops a workbook from opening or bei
 
 Brief 56 (2026-12-27): Sheets keeps a workbook's author, title and the other facts about it ([sheets-save.md](sheets-save.md)). Reaches the OS with its next pin.
 
+Brief 57 (2026-12-27): the mark beside a closed group stays through a save in Sheets ([sheets-layout.md](sheets-layout.md)). Reaches the OS with its next pin.
+
 Open todos are in [todos/](../todos/).
 
 Test files for the walks: [test-files.md](test-files.md).
