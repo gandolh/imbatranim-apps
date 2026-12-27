@@ -1,5 +1,5 @@
 ---
-summary: What Sheets keeps through a save, and where (split from sheets-app.md on 2026-12-25). The cell forms Univer's snapshot has and both writers must read (shared formulas, documents, truth values, errors), how an array formula keeps its range and values, how a single result is repeated over a fixed range, cells with a link, colours, the prefix Excel stores its newer functions with, the names of sheets, and what a workbook says about itself. The layout and the table of Univer's `custom` fields are in sheets-layout.md. Read before changing the xlsx or CSV reader, the writer or `snapshot()`.
+summary: What Sheets keeps through a save, and where (split from sheets-app.md on 2026-12-25). The cell forms Univer's snapshot has and both writers must read (shared formulas, documents, truth values, errors), how an array formula keeps its range and values, how a single result is repeated over a fixed range, cells with a link, colours, turned and raised text, the prefix Excel stores its newer functions with, the names of sheets, and what a workbook says about itself. The layout and the table of Univer's `custom` fields are in sheets-layout.md. Read before changing the xlsx or CSV reader, the writer or `snapshot()`.
 updated: 2026-12-27
 ---
 
@@ -116,6 +116,11 @@ number and tint in the file's own `theme1.xml`, and a numbered one in the file's
 theme is changed later in Excel keeps the old colours in these cells. A font in
 the theme's first dark colour says nothing when that is black: every ordinary
 cell has it, and each would carry a style.
+
+**Turned, raised, lowered and double underlined text** (2026-12-27) is in Univer's own `tr`, `va` and `ul.t`, for a cell and
+for a run in it. An angle changes its sign on the way: Excel counts upwards and Univer downwards, so its button "up" sets
+-45. Text upright letter by letter is `v: 1` with no angle. Both accounting underlines open as the plain ones, and are
+saved as those.
 
 ## The names of newer functions
 

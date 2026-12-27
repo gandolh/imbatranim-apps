@@ -37,6 +37,9 @@ const V_BOTTOM = 3;
 const WRAP_OVERFLOW = 1;
 const WRAP_CLIP = 2;
 const WRAP_WRAP = 3;
+const LOWERED = 2;
+const RAISED = 3;
+const DOUBLE_LINE = 10;
 const B_NONE = 0;
 const B_THIN = 1;
 const B_HAIR = 2;
@@ -91,8 +94,10 @@ function fontToStyle(font: Partial<ExcelJS.Font> | undefined, palette: Palette):
   const st: ITextStyle = {};
   if (font?.bold) st.bl = 1;
   if (font?.italic) st.it = 1;
-  if (font?.underline) st.ul = { s: 1 };
+  if (font?.underline) st.ul = { s: 1, ...(String(font.underline).startsWith("double") && { t: DOUBLE_LINE }) };
   if (font?.strike) st.st = { s: 1 };
+  if (font?.vertAlign === "subscript") st.va = LOWERED;
+  if (font?.vertAlign === "superscript") st.va = RAISED;
   if (font?.name) st.ff = font.name;
   if (typeof font?.size === "number" && font.size > 0) st.fs = font.size;
   const fontColor = palette(font?.color);
@@ -127,6 +132,9 @@ function cellToUniverStyle(cell: ExcelJS.Cell, palette: Palette): IStyleData | u
   else if (align?.vertical === "middle") st.vt = V_MIDDLE;
   else if (align?.vertical === "bottom") st.vt = V_BOTTOM;
   if (align?.wrapText) st.tb = WRAP_WRAP;
+  // Excel counts an angle upwards and Univer downwards.
+  if (align?.textRotation === "vertical") st.tr = { a: 0, v: 1 };
+  else if (align?.textRotation) st.tr = { a: -align.textRotation };
 
   const borders = cellToUniverBorders(cell, palette);
   if (borders) st.bd = borders;
@@ -327,8 +335,10 @@ function styleToFont(st: ITextStyle | undefined): Partial<ExcelJS.Font> | undefi
   const font: Partial<ExcelJS.Font> = {};
   if (st.bl) font.bold = true;
   if (st.it) font.italic = true;
-  if (decorationOn(st.ul)) font.underline = true;
+  if (decorationOn(st.ul)) font.underline = st.ul?.t === DOUBLE_LINE ? "double" : true;
   if (decorationOn(st.st)) font.strike = true;
+  if (st.va === LOWERED) font.vertAlign = "subscript";
+  else if (st.va === RAISED) font.vertAlign = "superscript";
   if (typeof st.ff === "string" && st.ff) font.name = st.ff;
   if (typeof st.fs === "number" && st.fs > 0) font.size = st.fs;
   const cl = hexToArgb(rgbOf(st.cl));
@@ -372,6 +382,8 @@ function applyUniverStyle(cell: ExcelJS.Cell, st: IStyleData | undefined): void 
   else if (st.vt === V_BOTTOM) alignment.vertical = "bottom";
   if (st.tb === WRAP_WRAP) alignment.wrapText = true;
   else if (st.tb === WRAP_OVERFLOW || st.tb === WRAP_CLIP) alignment.wrapText = false;
+  if (st.tr?.v) alignment.textRotation = "vertical";
+  else if (st.tr?.a) alignment.textRotation = -st.tr.a;
   if (Object.keys(alignment).length) cell.alignment = alignment;
 
   const border = univerToExcelBorders(st.bd);

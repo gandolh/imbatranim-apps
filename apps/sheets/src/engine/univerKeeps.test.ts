@@ -81,4 +81,21 @@ describe("a workbook that went through Univer", { timeout: 60_000 }, () => {
     const view = { state: "frozen", ySplit: 1, showGridLines: false, zoomScale: 80, rightToLeft: true };
     expect(ws.views[0]).toMatchObject(view);
   });
+
+  it("has the angle of a cell that was turned in it, and of one that the file has turned", async () => {
+    const book = await opened(
+      await file((wb) => {
+        const ws = wb.addWorksheet("S");
+        ws.addRow(["up", "straight", "raised"]);
+        ws.getCell("A1").alignment = { textRotation: 30 };
+        ws.getCell("C1").font = { name: "Calibri", size: 11, vertAlign: "superscript", underline: "double" };
+      }),
+    );
+    book.sheet.getRange("A1").setValue("typed");
+    book.sheet.getRange("C1").setFontWeight("bold");
+    book.sheet.getRange("B1").setTextRotation(-45);
+    const [ws] = (await book.saved()).worksheets;
+    expect(["A1", "B1"].map((at) => ws.getCell(at).alignment?.textRotation)).toEqual([30, 45]);
+    expect(ws.getCell("C1").font).toMatchObject({ bold: true, vertAlign: "superscript", underline: "double" });
+  });
 });

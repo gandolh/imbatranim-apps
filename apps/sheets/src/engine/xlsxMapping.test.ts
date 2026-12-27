@@ -397,6 +397,63 @@ describe("an array formula", () => {
   });
 });
 
+describe("text that is turned, raised, lowered or underlined twice", () => {
+  const RAISED = { ...PLAIN, vertAlign: "superscript" } as const;
+  const styleOf = async (style: Partial<ExcelJS.Style>) =>
+    (await openedCell((cell) => Object.assign(cell, { value: "x" }, style)))?.s;
+
+  // Excel counts an angle upwards, and Univer downwards: its button that leans a text up sets -45.
+  it.each([
+    [45, { a: -45 }],
+    [90, { a: -90 }],
+    [-30, { a: 30 }],
+    [-90, { a: 90 }],
+    ["vertical", { a: 0, v: 1 }],
+  ] as const)("leans as the file says and is saved so: %s", async (textRotation, tr) => {
+    expect(await styleOf({ alignment: { textRotation, horizontal: "center" } })).toMatchObject({ tr, ht: 2 });
+    expect((await savedCell({ v: "x", s: { tr, ht: 2 } })).alignment).toEqual({ textRotation, horizontal: "center" });
+  });
+
+  it("is upright when it was turned back", async () => {
+    expect((await savedCell({ v: "x", s: { tr: { a: 0, v: 0 }, ht: 2 } })).alignment).toEqual({ horizontal: "center" });
+    expect(await styleOf({ alignment: { horizontal: "center" } })).not.toHaveProperty("tr");
+  });
+
+  it.each([
+    ["superscript", 3],
+    ["subscript", 2],
+  ] as const)("is %s for a whole cell", async (vertAlign, va) => {
+    expect(await styleOf({ font: { ...PLAIN, vertAlign } })).toMatchObject({ va });
+    expect((await savedCell({ v: "x", s: { ...{ ff: "Calibri", fs: 11 }, va } })).font).toEqual({
+      ...PLAIN,
+      vertAlign,
+    });
+  });
+
+  it("is on the line again when it was put back", async () => {
+    expect((await savedCell({ v: "x", s: { bl: 1, va: 1 } })).font).toEqual({ bold: true });
+  });
+
+  it("is raised for a part of a cell, with the rest on the line", async () => {
+    const value = { richText: [{ text: "x" }, { font: RAISED, text: "2" }] };
+    const cell = await openedCell((c) => (c.value = value));
+    expect(cell?.p?.body?.textRuns).toEqual([{ st: 1, ed: 2, ts: { va: 3 } }]);
+    expect((await savedCell(cell ?? {})).value).toEqual(value);
+  });
+
+  it("has two lines under it, or one", async () => {
+    const lines = async (underline: ExcelJS.Font["underline"]) =>
+      ((await styleOf({ font: { ...PLAIN, underline } })) as IStyleData).ul;
+    expect(await lines("double")).toEqual({ s: 1, t: 10 });
+    expect(await lines("doubleAccounting")).toEqual({ s: 1, t: 10 });
+    expect(await lines("singleAccounting")).toEqual({ s: 1 });
+    expect(await lines(true)).toEqual({ s: 1 });
+    expect((await savedCell({ v: "x", s: { ul: { s: 1, t: 10 } } })).font).toEqual({ underline: "double" });
+    expect((await savedCell({ v: "x", s: { ul: { s: 1, t: 12 } } })).font).toEqual({ underline: true });
+    expect((await savedCell({ v: "x", s: { bl: 1, ul: { s: 0, t: 10 } } })).font).toEqual({ bold: true });
+  });
+});
+
 describe("what a workbook says about itself", () => {
   const CORE = "docProps/core.xml";
   const FACTS = {
