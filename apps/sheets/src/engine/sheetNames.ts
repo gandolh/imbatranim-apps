@@ -54,7 +54,7 @@ function unquoted(name: string): string {
   return name.replace(/^'(.*)'$/s, "$1").replace(/''/g, "'");
 }
 
-function quoted(name: string): string {
+export function quoted(name: string): string {
   return `'${name.replace(/'/g, "''")}'`;
 }
 

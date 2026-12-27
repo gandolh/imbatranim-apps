@@ -1065,7 +1065,7 @@ code before it became a brief. Nothing was built.
   patterns, gradients, indents, centring across cells and the finer lines of a cell stay through a save in Sheets.
 - [Task 62](briefs/done/62-sheets-keeps-the-style-of-a-whole-column.md), Sheets keeps the style of a whole column or
   row: the style of a whole column or row stays through a save in Sheets, and a cell typed into it takes it on.
-- [Task 63](briefs/todo/63-sheets-keeps-print-areas-repeated-rows-and-page-breaks.md), Sheets keeps print areas,
+- [Task 63](briefs/done/63-sheets-keeps-print-areas-repeated-rows-and-page-breaks.md), Sheets keeps print areas,
   repeated rows and page breaks: a sheet's print area, the rows and columns repeated on each page and the page breaks
   stay through a save in Sheets and move with the rows.
 - [Task 64](briefs/todo/64-sheets-keeps-a-sheets-lock-and-its-open-cells.md), Sheets keeps a sheet's lock and the
@@ -1108,3 +1108,7 @@ Patterned and graded fills, indents, centring across cells, shrinking text, read
 ## [2026-12-27] done | Task 62: Sheets keeps the style of a whole column or row
 
 The style of a whole column or row (a fill, a number format, "not locked") stays through a save in Sheets, and a cell typed into it later has it in the saved file. The window looks as before. See [the brief](briefs/done/62-sheets-keeps-the-style-of-a-whole-column.md).
+
+## [2026-12-27] done | Task 63: Sheets keeps print areas, repeated rows and page breaks
+
+A sheet's print area, the rows and columns repeated on each page and its page breaks stay through a save in Sheets and move with the rows. What Sheets keeps for paper has [a page of its own](wiki/sheets-paper.md) in the wiki. See [the brief](briefs/done/63-sheets-keeps-print-areas-repeated-rows-and-page-breaks.md).

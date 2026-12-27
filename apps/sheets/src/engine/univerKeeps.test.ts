@@ -203,4 +203,38 @@ describe("a workbook that went through Univer", { timeout: 60_000 }, () => {
     expect(ws.getCell("C3").style).toMatchObject({ fill: yellow, numFmt: "0.00" });
     expect(["C2", "B4", "D4"].map((at) => ws.getCell(at).fill)).toMatchObject([{ pattern: "none" }, yellow, yellow]);
   });
+
+  it("has the print area, the repeated rows and the breaks further down when a row is added above them", async () => {
+    const files = unzipSync(
+      new Uint8Array(
+        await file((wb) => void wb.addWorksheet("S").addRows(Array.from({ length: 12 }, (_, r) => [r + 1]))),
+      ),
+    );
+    const edit = (part: string, before: string, xml: string) =>
+      (files[part] = strToU8(strFromU8(files[part]).replace(before, xml + before)));
+    const names = ["Area", "Titles"].map((what, i) => {
+      const text = ["S!$A$3:$C$10", "S!$1:$2"][i];
+      return `<definedName name="_xlnm.Print_${what}" localSheetId="0">${text}</definedName>`;
+    });
+    edit("xl/workbook.xml", "<calcPr", `<definedNames>${names.join("")}</definedNames>`);
+    edit("xl/worksheets/sheet1.xml", "</worksheet>", '<rowBreaks count="1"><brk id="6" man="1"/></rowBreaks>');
+    const { book, sheet } = await opened(zipSync(files).slice().buffer);
+    const printed = async () => {
+      const parts = unzipSync(new Uint8Array(await serialize(book.save())));
+      const areas = [...strFromU8(parts["xl/workbook.xml"]).matchAll(/!([$\w:]+)<\/definedName>/g)].map(([, at]) => at);
+      return [...areas, /<brk id="(\d+)"/.exec(strFromU8(parts["xl/worksheets/sheet1.xml"]))?.[1]];
+    };
+    expect(await printed()).toEqual(["$A$3:$C$10", "$1:$2", "6"]);
+    sheet.insertRowBefore(0);
+    expect(await printed()).toEqual(["$A$4:$C$11", "$2:$3", "7"]);
+    sheet.insertRowAfter(10);
+    expect(await printed()).toEqual(["$A$4:$C$11", "$2:$3", "7"]);
+    sheet.deleteRow(10);
+    expect(await printed()).toEqual(["$A$4:$C$11", "$2:$3", "7"]);
+    book.undo();
+    sheet.insertRowBefore(4);
+    expect(await printed()).toEqual(["$A$4:$C$12", "$2:$3", "8"]);
+    sheet.insertColumnBefore(0);
+    expect(await printed()).toEqual(["$B$4:$D$12", "$2:$3", "8"]);
+  });
 });

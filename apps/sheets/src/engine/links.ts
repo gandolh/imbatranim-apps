@@ -12,6 +12,7 @@ const MOST_LINKS = 65_530;
 const RELATIONSHIPS = "http://schemas.openxmlformats.org/package/2006/relationships";
 const HYPERLINK = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink";
 
+const WORKBOOK = "xl/workbook.xml";
 const NOT_IN_XML = /(?![\t\n\r])[\p{Cc}\p{Cs}\uFFFE\uFFFF]/u;
 
 function tags(xml: string, name: string): string[] {
@@ -52,7 +53,7 @@ export function attachLinks(cells: Rows<ICellData>, { hyperlinks, relationships 
   return isEachReadable && isEachOnItsCells && attached.flatMap(({ linked }) => linked).length <= MOST_LINKS;
 }
 
-function tagOf(name: string, attributes: Record<string, string | undefined>): string {
+export function tagOf(name: string, attributes: Record<string, string | undefined>): string {
   const written = Object.entries(attributes).map(([key, value]) => (value ? ` ${key}="${escaped(value)}"` : ""));
   return `<${name}${written.join("")}/>`;
 }
@@ -71,12 +72,15 @@ export async function writeLinks(
   file: ArrayBuffer,
   links: ReadonlyMap<string, LinkedCell[]>,
   elements: ReadonlyMap<string, Elements> = new Map(),
+  ofWorkbook: Elements = {},
 ): Promise<ArrayBuffer> {
-  if (links.size === 0 && elements.size === 0) return file;
+  const hasOfWorkbook = Object.keys(ofWorkbook).length > 0;
+  if (links.size === 0 && elements.size === 0 && !hasOfWorkbook) return file;
   const { unzipSync, zipSync, strFromU8, strToU8 } = await import("fflate");
   const files = unzipSync(new Uint8Array(file));
   const text = (name: string) => files[name] && strFromU8(files[name]);
   const parts = sheetParts(text);
+  if (hasOfWorkbook) files[WORKBOOK] = strToU8(withElements(text(WORKBOOK) ?? "", ofWorkbook));
 
   for (const [sheet, part] of parts) {
     const cells = links.get(sheet);

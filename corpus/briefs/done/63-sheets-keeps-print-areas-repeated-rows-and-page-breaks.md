@@ -74,3 +74,41 @@ All settled. None is open.
 - An invented workbook with none of them, saved by the code from before and by this one, is byte for byte the same in
   every part but the one with the time.
 - `npm run check` exits 0. No Excel is at hand: say so.
+
+## Outcome
+
+Built 2026-12-27, in the commit whose subject ends in (brief 63). `inspectXlsx` hands out the texts of the two names and the elements of
+the breaks, the new `apps/sheets/src/engine/printedCells.ts` reads and writes them, and the new
+`apps/sheets/src/engine/movingRanges.ts` moves a range with its rows and columns.
+
+- **openpyxl reads the same** areas, repeated rows and columns and breaks on each sheet before and after a save, straight and
+  through Univer, from a file it wrote: an area in two parts, rows 1 and 2 and column A repeated, a break after row 20 and one after
+  column C, and a sheet with an area, repeated rows and a break inside its 12 rows. The code before lost all of it.
+- **An area of whole columns** (`$A:$C`) was put into the XML by hand, because openpyxl neither writes nor reads one. The saved
+  file's XML has it as it was, on "Ana's list".
+- **On Univer's preset for Node,** a row added above moves all of them by one, one added right under the area's last row isn't in
+  it, and with the last row deleted the area reaches over the row that came up. Undo brings the row back with its marks.
+- **With the sheets in another order,** one renamed and one deleted, each area is on its own sheet by its new name.
+- **The workbook's part has each name once** for a sheet, and a sheet without breaks gets none. A file that has the name twice, as
+  ExcelJS writes an area of two parts, is read as one area.
+- **The row beside an end has a mark too,** which is more than the brief says. "Keeps its length" alone would print less than before
+  when rows were added inside the area and then its last one was deleted.
+- **A text that isn't a list of plain ranges** goes back letter by letter. When a sheet that it names was renamed in Sheets, the new
+  name is put in, and when that sheet was deleted, the name goes: Excel takes a name of a missing sheet badly.
+- **A break goes with the row before it** when that row is deleted.
+- **The order of the elements,** in the sheets and in the workbook's part, was checked against the format's list with a script.
+- **Before and after.** An invented workbook with none of them, saved by the code before and by this one, straight and through
+  Univer: every part is byte for byte the same but `docProps/core.xml`, which has the time.
+
+**Tests.** 33 in the new `movingRanges.test.ts`, 11 in the new `printedCells.test.ts` and one in `univerKeeps.test.ts`. 34 failed on the
+code before; the others are texts that aren't a range, ranges that are gone, a workbook without any, and the name that stands twice, whose test came with
+its line.
+
+**The wiki.** "How a sheet is set up for paper" moved to the new `corpus/wiki/sheets-paper.md`, because sheets-save.md would have grown
+past 200 lines.
+
+**The running app.** One walk takes tasks 60 to 64, after the last; what it found is in the outcome of
+[task 64](64-sheets-keeps-a-sheets-lock-and-its-open-cells.md).
+**Checks run:** `npm run check:fast` and the tests of Sheets. The full `npm run check` runs once for tasks 60 to 64, at their end.
+**Checks skipped:** Excel and LibreOffice, as neither was at hand, so no PDF was made; a walk in the OS.
+**Owner steps:** the apps' release, then the OS's next pin.

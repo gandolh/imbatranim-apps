@@ -176,11 +176,13 @@ Brief 58 (2026-12-27): Sheets keeps a tab's colour, hidden gridlines and the fil
 
 Brief 59 (2026-12-27): Sheets keeps rotated, raised, lowered and double underlined text ([sheets-save.md](sheets-save.md)). Reaches the OS with its next pin.
 
-Brief 60 (2026-12-27): Sheets keeps how a sheet is set up for paper ([sheets-save.md](sheets-save.md)). Reaches the OS with its next pin.
+Brief 60 (2026-12-27): Sheets keeps how a sheet is set up for paper ([sheets-paper.md](sheets-paper.md)). Reaches the OS with its next pin.
 
 Brief 61 (2026-12-27): Sheets keeps the looks of a cell that it can't show ([sheets-save.md](sheets-save.md)). Reaches the OS with its next pin.
 
 Brief 62 (2026-12-27): Sheets keeps the style of a whole column or row ([sheets-layout.md](sheets-layout.md)). Reaches the OS with its next pin.
+
+Brief 63 (2026-12-27): Sheets keeps print areas, repeated rows and page breaks ([sheets-paper.md](sheets-paper.md)). Reaches the OS with its next pin.
 
 Open todos are in [todos/](../todos/).
 

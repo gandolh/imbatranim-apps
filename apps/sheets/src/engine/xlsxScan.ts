@@ -1,6 +1,6 @@
 import type { PaletteParts } from "./palette";
 import { elementsIn, type Elements } from "./sheetElements";
-import { sheetNames, type RenamedSheets } from "./sheetNames";
+import { renameInFormula, sheetNames, type RenamedSheets } from "./sheetNames";
 
 export type LossyFeature =
   | "charts"
@@ -132,11 +132,15 @@ function numberedSign(entity: string, digits: string): string {
   return code <= 0x10ffff ? String.fromCodePoint(code) : entity;
 }
 
-export function attribute(tag: string, name: string): string | undefined {
-  const value = new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1];
-  return value?.replace(/&(?:#(\d+|x[\da-fA-F]+)|(\w+));/g, (entity, digits: string | undefined, word: string) =>
+function unescaped(text: string): string {
+  return text.replace(/&(?:#(\d+|x[\da-fA-F]+)|(\w+));/g, (entity, digits: string | undefined, word: string) =>
     digits ? numberedSign(entity, digits) : (XML_ENTITIES[word] ?? entity),
   );
+}
+
+export function attribute(tag: string, name: string): string | undefined {
+  const value = new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1];
+  return value === undefined ? undefined : unescaped(value);
 }
 
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" };
@@ -252,6 +256,32 @@ function setForPaper(read: ReadPart): Map<string, SetForPaper> {
   return sheets;
 }
 
+const PRINT_NAME = /<definedName\s((?:"[^"]*"|[^">])*)>([^<]*)<\/definedName>/g;
+
+// The texts of a sheet's `_xlnm.Print_Area` and `_xlnm.Print_Titles`, by those names, and its page breaks.
+export type PrintedParts = { names: Readonly<Record<string, string>>; breaks: Elements };
+
+function printedParts(read: ReadPart, renamed: RenamedSheets): Map<string, PrintedParts> {
+  const printed = new Map<string, PrintedParts>();
+  const workbookXml = read("xl/workbook.xml") ?? "";
+  const named: Record<string, string>[] = [];
+  for (const [tag, , text] of workbookXml.matchAll(PRINT_NAME)) {
+    const name = attribute(tag, "name");
+    if (!name?.startsWith("_xlnm.Print_")) continue;
+    const sheet = Number(attribute(tag, "localSheetId") ?? NaN);
+    const names = (named[sheet] ??= {});
+    // ExcelJS writes an area of two parts as the same name twice.
+    names[name] = [names[name], renameInFormula(unescaped(text), renamed)].filter(Boolean).join(",");
+  }
+  const order = [...workbookXml.matchAll(SHEET_ENTRY)].map(([tag]) => attribute(tag, "name"));
+  for (const [name, part] of sheetParts(read)) {
+    const names = named[order.indexOf(name)] ?? {};
+    const breaks = elementsIn(read(part) ?? "", ["rowBreaks", "colBreaks"]);
+    if (Object.keys({ ...names, ...breaks }).length > 0) printed.set(name, { names, breaks });
+  }
+  return printed;
+}
+
 export type InspectResult = {
   lossy: LossyFeature[];
   bytes: ArrayBuffer;
@@ -263,6 +293,7 @@ export type InspectResult = {
   renamedSheets: RenamedSheets;
   collapsed: ReadonlyMap<string, CollapsedMarks>;
   forPaper: ReadonlyMap<string, SetForPaper>;
+  printed: ReadonlyMap<string, PrintedParts>;
 };
 
 export async function inspectXlsx(bytes: ArrayBuffer): Promise<InspectResult> {
@@ -273,7 +304,8 @@ export async function inspectXlsx(bytes: ArrayBuffer): Promise<InspectResult> {
     files = unzipSync(new Uint8Array(bytes));
   } catch {
     const nothing = { links: new Map(), spillingArrays: new Map(), renamedSheets: new Map(), collapsed: new Map() };
-    return { lossy: [], bytes, stripped: [], palette: {}, ownRowHeights: new Set(), forPaper: new Map(), ...nothing };
+    const none = { ownRowHeights: new Set<string>(), forPaper: new Map(), printed: new Map() };
+    return { lossy: [], bytes, stripped: [], palette: {}, ...none, ...nothing };
   }
 
   const lossy = detect(files, strFromU8);
@@ -288,8 +320,9 @@ export async function inspectXlsx(bytes: ArrayBuffer): Promise<InspectResult> {
   const links = sheetLinks(text);
   const collapsed = collapsedMarks(text);
   const forPaper = setForPaper(text);
+  const printed = printedParts(text, renamedSheets);
   const stripped = Object.keys(files).filter(isStripped);
-  const read = { palette, ownRowHeights, links, spillingArrays: spilling, renamedSheets, collapsed, forPaper };
+  const read = { palette, ownRowHeights, links, spillingArrays: spilling, renamedSheets, collapsed, forPaper, printed };
   if (stripped.length === 0 && links.size === 0 && !isNamedAnew) return { lossy, bytes, stripped: [], ...read };
 
   const kept: Record<string, Uint8Array> = {};

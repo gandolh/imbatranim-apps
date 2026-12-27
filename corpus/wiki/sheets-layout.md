@@ -45,7 +45,9 @@ columns, merges and frozen panes; `xlsxMapping.ts` hides the sheets
 | a sheet | `veryHidden` | hidden by a macro's author, not in Excel's list |
 | a sheet | `summaryBelow`, `summaryRight` | `false` when a group's summary is on the other side |
 | a sheet | `view` | the file's zoom, hidden headings, right to left and page view |
-| a sheet | `paper`, `fitToPage` | how it is set up for paper, see [sheets-save.md](sheets-save.md) |
+| a sheet | `paper`, `fitToPage` | how it is set up for paper, see [sheets-paper.md](sheets-paper.md) |
+| a sheet | `printArea`, `printTitles`, `breaksPastShown` | its printed cells, see the same page |
+| a row, a column | `ends`, `breakAfter` | a range begins or ends here, a page ends after it, see the same page |
 | a cell | `error` | its word is an error, see [sheets-save.md](sheets-save.md) |
 | a cell of a CSV | `written` | the number's own characters in the file |
 | a cell | `spills` | its array has as many cells as results, see the same page |

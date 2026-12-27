@@ -15,6 +15,7 @@ import { fromExcelNames, toExcelNames } from "./functionNames";
 import { attachLinks, writeLinks, type CellLink, type LinkedCell } from "./links";
 import { hexToArgb, readPalette, type Palette, type PaletteColor } from "./palette";
 import { lineStyle, Merges, readLayout, sheetState, writeLayout, type StyleOf } from "./sheetLayout";
+import { pageBreaks, placePrinted, printedNames } from "./printedCells";
 import type { Elements } from "./sheetElements";
 import { renameInFormula, renameInLink, sheetNames } from "./sheetNames";
 import { markCellsOfStyledLines } from "./styledLines";
@@ -310,6 +311,11 @@ export async function parse(bytes: ArrayBuffer): Promise<ParseResult> {
     const forPaper = inspected.forPaper.get(ws.name);
     Object.assign(sheets[id], size, layout, forPaper && { custom: { ...layout.custom, ...forPaper } });
   }
+  const nameById = Object.fromEntries([...worksheets].map(([id, ws]) => [id, ws.name]));
+  for (const [id, ws] of worksheets) {
+    const printed = inspected.printed.get(ws.name);
+    if (printed) placePrinted(sheets[id], printed, nameById);
+  }
   const loaded = [...worksheets].map(([id, ws]): [ExcelJS.Worksheet, Partial<IWorksheetData>] => [ws, sheets[id]]);
   await markCellsOfStyledLines(inspected.bytes, loaded, styleOf);
   const [first] = sheetOrder;
@@ -486,7 +492,8 @@ export async function serialize(snapshot: IWorkbookData): Promise<ArrayBuffer> {
     writeLayout(ws, sd, toExcelStyle);
     const { paper, fitToPage }: SetForPaper = sd.custom ?? {};
     if (fitToPage) ws.pageSetup.fitToPage = true;
-    if (paper || fitToPage) elements.set(ws.name, { ...paper });
+    const breaks = pageBreaks(sd);
+    if (paper || fitToPage || Object.keys(breaks).length > 0) elements.set(ws.name, { ...paper, ...breaks });
   }
   const activeTab = wb.worksheets.findIndex((ws) => ws.state === "visible");
   if (activeTab > 0) {
@@ -494,5 +501,6 @@ export async function serialize(snapshot: IWorkbookData): Promise<ArrayBuffer> {
   }
 
   const written: ArrayBuffer | Uint8Array = await wb.xlsx.writeBuffer();
-  return writeLinks(written instanceof ArrayBuffer ? written : new Uint8Array(written).buffer, links, elements);
+  const file = written instanceof ArrayBuffer ? written : new Uint8Array(written).buffer;
+  return writeLinks(file, links, elements, printedNames(snapshot, sheetIds, names));
 }

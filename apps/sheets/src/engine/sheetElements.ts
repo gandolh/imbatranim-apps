@@ -10,6 +10,12 @@ const SHEET_ORDER = [
   ...["webPublishItems", "tableParts", "extLst"],
 ];
 
+const WORKBOOK_ORDER = [
+  ...["fileVersion", "fileSharing", "workbookPr", "workbookProtection", "bookViews", "sheets", "functionGroups"],
+  ...["externalReferences", "definedNames", "calcPr", "oleSize", "customWorkbookViews", "pivotCaches", "smartTagPr"],
+  ...["smartTagTypes", "webPublishing", "fileRecoveryPr", "webPublishObjects", "extLst"],
+];
+
 // Somebody's saved view of the sheet has margins, headers and breaks of its own, by the same names.
 const SAVED_VIEWS = /<customSheetViews[\s>][\s\S]*?<\/customSheetViews>/;
 const END_OF_CELLS = "</sheetData>";
@@ -37,11 +43,12 @@ export function elementsIn(sheetXml: string, names: readonly string[]): Elements
   return Object.fromEntries(found) as Elements;
 }
 
-export function withElement(sheetXml: string, name: string, element: string): string {
+export function withElement(xml: string, name: string, element: string): string {
   const own = whole(name);
-  if (own.test(sheetXml)) return sheetXml.replace(own, () => element);
-  const later = SHEET_ORDER.slice(SHEET_ORDER.indexOf(name) + 1).join("|");
-  return sheetXml.replace(new RegExp(`<(?:${later})(?=[\\s/>])|</worksheet>`), (next) => element + next);
+  if (own.test(xml)) return xml.replace(own, () => element);
+  const order = SHEET_ORDER.includes(name) ? SHEET_ORDER : WORKBOOK_ORDER;
+  const later = order.slice(order.indexOf(name) + 1).join("|");
+  return xml.replace(new RegExp(`<(?:${later})(?=[\\s/>])|</(?:worksheet|workbook)>`), (next) => element + next);
 }
 
 // ExcelJS writes how the pages fit before the side of the summaries, and Excel refuses that.
