@@ -184,6 +184,8 @@ Brief 62 (2026-12-27): Sheets keeps the style of a whole column or row ([sheets-
 
 Brief 63 (2026-12-27): Sheets keeps print areas, repeated rows and page breaks ([sheets-paper.md](sheets-paper.md)). Reaches the OS with its next pin.
 
+Brief 64 (2026-12-27): Sheets keeps a sheet's lock and the cells left open in it ([sheets-paper.md](sheets-paper.md)). Reaches the OS with its next pin.
+
 Open todos are in [todos/](../todos/).
 
 Test files for the walks: [test-files.md](test-files.md).

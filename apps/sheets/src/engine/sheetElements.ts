@@ -22,8 +22,12 @@ const END_OF_CELLS = "</sheetData>";
 const TAG = /<(?:"[^"]*"|'[^']*'|[^>"'])*>/g;
 const ATTRIBUTE = /\s([\w.:-]+)=(?:"[^"]*"|'[^']*')/g;
 
-function whole(name: string): RegExp {
-  return new RegExp(`<${name}(?=[\\s/>])(?:"[^"]*"|'[^']*'|[^>"'/])*(?:/>|>[\\s\\S]*?</${name}\\s*>)`);
+function whole(name: string, flags = ""): RegExp {
+  return new RegExp(`<${name}(?=[\\s/>])(?:"[^"]*"|'[^']*'|[^>"'/])*(?:/>|>[\\s\\S]*?</${name}\\s*>)`, flags);
+}
+
+export function elementsNamed(xml: string, name: string): string[] {
+  return xml.match(whole(name, "g")) ?? [];
 }
 
 // The saved sheet declares no names but the format's own, and has none of the parts that an `r:id` points at.

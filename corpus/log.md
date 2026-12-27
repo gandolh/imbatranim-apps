@@ -1068,7 +1068,7 @@ code before it became a brief. Nothing was built.
 - [Task 63](briefs/done/63-sheets-keeps-print-areas-repeated-rows-and-page-breaks.md), Sheets keeps print areas,
   repeated rows and page breaks: a sheet's print area, the rows and columns repeated on each page and the page breaks
   stay through a save in Sheets and move with the rows.
-- [Task 64](briefs/todo/64-sheets-keeps-a-sheets-lock-and-its-open-cells.md), Sheets keeps a sheet's lock and the
+- [Task 64](briefs/done/64-sheets-keeps-a-sheets-lock-and-its-open-cells.md), Sheets keeps a sheet's lock and the
   cells left open in it: a locked sheet stays locked through a save in Sheets, with its password, its open cells and
   what its lock allows.
 - [Task 65](briefs/blocked/65-the-sheets-warning-names-sparklines.md), waits for its drawing, The Sheets warning names
@@ -1112,3 +1112,7 @@ The style of a whole column or row (a fill, a number format, "not locked") stays
 ## [2026-12-27] done | Task 63: Sheets keeps print areas, repeated rows and page breaks
 
 A sheet's print area, the rows and columns repeated on each page and its page breaks stay through a save in Sheets and move with the rows. What Sheets keeps for paper has [a page of its own](wiki/sheets-paper.md) in the wiki. See [the brief](briefs/done/63-sheets-keeps-print-areas-repeated-rows-and-page-breaks.md).
+
+## [2026-12-27] done | Task 64: Sheets keeps a sheet's lock and the cells left open in it
+
+A locked sheet stays locked through a save in Sheets, with its password, its permissions, its open cells and the ranges that some people may edit. Sheets itself still lets a person type anywhere. The window was walked once for tasks 60 to 64. See [the brief](briefs/done/64-sheets-keeps-a-sheets-lock-and-its-open-cells.md).

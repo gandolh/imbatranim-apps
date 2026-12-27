@@ -37,6 +37,7 @@ columns, merges and frozen panes; `xlsxMapping.ts` hides the sheets
 
 | On | Field | Says |
 |---|---|---|
+| the workbook, a sheet | `lock` | its lock, see [sheets-paper.md](sheets-paper.md) |
 | the workbook | `about` | its author, title and the rest, see [sheets-save.md](sheets-save.md) |
 | a row, a column | `outlineLevel` | its level in a group, 1 to 7 |
 | a row, a column | `collapsed` | the group beside it is closed |
@@ -47,6 +48,7 @@ columns, merges and frozen panes; `xlsxMapping.ts` hides the sheets
 | a sheet | `view` | the file's zoom, hidden headings, right to left and page view |
 | a sheet | `paper`, `fitToPage` | how it is set up for paper, see [sheets-paper.md](sheets-paper.md) |
 | a sheet | `printArea`, `printTitles`, `breaksPastShown` | its printed cells, see the same page |
+| a sheet | `editableRanges` | what some people may edit in a locked sheet, see the same page |
 | a row, a column | `ends`, `breakAfter` | a range begins or ends here, a page ends after it, see the same page |
 | a cell | `error` | its word is an error, see [sheets-save.md](sheets-save.md) |
 | a cell of a CSV | `written` | the number's own characters in the file |

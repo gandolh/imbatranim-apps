@@ -8,13 +8,14 @@ import type {
   IWorksheetData,
 } from "@univerjs/presets";
 import { cellValue, hasLines, resolveStyle, textRuns, toDocument, univerValue } from "./cellText";
-import { EDGES, lookReader, onLine, withOwnLines, writeLook, type LookReader } from "./cellLook";
+import { EDGES, lookInsideMerge, lookReader, onLine, writeLook, type LookReader } from "./cellLook";
 import { inReportOrder, inspectXlsx, type LossyFeature, type SetForPaper } from "./xlsxScan";
 import { parseRange, rangeName, SheetExtents } from "./extent";
 import { fromExcelNames, toExcelNames } from "./functionNames";
 import { attachLinks, writeLinks, type CellLink, type LinkedCell } from "./links";
 import { hexToArgb, readPalette, type Palette, type PaletteColor } from "./palette";
 import { lineStyle, Merges, readLayout, sheetState, writeLayout, type StyleOf } from "./sheetLayout";
+import { lockElements, placeLock } from "./lock";
 import { pageBreaks, placePrinted, printedNames } from "./printedCells";
 import type { Elements } from "./sheetElements";
 import { renameInFormula, renameInLink, sheetNames } from "./sheetNames";
@@ -214,8 +215,8 @@ function isInsideMerge(cell: ExcelJS.Cell): boolean {
 
 function cellToUniver(cell: ExcelJS.Cell, palette: Palette, withLook: LookReader): ICellData | undefined {
   if (isInsideMerge(cell)) {
-    const lines = withOwnLines(cell.border, cellToUniverBorders(cell, palette), palette);
-    return lines && { s: lines };
+    const style = lookInsideMerge(cell, cellToUniverBorders(cell, palette), palette);
+    return style && { s: style };
   }
   const style = cellToUniverStyle(cell, palette, withLook);
   const uc: ICellData = { ...cellValueToUniver(cell, palette), ...(style && { s: style }) };
@@ -315,6 +316,8 @@ export async function parse(bytes: ArrayBuffer): Promise<ParseResult> {
   for (const [id, ws] of worksheets) {
     const printed = inspected.printed.get(ws.name);
     if (printed) placePrinted(sheets[id], printed, nameById);
+    const lock = inspected.locks.get(ws.name);
+    if (lock) placeLock(sheets[id], lock);
   }
   const loaded = [...worksheets].map(([id, ws]): [ExcelJS.Worksheet, Partial<IWorksheetData>] => [ws, sheets[id]]);
   await markCellsOfStyledLines(inspected.bytes, loaded, styleOf);
@@ -327,8 +330,11 @@ export async function parse(bytes: ArrayBuffer): Promise<ParseResult> {
   }
 
   const about = readAbout(wb);
+  const { workbookLock: lock } = inspected;
+  const custom = { ...(about && { about }), ...(lock && { lock }) };
+  const marks = Object.keys(custom).length > 0 && { custom };
   return {
-    workbook: { id: "imbatranim-sheets", name: "Workbook", sheetOrder, sheets, ...(about && { custom: { about } }) },
+    workbook: { id: "imbatranim-sheets", name: "Workbook", sheetOrder, sheets, ...marks },
     lossy: inReportOrder(lossy),
   };
 }
@@ -492,8 +498,8 @@ export async function serialize(snapshot: IWorkbookData): Promise<ArrayBuffer> {
     writeLayout(ws, sd, toExcelStyle);
     const { paper, fitToPage }: SetForPaper = sd.custom ?? {};
     if (fitToPage) ws.pageSetup.fitToPage = true;
-    const breaks = pageBreaks(sd);
-    if (paper || fitToPage || Object.keys(breaks).length > 0) elements.set(ws.name, { ...paper, ...breaks });
+    const own: Elements = { ...lockElements(sd), ...paper, ...pageBreaks(sd) };
+    if (fitToPage || Object.keys(own).length > 0) elements.set(ws.name, own);
   }
   const activeTab = wb.worksheets.findIndex((ws) => ws.state === "visible");
   if (activeTab > 0) {
@@ -502,5 +508,7 @@ export async function serialize(snapshot: IWorkbookData): Promise<ArrayBuffer> {
 
   const written: ArrayBuffer | Uint8Array = await wb.xlsx.writeBuffer();
   const file = written instanceof ArrayBuffer ? written : new Uint8Array(written).buffer;
-  return writeLinks(file, links, elements, printedNames(snapshot, sheetIds, names));
+  const lock = snapshot.custom?.lock as string | undefined;
+  const ofWorkbook = { ...(lock && { workbookProtection: lock }), ...printedNames(snapshot, sheetIds, names) };
+  return writeLinks(file, links, elements, ofWorkbook);
 }

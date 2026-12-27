@@ -30,9 +30,9 @@ async function saved(snapshot: IWorkbookData): Promise<ExcelJS.Workbook> {
   return wb;
 }
 
-async function file(fill: (wb: ExcelJS.Workbook) => void): Promise<ArrayBuffer> {
+async function file(fill: (wb: ExcelJS.Workbook) => void | Promise<void>): Promise<ArrayBuffer> {
   const wb = new ExcelJS.Workbook();
-  fill(wb);
+  await fill(wb);
   return wb.xlsx.writeBuffer();
 }
 
@@ -236,5 +236,35 @@ describe("a workbook that went through Univer", { timeout: 60_000 }, () => {
     expect(await printed()).toEqual(["$A$4:$C$12", "$2:$3", "8"]);
     sheet.insertColumnBefore(0);
     expect(await printed()).toEqual(["$B$4:$D$12", "$2:$3", "8"]);
+  });
+
+  it("has the lock, and the cells open that were left open, when they are emptied and typed into again", async () => {
+    const {
+      book,
+      sheet,
+      saved: savedNow,
+    } = await opened(
+      await file(async (wb) => {
+        const ws = wb.addWorksheet("Form");
+        ws.addRows([["name", "Ana"], ["kilos", 5], ["total"]]);
+        for (const at of ["B1", "B2"]) ws.getCell(at).protection = { locked: false };
+        ws.getColumn(4).style = { protection: { locked: false } };
+        await ws.protect("plums", { formatCells: true, spinCount: 10 });
+      }),
+    );
+    const locks = async () => {
+      const [ws] = (await savedNow()).worksheets;
+      return ["B1", "B2", "B3", "D2", "D3"].map((at) => ws.getCell(at).protection?.locked ?? true);
+    };
+    sheet.getRange("B1").clearContent();
+    sheet.getRange("B1").setValue("Ion");
+    sheet.getRange("D2").setValue("a new one");
+    sheet.getRange("D3").setValue("a bold one").setFontWeight("bold");
+    expect(await locks()).toEqual([false, false, true, false, false]);
+    sheet.deleteRow(0);
+    book.undo();
+    expect(await locks()).toEqual([false, false, true, false, false]);
+    const { sheetProtection } = (await savedNow()).worksheets[0] as unknown as { sheetProtection: object };
+    expect(sheetProtection).toMatchObject({ sheet: true, algorithmName: "SHA-512", spinCount: 10, formatCells: true });
   });
 });

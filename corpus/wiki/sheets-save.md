@@ -6,7 +6,7 @@ updated: 2026-12-27
 # What a save keeps in Sheets
 
 The engine, the workers and the sizes are in [sheets-app.md](sheets-app.md), the layout and the table of `custom` fields
-in [sheets-layout.md](sheets-layout.md), and what is kept for paper in [sheets-paper.md](sheets-paper.md). The code wins where this page and it disagree.
+in [sheets-layout.md](sheets-layout.md), and what is kept for paper and of a lock in [sheets-paper.md](sheets-paper.md). The code wins where this page and it disagree.
 
 ## What a saved cell looks like
 

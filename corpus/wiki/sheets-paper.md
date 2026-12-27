@@ -1,9 +1,9 @@
 ---
-summary: What Sheets keeps for paper through a save (split from sheets-save.md on 2026-12-27) - the elements that are carried as they stand and how one gets into a written part in the format's order, "fit to page", print areas, repeated rows and columns, page breaks, and how a range moves with its rows by marks on its ends. Read before writing another element into a saved .xlsx or keeping another address.
+summary: What Sheets keeps for paper and of a sheet's lock through a save (split from sheets-save.md on 2026-12-27) - the elements that are carried as they stand and how one gets into a written part in the format's order, "fit to page", print areas, repeated rows and columns, page breaks, how a range moves with its rows by marks on its ends, and a sheet's lock with its open cells. Read before writing another element into a saved .xlsx or keeping another address.
 updated: 2026-12-27
 ---
 
-# What a save keeps for paper in Sheets
+# What a save keeps for paper and of a lock in Sheets
 
 What a save keeps of a cell is in [sheets-save.md](sheets-save.md), the layout and the table of `custom` fields in
 [sheets-layout.md](sheets-layout.md). The window shows none of what is on this page. The code wins where they disagree.
@@ -41,3 +41,19 @@ takes for damage, and it knows no break before a column.
 - **Any other text,** such as a formula, goes back as it stands. Only the name of a renamed sheet follows in it, and it goes when it
   names a sheet that was deleted.
 - **A page break** is `breakAfter` on the row or column before it, and goes with that one.
+
+## A sheet's lock, and the cells left open in it
+
+Sheets keeps a lock and doesn't act on it: a person can type into any cell in the window (2026-12-27, `engine/lock.ts`).
+
+- **`sheetProtection` is carried as it stands,** with the password in the older or the newer form and every permission, in the
+  sheet's `lock`. ExcelJS reads the newer kind of password only, and takes `sheet="true"` for no lock. The workbook's own
+  (`workbookProtection`) is in the workbook's `custom` field under the same name. openpyxl writes an empty one into every file,
+  which isn't kept.
+- **"Not locked" and "formula hidden" of a cell** are `open` and `hidesFormula` under the app's own key in its style (see
+  [sheets-save.md](sheets-save.md)), so an open cell stays open when somebody empties it and types again. An open column comes with
+  the column's style. A merged cell's other cells keep theirs too.
+- **LibreOffice writes `locked="false"`,** and ExcelJS knows "0" only: it would close every open cell. `inspectXlsx` puts the
+  digits into the styles part before ExcelJS reads it.
+- **The ranges that some people may edit** (`protectedRanges`) are carried with their names and passwords, and their cells move like
+  a print area's.

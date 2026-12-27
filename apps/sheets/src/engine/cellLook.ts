@@ -111,15 +111,26 @@ export function lookReader(palette: Palette, stylesXml = ""): LookReader {
       ...((readingOrder === "rtl" || (readingOrder === "ltr" && isLeftToRightSure)) && { readingOrder }),
       ...((underline === "singleAccounting" || underline === "doubleAccounting") && { underline }),
       ...readLines(border, style.bd as Sides | undefined, palette),
-      ...(protection?.locked === false && { open: true }),
-      ...(protection?.hidden && { hidesFormula: true }),
+      ...readProtection(protection),
     });
   };
 }
 
-// A merged cell's other cells have lines and nothing else.
-export function withOwnLines(border: Partial<ExcelJS.Borders> | undefined, bd: Sides | undefined, palette: Palette) {
-  const style = withOwnLook<IStyleData>(bd ? { bd } : {}, readLines(border, bd, palette));
+function readProtection(protection: Partial<ExcelJS.Protection> | undefined): OwnLook {
+  return {
+    ...(protection?.locked === false && { open: true }),
+    ...(protection?.hidden && { hidesFormula: true }),
+  };
+}
+
+// A merged cell's other cells have lines, and are open or closed like it. Nothing else of them shows.
+export function lookInsideMerge(
+  { border, protection }: Partial<ExcelJS.Style>,
+  bd: Sides | undefined,
+  palette: Palette,
+): IStyleData | undefined {
+  const look = { ...readLines(border, bd, palette), ...readProtection(protection) };
+  const style = withOwnLook<IStyleData>(bd ? { bd } : {}, look);
   return Object.keys(style).length > 0 ? style : undefined;
 }
 

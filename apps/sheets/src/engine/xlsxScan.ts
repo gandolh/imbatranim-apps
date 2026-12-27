@@ -256,6 +256,30 @@ function setForPaper(read: ReadPart): Map<string, SetForPaper> {
   return sheets;
 }
 
+const LOCKS = ["sheetProtection", "protectedRanges"];
+
+function sheetLocks(read: ReadPart): Map<string, Elements> {
+  const locks = new Map<string, Elements>();
+  for (const [name, part] of sheetParts(read)) {
+    const lock = elementsIn(read(part) ?? "", LOCKS);
+    if (Object.keys(lock).length > 0) locks.set(name, lock);
+  }
+  return locks;
+}
+
+// openpyxl writes an empty one into every workbook.
+function workbookLock(read: ReadPart): string | undefined {
+  const { workbookProtection: lock = "" } = elementsIn(read("xl/workbook.xml") ?? "", ["workbookProtection"]);
+  return lock.includes("=") ? lock : undefined;
+}
+
+// ExcelJS knows "0" and "1" only, and would close the open cells of a file from LibreOffice, which writes the words.
+function lockInDigits(stylesXml: string): string {
+  return stylesXml.replace(/<protection\s[^>]*>/g, (tag) =>
+    tag.replace('locked="false"', 'locked="0"').replace('hidden="true"', 'hidden="1"'),
+  );
+}
+
 const PRINT_NAME = /<definedName\s((?:"[^"]*"|[^">])*)>([^<]*)<\/definedName>/g;
 
 // The texts of a sheet's `_xlnm.Print_Area` and `_xlnm.Print_Titles`, by those names, and its page breaks.
@@ -294,6 +318,8 @@ export type InspectResult = {
   collapsed: ReadonlyMap<string, CollapsedMarks>;
   forPaper: ReadonlyMap<string, SetForPaper>;
   printed: ReadonlyMap<string, PrintedParts>;
+  locks: ReadonlyMap<string, Elements>;
+  workbookLock?: string;
 };
 
 export async function inspectXlsx(bytes: ArrayBuffer): Promise<InspectResult> {
@@ -304,7 +330,7 @@ export async function inspectXlsx(bytes: ArrayBuffer): Promise<InspectResult> {
     files = unzipSync(new Uint8Array(bytes));
   } catch {
     const nothing = { links: new Map(), spillingArrays: new Map(), renamedSheets: new Map(), collapsed: new Map() };
-    const none = { ownRowHeights: new Set<string>(), forPaper: new Map(), printed: new Map() };
+    const none = { ownRowHeights: new Set<string>(), forPaper: new Map(), printed: new Map(), locks: new Map() };
     return { lossy: [], bytes, stripped: [], palette: {}, ...none, ...nothing };
   }
 
@@ -314,6 +340,10 @@ export async function inspectXlsx(bytes: ArrayBuffer): Promise<InspectResult> {
   const { xml: namedXml, renamed: renamedSheets } = nameSheets(workbookXml);
   const isNamedAnew = namedXml !== workbookXml;
   if (isNamedAnew) files["xl/workbook.xml"] = strToU8(namedXml);
+  const stylesXml = text("xl/styles.xml") ?? "";
+  const readableStyles = lockInDigits(stylesXml);
+  const isRewritten = isNamedAnew || readableStyles !== stylesXml;
+  if (readableStyles !== stylesXml) files["xl/styles.xml"] = strToU8(readableStyles);
   const palette = { theme: text("xl/theme/theme1.xml"), styles: text("xl/styles.xml") };
   const ownRowHeights = sheetsWithOwnRowHeight(text);
   const spilling = spillingArrays(text);
@@ -321,9 +351,20 @@ export async function inspectXlsx(bytes: ArrayBuffer): Promise<InspectResult> {
   const collapsed = collapsedMarks(text);
   const forPaper = setForPaper(text);
   const printed = printedParts(text, renamedSheets);
+  const locks = { locks: sheetLocks(text), workbookLock: workbookLock(text) };
   const stripped = Object.keys(files).filter(isStripped);
-  const read = { palette, ownRowHeights, links, spillingArrays: spilling, renamedSheets, collapsed, forPaper, printed };
-  if (stripped.length === 0 && links.size === 0 && !isNamedAnew) return { lossy, bytes, stripped: [], ...read };
+  const read = {
+    palette,
+    ownRowHeights,
+    links,
+    spillingArrays: spilling,
+    renamedSheets,
+    collapsed,
+    forPaper,
+    printed,
+    ...locks,
+  };
+  if (stripped.length === 0 && links.size === 0 && !isRewritten) return { lossy, bytes, stripped: [], ...read };
 
   const kept: Record<string, Uint8Array> = {};
   for (const [name, data] of Object.entries(files)) {
