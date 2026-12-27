@@ -1049,7 +1049,7 @@ code before it became a brief. Nothing was built.
 - [Task 55](briefs/done/55-a-sheets-name-never-stops-a-workbook.md), A sheet's name never stops a workbook from
   opening or being saved: a workbook with a long sheet name or one called "History" opens and saves in Sheets, and its
   formulas follow the name.
-- [Task 56](briefs/todo/56-sheets-keeps-a-workbooks-author-and-title.md), Sheets keeps a workbook's author and title:
+- [Task 56](briefs/done/56-sheets-keeps-a-workbooks-author-and-title.md), Sheets keeps a workbook's author and title:
   a save in Sheets keeps the workbook's author, title and the other facts about it.
 - [Task 57](briefs/todo/57-the-mark-beside-a-closed-group-stays.md), The mark beside a closed group stays through a
   save: the row or column beside a closed group says that it is closed after a save in Sheets, and only that one.
@@ -1080,3 +1080,7 @@ code before it became a brief. Nothing was built.
 ## [2026-12-27] done | Task 55: A sheet's name never stops a workbook from opening or being saved
 
 A sheet name that Excel doesn't take (too long, "History", taken) no longer stops a workbook in Sheets from opening or being saved: the sheet gets a name that Excel takes, and formulas and links follow. The wiki's page on what a save keeps was split; the layout has [its own](wiki/sheets-layout.md). See [the brief](briefs/done/55-a-sheets-name-never-stops-a-workbook.md).
+
+## [2026-12-27] done | Task 56: Sheets keeps a workbook's author and title
+
+A save in Sheets keeps a workbook's author, title and nine other facts about it; it used to say "Unknown" and today. See [the brief](briefs/done/56-sheets-keeps-a-workbooks-author-and-title.md).

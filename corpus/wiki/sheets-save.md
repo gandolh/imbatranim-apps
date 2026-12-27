@@ -1,5 +1,5 @@
 ---
-summary: What Sheets keeps through a save, and where (split from sheets-app.md on 2026-12-25). The cell forms Univer's snapshot has and both writers must read (shared formulas, documents, truth values, errors), how an array formula keeps its range and values, how a single result is repeated over a fixed range, cells with a link, colours, the prefix Excel stores its newer functions with, and the names of sheets. The layout and the table of Univer's `custom` fields are in sheets-layout.md. Read before changing the xlsx or CSV reader, the writer or `snapshot()`.
+summary: What Sheets keeps through a save, and where (split from sheets-app.md on 2026-12-25). The cell forms Univer's snapshot has and both writers must read (shared formulas, documents, truth values, errors), how an array formula keeps its range and values, how a single result is repeated over a fixed range, cells with a link, colours, the prefix Excel stores its newer functions with, the names of sheets, and what a workbook says about itself. The layout and the table of Univer's `custom` fields are in sheets-layout.md. Read before changing the xlsx or CSV reader, the writer or `snapshot()`.
 updated: 2026-12-27
 ---
 
@@ -141,3 +141,10 @@ an earlier sheet's name is cut to it.
 - **Formulas and links follow**, in quotes. Text in quotes, a table's column and a sheet of another workbook
   (`[1]History!A1`) stay as they are, and so does a link's place when it has an address: that is a place in another file. An
   address that begins with `#` is one in this workbook.
+
+## What a workbook says about itself
+
+Its author, title, subject, keywords, comment, category, status, language, company, manager and the time it was made sit in
+the workbook's own `custom` field as `about` (2026-12-27), by ExcelJS's names for them. "Last changed by" is "Unknown" and
+the time of the change is the save's, because Sheets doesn't know who saves. A workbook without an author gets "Unknown". A
+time that can't be read is left out.

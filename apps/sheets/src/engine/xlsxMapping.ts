@@ -219,6 +219,34 @@ function cellToUniver(cell: ExcelJS.Cell, palette: Palette): ICellData | undefin
   return Object.keys(uc).length ? uc : undefined;
 }
 
+const FACTS = [
+  "creator",
+  "title",
+  "subject",
+  "keywords",
+  "description",
+  "category",
+  "contentStatus",
+  "language",
+  "company",
+  "manager",
+] as const;
+type About = Partial<Record<(typeof FACTS)[number] | "created", string>>;
+
+function readAbout(wb: ExcelJS.Workbook): About | undefined {
+  const facts: About = {};
+  for (const fact of FACTS) {
+    const said = (wb as Partial<Record<typeof fact, string>>)[fact];
+    if (said) facts[fact] = said;
+  }
+  if (wb.created && !Number.isNaN(wb.created.getTime())) facts.created = wb.created.toISOString();
+  return Object.keys(facts).length ? facts : undefined;
+}
+
+function writeAbout(wb: ExcelJS.Workbook, { created, ...facts }: About = {}): void {
+  Object.assign(wb, facts, created && { created: new Date(created) });
+}
+
 export async function parse(bytes: ArrayBuffer): Promise<ParseResult> {
   const inspected = await inspectXlsx(bytes);
   const ExcelJSLib = await loadExcelJS();
@@ -283,8 +311,9 @@ export async function parse(bytes: ArrayBuffer): Promise<ParseResult> {
     sheetOrder.push("sheet-1");
   }
 
+  const about = readAbout(wb);
   return {
-    workbook: { id: "imbatranim-sheets", name: "Workbook", sheetOrder, sheets },
+    workbook: { id: "imbatranim-sheets", name: "Workbook", sheetOrder, sheets, ...(about && { custom: { about } }) },
     lossy: inReportOrder(lossy),
   };
 }
@@ -389,6 +418,7 @@ function univerToExcelBorders(bd: IStyleData["bd"]): Partial<ExcelJS.Borders> | 
 export async function serialize(snapshot: IWorkbookData): Promise<ArrayBuffer> {
   const ExcelJSLib = await loadExcelJS();
   const wb = new ExcelJSLib.Workbook();
+  writeAbout(wb, snapshot.custom?.about as About | undefined);
   const links = new Map<string, LinkedCell[]>();
   const sheetIds = snapshot.sheetOrder.filter((id) => snapshot.sheets[id]);
   const { names, renamed } = sheetNames(sheetIds.map((id) => snapshot.sheets[id].name || id));

@@ -30,6 +30,7 @@ columns, merges and frozen panes; `xlsxMapping.ts` hides the sheets
 
 | On | Field | Says |
 |---|---|---|
+| the workbook | `about` | its author, title and the rest, see [sheets-save.md](sheets-save.md) |
 | a row, a column | `outlineLevel` | its level in a group, 1 to 7 |
 | a sheet | `ownRowHeight` | `defaultRowHeight` is the file's own |
 | a sheet | `veryHidden` | hidden by a macro's author, not in Excel's list |

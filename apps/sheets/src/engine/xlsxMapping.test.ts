@@ -396,3 +396,57 @@ describe("an array formula", () => {
     expect((await savedCell({ v: 5, ref: "A1:A3" })).value).toBe(5);
   });
 });
+
+describe("what a workbook says about itself", () => {
+  const CORE = "docProps/core.xml";
+  const FACTS = {
+    creator: "Ana & Co",
+    title: 'The "north" orchard',
+    subject: "Kilos",
+    keywords: "apples, pears",
+    description: "line one\nline two <end>",
+    category: "Harvest",
+    contentStatus: "Draft",
+    language: "ro-RO",
+    company: "Orchard & Sons",
+    manager: "Ion",
+    created: new Date("2019-03-04T05:06:07Z"),
+  };
+
+  async function file(facts: object, edit = (xml: string) => xml): Promise<ArrayBuffer> {
+    const wb = new ExcelJS.Workbook();
+    wb.addWorksheet("S").getCell("A1").value = 1;
+    Object.assign(wb, { modified: new Date("2019-05-06T07:08:09Z"), lastModifiedBy: "Somebody", ...facts });
+    const files = unzipSync(new Uint8Array(await wb.xlsx.writeBuffer()));
+    files[CORE] = strToU8(edit(strFromU8(files[CORE])));
+    return zipSync(files).slice().buffer;
+  }
+
+  async function savedAgain(bytes: ArrayBuffer): Promise<ExcelJS.Workbook> {
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(await serialize((await parse(bytes)).workbook as IWorkbookData));
+    return wb;
+  }
+
+  it("is in the saved file: its author, title, the time it was made and the rest", async () => {
+    expect(await savedAgain(await file(FACTS))).toMatchObject(FACTS);
+  });
+
+  it("names nobody else as the one who changed it, and has a new time for the change", async () => {
+    const wb = await savedAgain(await file(FACTS));
+    expect(wb.lastModifiedBy).toBe("Unknown");
+    expect(wb.modified.getTime()).toBeGreaterThan(new Date("2026-01-01").getTime());
+  });
+
+  it("has no time that can't be read, and keeps the rest", async () => {
+    const bytes = await file(FACTS, (xml) => xml.replace("2019-03-04T05:06:07Z", "last spring"));
+    expect((await parse(bytes)).workbook.custom?.about).not.toHaveProperty("created");
+    expect((await savedAgain(bytes)).title).toBe(FACTS.title);
+  });
+
+  it("is nothing when the file says nothing", async () => {
+    const bytes = await file({}, (xml) => xml.replace(/<(dc:creator|dcterms:created)[^>]*>[^<]*<[^>]*>/g, ""));
+    expect((await parse(bytes)).workbook.custom).toBeUndefined();
+    expect((await savedAgain(bytes)).creator).toBe("Unknown");
+  });
+});

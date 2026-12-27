@@ -168,6 +168,8 @@ Brief 52 (2026-12-25): the warning on opening names links only when a save would
 
 Brief 55 (2026-12-27): a sheet's name never stops a workbook from opening or being saved in Sheets ([sheets-save.md](sheets-save.md)). Reaches the OS with its next pin.
 
+Brief 56 (2026-12-27): Sheets keeps a workbook's author, title and the other facts about it ([sheets-save.md](sheets-save.md)). Reaches the OS with its next pin.
+
 Open todos are in [todos/](../todos/).
 
 Test files for the walks: [test-files.md](test-files.md).
