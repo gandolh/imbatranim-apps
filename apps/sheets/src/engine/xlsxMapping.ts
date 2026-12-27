@@ -8,15 +8,16 @@ import type {
   IWorksheetData,
 } from "@univerjs/presets";
 import { cellValue, hasLines, resolveStyle, textRuns, toDocument, univerValue } from "./cellText";
-import { EDGES, lookReader, withOwnLines, writeLook, type LookReader } from "./cellLook";
+import { EDGES, lookReader, onLine, withOwnLines, writeLook, type LookReader } from "./cellLook";
 import { inReportOrder, inspectXlsx, type LossyFeature, type SetForPaper } from "./xlsxScan";
 import { parseRange, rangeName, SheetExtents } from "./extent";
 import { fromExcelNames, toExcelNames } from "./functionNames";
 import { attachLinks, writeLinks, type CellLink, type LinkedCell } from "./links";
 import { hexToArgb, readPalette, type Palette, type PaletteColor } from "./palette";
-import { Merges, readLayout, sheetState, writeLayout } from "./sheetLayout";
+import { lineStyle, Merges, readLayout, sheetState, writeLayout, type StyleOf } from "./sheetLayout";
 import type { Elements } from "./sheetElements";
 import { renameInFormula, renameInLink, sheetNames } from "./sheetNames";
+import { markCellsOfStyledLines } from "./styledLines";
 
 export type ParseResult = {
   workbook: Partial<IWorkbookData>;
@@ -106,11 +107,13 @@ function isDefaultFont(font: Partial<ExcelJS.Font> | undefined, palette: Palette
   return named && font?.scheme === "minor" && Object.keys(own).length === 0;
 }
 
-function cellFontToStyle(cell: ExcelJS.Cell, palette: Palette): ITextStyle {
+type Look = Partial<ExcelJS.Style>;
+
+function cellFontToStyle(cell: Look, palette: Palette): ITextStyle {
   return isDefaultFont(cell.font, palette) ? {} : fontToStyle(cell.font, palette);
 }
 
-function cellToUniverStyle(cell: ExcelJS.Cell, palette: Palette, withLook: LookReader): IStyleData | undefined {
+function cellToUniverStyle(cell: Look, palette: Palette, withLook: LookReader): IStyleData | undefined {
   const st: IStyleData = cellFontToStyle(cell, palette);
 
   const fill = cell.fill;
@@ -142,7 +145,7 @@ function cellToUniverStyle(cell: ExcelJS.Cell, palette: Palette, withLook: LookR
 
 type Sides = Partial<Record<(typeof EDGES)[number]["univer"], { s: number; cl: { rgb: string } }>>;
 
-function cellToUniverBorders(cell: ExcelJS.Cell, palette: Palette): Sides | undefined {
+function cellToUniverBorders(cell: Look, palette: Palette): Sides | undefined {
   const src = cell.border;
   if (!src) return undefined;
   const bd: Sides = {};
@@ -253,6 +256,7 @@ export async function parse(bytes: ArrayBuffer): Promise<ParseResult> {
   await wb.xlsx.load(inspected.bytes);
   const palette = readPalette(inspected.palette);
   const withLook = lookReader(palette, inspected.palette.styles);
+  const styleOf: StyleOf = (look) => cellToUniverStyle(look, palette, withLook);
 
   const sheets: Record<string, Partial<IWorksheetData>> = {};
   const sheetOrder: string[] = [];
@@ -302,10 +306,12 @@ export async function parse(bytes: ArrayBuffer): Promise<ParseResult> {
   for (const [id, ws] of worksheets) {
     const size = extents.size(ws.name);
     const inXml = { ownRowHeight: inspected.ownRowHeights.has(ws.name), collapsed: inspected.collapsed.get(ws.name) };
-    const layout = readLayout(ws, size, inXml, palette);
+    const layout = readLayout(ws, size, inXml, { palette, styleOf });
     const forPaper = inspected.forPaper.get(ws.name);
     Object.assign(sheets[id], size, layout, forPaper && { custom: { ...layout.custom, ...forPaper } });
   }
+  const loaded = [...worksheets].map(([id, ws]): [ExcelJS.Worksheet, Partial<IWorksheetData>] => [ws, sheets[id]]);
+  await markCellsOfStyledLines(inspected.bytes, loaded, styleOf);
   const [first] = sheetOrder;
   if (first && sheetOrder.every((id) => sheets[id].hidden)) sheets[first].hidden = 0;
 
@@ -363,7 +369,7 @@ function documentToExcel(
   };
 }
 
-function applyUniverStyle(cell: ExcelJS.Cell, st: IStyleData | undefined): void {
+function applyUniverStyle(cell: Look, st: IStyleData | undefined): void {
   if (!st) return;
 
   const font = styleToFont(st);
@@ -392,6 +398,12 @@ function applyUniverStyle(cell: ExcelJS.Cell, st: IStyleData | undefined): void 
 
   if (st.n && typeof st.n === "object" && st.n.pattern) cell.numFmt = st.n.pattern;
   writeLook(cell, st);
+}
+
+function toExcelStyle(st: IStyleData): Look {
+  const look: Look = {};
+  applyUniverStyle(look, st);
+  return look;
 }
 
 const EXCEL_ERRORS: ReadonlySet<unknown> = new Set<ExcelJS.CellErrorValue["error"]>([
@@ -447,7 +459,7 @@ export async function serialize(snapshot: IWorkbookData): Promise<ArrayBuffer> {
         const cell = ws.getCell(r + 1, c + 1);
         const style = resolveStyle(uc.s, snapshot.styles);
         const value = cellValue(uc);
-        applyUniverStyle(cell, style);
+        applyUniverStyle(cell, onLine(style, lineStyle(sd, r, c)));
         if (uc.f) {
           const array: ArrayRange = uc.ref ? { shareType: "array", ref: uc.ref } : {};
           cell.value = {
@@ -471,7 +483,7 @@ export async function serialize(snapshot: IWorkbookData): Promise<ArrayBuffer> {
       }
     }
     if (linkedCells.length > 0) links.set(ws.name, linkedCells);
-    writeLayout(ws, sd);
+    writeLayout(ws, sd, toExcelStyle);
     const { paper, fitToPage }: SetForPaper = sd.custom ?? {};
     if (fitToPage) ws.pageSetup.fitToPage = true;
     if (paper || fitToPage) elements.set(ws.name, { ...paper });

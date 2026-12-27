@@ -27,6 +27,9 @@ type OwnLook = {
   underline?: AccountingUnderline;
   lines?: Partial<Record<Edge, { kind: ExcelJS.BorderStyle; s: number; color: string }>>;
   diagonal?: Partial<ExcelJS.BorderDiagonal>;
+  open?: true;
+  hidesFormula?: true;
+  plain?: true;
 };
 
 // Inside the cell's style and not in its `custom` field: Univer empties that one when somebody clears the cell, and in
@@ -95,7 +98,7 @@ const ORDER_FROM_TEXT = /\sreadingOrder="0"/;
 
 export function lookReader(palette: Palette, stylesXml = ""): LookReader {
   const isLeftToRightSure = !ORDER_FROM_TEXT.test(stylesXml);
-  return ({ fill, font, alignment, border }, style) => {
+  return ({ fill, font, alignment, border, protection }, style) => {
     const { horizontal, vertical, indent, shrinkToFit, readingOrder } = alignment ?? {};
     const kept = readFill(fill, palette);
     const underline = font?.underline;
@@ -108,6 +111,8 @@ export function lookReader(palette: Palette, stylesXml = ""): LookReader {
       ...((readingOrder === "rtl" || (readingOrder === "ltr" && isLeftToRightSure)) && { readingOrder }),
       ...((underline === "singleAccounting" || underline === "doubleAccounting") && { underline }),
       ...readLines(border, style.bd as Sides | undefined, palette),
+      ...(protection?.locked === false && { open: true }),
+      ...(protection?.hidden && { hidesFormula: true }),
     });
   };
 }
@@ -148,6 +153,24 @@ export function writeLook(excel: Partial<ExcelJS.Style>, style: IStyleData): voi
     if (isAsRead) border[edge] = { ...border[edge], style: was.kind };
   }
   if (Object.keys(border).length > 0) excel.border = border;
+
+  // ExcelJS writes an empty cell only when it has a style, and without the cell Excel would show the column's.
+  const isPlain = look.plain && !excel.font && !excel.fill && !excel.alignment && !excel.border && !excel.numFmt;
+  if (look.open || look.hidesFormula || isPlain) {
+    excel.protection = { locked: !look.open, ...(look.hidesFormula && { hidden: true }) };
+  }
+}
+
+// Marks a cell that the file has in a styled row or column: what it doesn't say of its look is plain.
+export function asInFile(style: ICellData["s"]): IStyleData {
+  const own = typeof style === "object" && style !== null ? style : {};
+  return withOwnLook(own, { ...ownLook(own), plain: true });
+}
+
+// Any other cell takes the look of its row or column under its own, as in Excel.
+export function onLine(style: IStyleData | undefined, line: IStyleData | undefined): IStyleData | undefined {
+  if (!line || (style && ownLook(style).plain)) return style;
+  return withOwnLook({ ...line, ...style }, { ...ownLook(line), ...(style && ownLook(style)) });
 }
 
 const SET_CELLS = "sheet.mutation.set-range-values";

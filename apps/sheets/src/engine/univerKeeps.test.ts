@@ -180,4 +180,27 @@ describe("a workbook that went through Univer", { timeout: 60_000 }, () => {
     book.undo();
     expect(await indents()).toEqual([undefined, 2, undefined, 3]);
   });
+
+  it("has a column's style one column further when one is added before it, and on what is typed there", async () => {
+    const yellow = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFF2CC" } } as const;
+    const { sheet, saved: savedNow } = await opened(
+      await file((wb) => {
+        const ws = wb.addWorksheet("S");
+        ws.addRow(["a", "plain"]);
+        ws.getColumn(2).style = { fill: yellow, numFmt: "0.00" };
+        ws.getRow(3).fill = yellow;
+        ws.getRow(3).height = 20;
+      }),
+    );
+    sheet.insertColumnBefore(1);
+    sheet.insertRowBefore(0);
+    sheet.getRange("C4").setValue(1.5);
+    sheet.getRange("D4").setValue(2);
+    sheet.getRange("C3").setValue(3);
+    const [ws] = (await savedNow()).worksheets;
+    expect([2, 3, 4].map((c) => ws.getColumn(c).style.fill)).toEqual([undefined, yellow, undefined]);
+    expect([3, 4].map((r) => ws.getRow(r).fill)).toEqual([undefined, yellow]);
+    expect(ws.getCell("C3").style).toMatchObject({ fill: yellow, numFmt: "0.00" });
+    expect(["C2", "B4", "D4"].map((at) => ws.getCell(at).fill)).toMatchObject([{ pattern: "none" }, yellow, yellow]);
+  });
 });

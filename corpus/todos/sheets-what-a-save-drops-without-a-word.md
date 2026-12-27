@@ -14,7 +14,7 @@ Promoted on 2026-12-27 to [task 55](../briefs/done/55-a-sheets-name-never-stops-
 59](../briefs/done/59-sheets-keeps-rotated-raised-and-double-underlined-text.md), [task
 60](../briefs/done/60-sheets-keeps-how-a-sheet-is-set-up-for-paper.md), [task
 61](../briefs/done/61-sheets-keeps-the-cell-looks-it-cannot-show.md), [task
-62](../briefs/todo/62-sheets-keeps-the-style-of-a-whole-column.md), [task
+62](../briefs/done/62-sheets-keeps-the-style-of-a-whole-column.md), [task
 63](../briefs/todo/63-sheets-keeps-print-areas-repeated-rows-and-page-breaks.md), [task
 64](../briefs/todo/64-sheets-keeps-a-sheets-lock-and-its-open-cells.md) and [task
 65](../briefs/blocked/65-the-sheets-warning-names-sparklines.md) (waits for its drawing).

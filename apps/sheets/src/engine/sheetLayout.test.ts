@@ -488,3 +488,141 @@ describe("a sheet's layout, saved", () => {
     expect(wb.worksheets.map((ws) => ws.state)).toEqual(["hidden", "hidden", "visible"]);
   });
 });
+
+describe("the style of a whole column or row", () => {
+  const YELLOW = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFF2CC" } } as const;
+  const RED = { type: "pattern", pattern: "solid", fgColor: { argb: "FFCC0000" } } as const;
+  const HATCHED = { type: "pattern", pattern: "lightUp", fgColor: { argb: "FF336699" } } as const;
+  const KILOS = '0.0" kg"';
+
+  // Column B is filled, C has a number format, D is hatched, and row 9 is filled and has no cells.
+  function styled(wb: ExcelJS.Workbook) {
+    const ws = wb.addWorksheet("S");
+    ws.getCell("B1").value = "filled too";
+    ws.getCell("B1").fill = YELLOW;
+    ws.getCell("B2").value = "plain";
+    ws.getCell("B3").value = "bold on white";
+    ws.getCell("B3").font = { name: "Calibri", size: 11, bold: true };
+    ws.getCell("A9").value = "only for the row";
+    ws.getColumn(2).style = { fill: YELLOW };
+    ws.getColumn(3).style = { numFmt: KILOS };
+    ws.getColumn(4).style = { fill: HATCHED };
+    ws.getRow(9).fill = RED;
+  }
+  const WITHOUT_CELL: Parts = { "xl/worksheets/sheet1.xml": (xml) => xml.replace(/<c r="A9".*?<\/c>/, "") };
+  const isPatterned = (fill?: ExcelJS.Fill) => fill?.type === "pattern" && fill.pattern !== "none";
+  const lookOf = (wb: ExcelJS.Workbook, at: string) => wb.worksheets[0].getCell(at).style;
+
+  it("is in the saved file, and the window's cells and its own columns look as before", async () => {
+    const { workbook, sheets } = await opened(styled, WITHOUT_CELL);
+    expect(sheets[0].columnData?.[1]).not.toHaveProperty("s");
+    expect(sheets[0].cellData?.[1]?.[1]?.s).not.toHaveProperty("bg");
+    const [ws] = (await savedFile(workbook)).worksheets;
+    expect([2, 3, 4].map((c) => ws.getColumn(c).style)).toMatchObject([
+      { fill: YELLOW },
+      { numFmt: KILOS },
+      { fill: HATCHED },
+    ]);
+    expect(ws.getColumn(1).style).toEqual({});
+    expect(ws.getRow(9).fill).toEqual(RED);
+  });
+
+  it("isn't on a cell that the file has without it: a plain one, a bold one, one that was filled itself", async () => {
+    const { workbook } = await opened(styled);
+    const filled = workbook.sheets["sheet-1"].cellData?.[0]?.[1]?.s as Record<string, unknown>;
+    delete filled.bg;
+    const wb = await savedFile(workbook);
+    expect(["B1", "B2", "B3"].map((at) => isPatterned(lookOf(wb, at).fill))).toEqual([false, false, false]);
+    expect(lookOf(wb, "B3").font?.bold).toBe(true);
+  });
+
+  it("isn't on an empty cell that the file has as a plain one", async () => {
+    const plain = (xml: string) => xml.replace("</row>", '</row><row r="5"><c r="B5"/></row>');
+    const only = (wb: ExcelJS.Workbook) => {
+      const ws = wb.addWorksheet("S");
+      ws.getCell("A1").value = 1;
+      ws.getColumn(2).style = { fill: YELLOW };
+    };
+    const { workbook } = await opened(only, { "xl/worksheets/sheet1.xml": plain });
+    const [ws] = (await savedFile(workbook)).worksheets;
+    expect(ws.findRow(5)?.findCell(2)).toBeDefined();
+    expect(isPatterned(ws.findRow(5)?.findCell(2)?.fill)).toBe(false);
+  });
+
+  it("is on a cell typed into it, the row's before the column's, under what the person gave the cell", async () => {
+    const { workbook } = await opened(styled);
+    const typed: IWorkbookData["sheets"][string]["cellData"] = {
+      3: { 1: { v: 1 }, 2: { v: 2.5 }, 3: { v: 3 } },
+      4: {
+        1: { v: 4, s: { bl: 1 } },
+        2: { v: 0.5, s: { n: { pattern: "0%" } } },
+        3: { v: 5, s: { bg: { rgb: "#CC0000" } } },
+      },
+      5: { 1: { p: { id: "d", documentStyle: {}, body: { dataStream: "two\rlines\r\n" } } } },
+      8: { 1: { v: 6 }, 2: { v: 7 } },
+    };
+    Object.assign(workbook.sheets["sheet-1"].cellData ?? {}, typed);
+    const wb = await savedFile(workbook);
+    expect(["B4", "C4", "D4"].map((at) => lookOf(wb, at))).toMatchObject([
+      { fill: YELLOW },
+      { numFmt: KILOS },
+      { fill: HATCHED },
+    ]);
+    expect(["B5", "C5", "D5"].map((at) => lookOf(wb, at))).toMatchObject([
+      { fill: YELLOW, font: { bold: true } },
+      { numFmt: "0%" },
+      { fill: RED },
+    ]);
+    expect(wb.worksheets[0].getCell("B6").value).toBe("two\nlines");
+    expect(["B9", "C9"].map((at) => lookOf(wb, at).fill)).toEqual([RED, RED]);
+    expect(lookOf(wb, "C9").numFmt).toBeUndefined();
+  });
+
+  it("is on the cells of a merge that the file didn't have, and not on one that it has plain", async () => {
+    const merged = (wb: ExcelJS.Workbook) => {
+      const ws = wb.addWorksheet("S");
+      ws.getCell("A1").value = 1;
+      ws.getCell("A2").value = 2;
+      ws.mergeCells("A1:B1");
+      ws.mergeCells("A2:B2");
+      ws.getColumn(2).style = { fill: YELLOW };
+    };
+    const absent = (xml: string) => xml.replace('<c r="B2"/>', "");
+    const { workbook } = await opened(merged, { "xl/worksheets/sheet1.xml": absent });
+    const [ws] = (await savedFile(workbook)).worksheets;
+    expect(["B1", "B2"].map((at) => isPatterned(ws.getCell(at).fill))).toEqual([false, true]);
+  });
+
+  it("is also that its cells are open in a locked sheet, for one typed later and not for one that the file has closed", async () => {
+    const { workbook } = await opened((wb) => {
+      const ws = wb.addWorksheet("S");
+      ws.getCell("B1").value = "closed";
+      ws.getColumn(2).style = { protection: { locked: false } };
+      ws.getRow(4).height = 20;
+      Object.assign(ws.getRow(4), { protection: { locked: false, hidden: true } });
+    });
+    Object.assign(workbook.sheets["sheet-1"].cellData ?? {}, { 1: { 1: { v: 1, s: { bl: 1 } } }, 3: { 0: { v: 2 } } });
+    const [ws] = (await savedFile(workbook)).worksheets;
+    expect(ws.getColumn(2).style.protection).toEqual({ locked: false, hidden: false });
+    expect(["B1", "B2", "A4"].map((at) => ws.getCell(at).protection)).toEqual([
+      undefined,
+      { locked: false, hidden: false },
+      { locked: false, hidden: true },
+    ]);
+  });
+
+  it("is read only as far as the sheet is shown", async () => {
+    const { workbook, sheets } = await opened((wb) => {
+      const ws = wb.addWorksheet("S");
+      ws.getCell("A1").value = 1;
+      for (let c = 1; c <= 60; c++) ws.getColumn(c).style = { fill: YELLOW };
+    });
+    expect(Object.keys(sheets[0].columnData ?? {})).toHaveLength(20);
+    expect((await savedFile(workbook)).worksheets[0].getColumn(21).style.fill).toBeUndefined();
+  });
+
+  it("is no mark on the cells of a sheet without one", async () => {
+    const { sheets } = await opened((wb) => void (wb.addWorksheet("S").getCell("A1").value = 1));
+    expect(sheets[0].cellData).toEqual({ 0: { 0: { v: 1 } } });
+  });
+});

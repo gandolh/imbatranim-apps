@@ -123,7 +123,8 @@ for a run in it. An angle changes its sign on the way: Excel counts upwards and 
 
 **What Univer has no word for** (2026-12-27, `engine/cellLook.ts`) sits inside the cell's style under the app's own key `own`: a
 patterned or graded fill, the places "fill", "centre across", "justify" and "distributed", an indent, shrinking, the reading
-order, the two accounting underlines, the kinds of line that Univer folds into others, a diagonal line. The window shows none.
+order, the two accounting underlines, the kinds of line that Univer folds into others, a diagonal line, "not locked" and "formula
+hidden". The window shows none.
 
 - **In the style and not in `custom`,** because Univer empties `custom` when somebody clears the cell, and in Excel the format
   stays then. "Clear format" takes it along.

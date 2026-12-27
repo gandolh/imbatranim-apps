@@ -1063,7 +1063,7 @@ code before it became a brief. Nothing was built.
   paper: landscape, paper, margins, scaling, headers and footers stay through a save in Sheets.
 - [Task 61](briefs/done/61-sheets-keeps-the-cell-looks-it-cannot-show.md), Sheets keeps the cell looks it cannot show:
   patterns, gradients, indents, centring across cells and the finer lines of a cell stay through a save in Sheets.
-- [Task 62](briefs/todo/62-sheets-keeps-the-style-of-a-whole-column.md), Sheets keeps the style of a whole column or
+- [Task 62](briefs/done/62-sheets-keeps-the-style-of-a-whole-column.md), Sheets keeps the style of a whole column or
   row: the style of a whole column or row stays through a save in Sheets, and a cell typed into it takes it on.
 - [Task 63](briefs/todo/63-sheets-keeps-print-areas-repeated-rows-and-page-breaks.md), Sheets keeps print areas,
   repeated rows and page breaks: a sheet's print area, the rows and columns repeated on each page and the page breaks
@@ -1104,3 +1104,7 @@ Landscape, paper, margins, scaling, printed gridlines, headers and footers stay 
 ## [2026-12-27] done | Task 61: Sheets keeps the cell looks it cannot show
 
 Patterned and graded fills, indents, centring across cells, shrinking text, reading order, accounting underlines, diagonal lines and the finer kinds of line stay through a save in Sheets. The window still doesn't show them. See [the brief](briefs/done/61-sheets-keeps-the-cell-looks-it-cannot-show.md).
+
+## [2026-12-27] done | Task 62: Sheets keeps the style of a whole column or row
+
+The style of a whole column or row (a fill, a number format, "not locked") stays through a save in Sheets, and a cell typed into it later has it in the saved file. The window looks as before. See [the brief](briefs/done/62-sheets-keeps-the-style-of-a-whole-column.md).

@@ -1,5 +1,5 @@
 import type ExcelJS from "exceljs";
-import type { IColumnData, IFreeze, IRange, IRowData, IWorksheetData } from "@univerjs/presets";
+import type { IColumnData, IFreeze, IRange, IRowData, IStyleData, IWorksheetData } from "@univerjs/presets";
 import { hexToArgb, type Palette } from "./palette";
 import type { CollapsedMarks } from "./xlsxScan";
 
@@ -70,17 +70,33 @@ function readMarks(ws: ExcelJS.Worksheet, ownRowHeight: boolean): SheetMarks | u
 
 type InXml = { ownRowHeight: boolean; collapsed?: CollapsedMarks };
 
-function readGroup(item: { outlineLevel?: number } | undefined, isCollapsed: boolean | undefined) {
+export type StyleOf = (excel: Partial<ExcelJS.Style>) => IStyleData | undefined;
+
+type Line = { outlineLevel?: number; style?: Partial<ExcelJS.Style> };
+
+// Univer has a style for a row and a column too, and would paint the cells that the file has plain.
+function readLine(item: Line | undefined, isCollapsed: boolean | undefined, styleOf: StyleOf) {
   const { outlineLevel = 0 } = item ?? {};
-  if (!outlineLevel && !isCollapsed) return undefined;
-  return { custom: { ...(outlineLevel && { outlineLevel }), ...(isCollapsed && { collapsed: true }) } };
+  const style = item?.style && styleOf(item.style);
+  if (!outlineLevel && !isCollapsed && !style) return undefined;
+  const marks = {
+    ...(outlineLevel && { outlineLevel }),
+    ...(isCollapsed && { collapsed: true }),
+    ...(style && { style }),
+  };
+  return { custom: marks };
+}
+
+export function lineStyle({ rowData, columnData }: Partial<IWorksheetData>, row: number, column: number) {
+  const style: unknown = rowData?.[row]?.custom?.style ?? columnData?.[column]?.custom?.style;
+  return style as IStyleData | undefined;
 }
 
 export function readLayout(
   ws: ExcelJS.Worksheet,
   { rowCount, columnCount }: { rowCount: number; columnCount: number },
   { ownRowHeight, collapsed }: InXml,
-  palette: Palette,
+  { palette, styleOf }: { palette: Palette; styleOf: StyleOf },
 ): Partial<IWorksheetData> {
   // A group that ends with the sheet's last column has its mark on the one after it, and so has one of rows.
   const pastLast = (last: number, marks?: ReadonlySet<number>) => (marks?.has(last) ? last + 1 : last);
@@ -92,19 +108,19 @@ export function readLayout(
     columnData[c] = {
       ...(width && { w: Math.round(width * PIXELS_PER_CHARACTER) }),
       ...(column?.hidden && { hd: 1 }),
-      ...readGroup(column, collapsed?.columns.has(c)),
+      ...readLine(column, collapsed?.columns.has(c), styleOf),
     };
   }
 
   const rowData: Record<number, Partial<IRowData>> = {};
   for (let r = 0; r < Math.min(pastLast(rowCount, collapsed?.rows), ws.rowCount); r++) {
     const row = ws.findRow(r + 1);
-    const group = readGroup(row, collapsed?.rows.has(r));
-    if (!row?.height && !row?.hidden && !group) continue;
+    const marks = readLine(row, collapsed?.rows.has(r), styleOf);
+    if (!row?.height && !row?.hidden && !marks) continue;
     rowData[r] = {
       ...(row?.height && { h: row.height * PIXELS_PER_POINT, ia: 0 }),
       ...(row?.hidden && { hd: 1 }),
-      ...group,
+      ...marks,
     };
   }
 
@@ -193,7 +209,11 @@ export function forgetVeryHidden({ custom }: Partial<IWorksheetData>): void {
   delete custom?.veryHidden;
 }
 
-export function writeLayout(ws: ExcelJS.Worksheet, sheet: Partial<IWorksheetData>): void {
+export function writeLayout(
+  ws: ExcelJS.Worksheet,
+  sheet: Partial<IWorksheetData>,
+  excelStyleOf: (style: IStyleData) => Partial<ExcelJS.Style>,
+): void {
   const { ownRowHeight, summaryBelow = true, summaryRight = true, view }: SheetMarks = sheet.custom ?? {};
   const columns = (sheet.columnData ?? {}) as Record<string, Partial<IColumnData>>;
   const closedColumns = besideClosed(columns, summaryRight);
@@ -202,6 +222,8 @@ export function writeLayout(ws: ExcelJS.Worksheet, sheet: Partial<IWorksheetData
     if (columnData.w) column.width = toExcelWidth(columnData.w);
     if (columnData.hd) column.hidden = true;
     if (outlineLevel(columnData)) column.outlineLevel = outlineLevel(columnData);
+    // As one object: ExcelJS gives each part that is set by itself to every cell of the column.
+    if (columnData.custom?.style) column.style = excelStyleOf(columnData.custom.style as IStyleData);
     setCollapsed(column, closedColumns.has(c));
   }
   const rows = (sheet.rowData ?? {}) as Record<string, Partial<IRowData>>;
@@ -211,12 +233,14 @@ export function writeLayout(ws: ExcelJS.Worksheet, sheet: Partial<IWorksheetData
     const { h = defaultHeight, ia, hd } = rowData;
     const level = outlineLevel(rowData);
     const isBesideClosed = closedRows.has(r);
-    if (ia !== 0 && !hd && !level && !isBesideClosed) continue;
+    const style = rowData.custom?.style as IStyleData | undefined;
+    if (ia !== 0 && !hd && !level && !isBesideClosed && !style) continue;
     const row = ws.getRow(Number(r) + 1);
     const excelJsLeavesItOut = !row.hasValues;
     if (ia === 0 || excelJsLeavesItOut) row.height = h / PIXELS_PER_POINT;
     if (hd) row.hidden = true;
     if (level) row.outlineLevel = level;
+    if (style) Object.assign(row, { style: excelStyleOf(style) });
     setCollapsed(row, isBesideClosed);
   }
   ws.properties.outlineLevelRow = levelsOf(Object.values(rows));

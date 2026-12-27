@@ -1,5 +1,5 @@
 ---
-summary: The layout that Sheets keeps through a save (split from sheets-save.md on 2026-12-27) - widths, heights, merges, frozen panes, tab colours, gridlines, the file's zoom, hidden rows, columns and sheets, groups and the mark beside a closed one, a sheet's own default height - and the table of what sits in Univer's `custom` fields. Read before changing `engine/sheetLayout.ts` or adding a `custom` field.
+summary: The layout that Sheets keeps through a save (split from sheets-save.md on 2026-12-27) - widths, heights, merges, frozen panes, tab colours, gridlines, the file's zoom, hidden rows, columns and sheets, groups and the mark beside a closed one, a sheet's own default height, the style of a whole column or row - and the table of what sits in Univer's `custom` fields. Read before changing `engine/sheetLayout.ts` or adding a `custom` field.
 updated: 2026-12-27
 ---
 
@@ -40,6 +40,7 @@ columns, merges and frozen panes; `xlsxMapping.ts` hides the sheets
 | the workbook | `about` | its author, title and the rest, see [sheets-save.md](sheets-save.md) |
 | a row, a column | `outlineLevel` | its level in a group, 1 to 7 |
 | a row, a column | `collapsed` | the group beside it is closed |
+| a row, a column | `style` | the file's style for all of it, in the form of a cell's |
 | a sheet | `ownRowHeight` | `defaultRowHeight` is the file's own |
 | a sheet | `veryHidden` | hidden by a macro's author, not in Excel's list |
 | a sheet | `summaryBelow`, `summaryRight` | `false` when a group's summary is on the other side |
@@ -70,6 +71,17 @@ A cell's `ref` is Univer's own field, see the array formula in [sheets-save.md](
   the side that `summaryBelow` and `summaryRight` say, up to the first one whose
   level isn't deeper than the marked one's. The mark right after the sheet's last
   row or column is kept too, though the window doesn't show that one.
+
+**The style of a whole column or row** (2026-12-27) isn't given to Univer as the column's own, which would paint the cells that
+the file has plain. The window doesn't show it.
+
+- On saving, a cell takes the look of its row, else of its column, under its own look. `engine/styledLines.ts` marks each cell
+  that the file has in such a column or row with `plain` under the app's own key (see [sheets-save.md](sheets-save.md)), and a
+  marked one takes nothing. Sheets without a styled column or row get no marks.
+- ExcelJS drops an empty cell without a style, which the file has there so that it is plain. Those are read from the sheet's part,
+  and saved with a style that says nothing.
+- ExcelJS takes a column's style as one object. Its fill or font set by itself goes to every cell of the column.
+- Only what is inside the shown size is read. A file often formats all 16,384 columns.
 
 Not kept: "hide all unused rows" (`zeroHeight`), which ExcelJS can't write. The
 warning on opening names it as "hidden unused rows", after the filters. A sheet
