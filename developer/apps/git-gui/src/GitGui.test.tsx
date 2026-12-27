@@ -95,6 +95,13 @@ function type(field: HTMLInputElement | HTMLTextAreaElement, text: string) {
   });
 }
 
+async function openRecent(path: string) {
+  const button = [...document.querySelectorAll("button")].find((b) => b.textContent === `${path}home`);
+  if (!button) throw new Error(`"${path}" isn't in the list`);
+  act(() => button.click());
+  await settle();
+}
+
 async function selectFile(nth = 0) {
   const rows = [...document.querySelectorAll("li button")].filter((b) => b.textContent?.includes("sub/f"));
   act(() => (rows[nth] as HTMLElement).click());
@@ -199,7 +206,22 @@ describe("a folder inside a repository", () => {
     expect(document.querySelector('[role="combobox"]')?.textContent).toContain("bare");
     expect(fake.recents).toEqual(["home:proj/sub"]);
     expect(JSON.parse(fake.appData.get("state:recents.json") ?? "null")).toEqual({
-      repos: [{ root: "home", path: "proj/sub" }],
+      repos: [{ root: "home", path: "proj/sub", top: "proj" }],
+    });
+  });
+
+  it("opens from the recent repositories on a branch that doesn't have the folder, and stays first there", async () => {
+    const { fake, container } = await open("proj/sub", { folders: ["other", "proj", "proj/sub"], top: "proj" });
+    await switchTo("bare");
+    await pressLabelled("Close repository");
+    await openRecent("proj/sub");
+    expect(container.textContent).not.toContain("not found");
+    expect(container.textContent).toContain("proj/sub");
+    expect(container.textContent).toContain("Changes (1)");
+    expect(document.querySelector('[role="combobox"]')?.textContent).toContain("bare");
+    expect(fake.recents).toContain("home:proj/sub");
+    expect(JSON.parse(fake.appData.get("state:recents.json") ?? "null")).toEqual({
+      repos: [{ root: "home", path: "proj/sub", top: "proj" }],
     });
   });
 
@@ -695,6 +717,150 @@ describe("a diff that comes after another file was picked", () => {
     await press("Stage hunk");
     await git.answer(DIFF, diffOf("staged"));
     expect(page()).toContain("staged line");
+  });
+});
+
+describe("a recent folder of a repository whose top is known", () => {
+  const FOLDER = { root: "home", path: "proj/sub" };
+  const OTHER = { root: "home", path: "other" };
+  const GONE = { status: 404, message: "no such folder" };
+  const FAILED = { status: 500, message: "went wrong" };
+  const REFUSED = { status: 403, message: "not given" };
+  let fake: FakeSystem;
+  let git: ReturnType<typeof namedRepositories>;
+
+  const start = async (repos: object[], ...holds: string[]) => {
+    fake = createFakeSystem({ appId: "git-gui", appData: { "state:recents.json": JSON.stringify({ repos }) } });
+    fake.recents.push("home:other", "home:proj/sub");
+    git = namedRepositories(fake);
+    holds.map((name) => `GET /git/status ${name}`).forEach(git.hold);
+    renderWithSystem(<GitGui windowId="window-1" />, fencedSystem(fake.system, "git-gui"));
+    await settle();
+  };
+  const page = () => document.body.textContent ?? "";
+  const answer = (name: string, given?: Answer) => git.answer(`GET /git/status ${name}`, given);
+  const asked = () => git.calls.filter((call) => call.startsWith("GET /git/status")).map((call) => call.split(" ")[2]);
+  const list = () => (JSON.parse(fake.appData.get("state:recents.json") ?? "null") as { repos: unknown }).repos;
+  const isPressable = (label: string) =>
+    !(document.querySelector(`[aria-label="${label}"]`) as HTMLButtonElement).disabled;
+  const named = (top: string) => ({ data: { top, entries: [] } });
+
+  it("is asked for at the top when it isn't there, without a word until the top answers", async () => {
+    await start([OTHER, { ...FOLDER, top: "proj" }], "proj/sub", "proj");
+    await openRecent("proj/sub");
+    expect(asked()).toEqual(["proj/sub"]);
+    await answer("proj/sub", GONE);
+    expect(asked()).toEqual(["proj/sub", "proj"]);
+    expect(page()).not.toContain("no such folder");
+    expect(isPressable("New branch")).toBe(false);
+    expect(list()).toEqual([OTHER, { ...FOLDER, top: "proj" }]);
+
+    await answer("proj", named("proj"));
+    expect(page()).toContain("proj/sub");
+    expect(page()).toContain("proj-main");
+    expect(page()).not.toContain("no such folder");
+    expect(isPressable("New branch")).toBe(true);
+    expect(list()).toEqual([{ ...FOLDER, top: "proj" }, OTHER]);
+    git.calls.length = 0;
+    git.hold("GET /git/status proj");
+    await pressLabelled("Refresh");
+    expect(asked()).toEqual(["proj"]);
+  });
+
+  it("can have the root itself as its top", async () => {
+    await start([{ ...FOLDER, top: "" }], "proj/sub", "");
+    await openRecent("proj/sub");
+    await answer("proj/sub", GONE);
+    await answer("", named(""));
+    expect(page()).not.toContain("no such folder");
+    expect(list()).toEqual([{ ...FOLDER, top: "" }]);
+  });
+
+  it.each([
+    ["goes when the top isn't there either", { ...GONE, message: "no such top" }, false],
+    ["stays when the top is refused", REFUSED, true],
+    ["stays when the question at the top fails", FAILED, true],
+  ])("%s, with the first answer's message", async (_what, given, stays) => {
+    await start([OTHER, { ...FOLDER, top: "proj" }], "proj/sub", "proj");
+    await openRecent("proj/sub");
+    await answer("proj/sub", GONE);
+    await answer("proj", given);
+    expect(page()).toContain("no such folder");
+    expect(page()).not.toContain(given.message);
+    expect(isPressable("New branch")).toBe(true);
+    expect(list()).toEqual(stays ? [OTHER, { ...FOLDER, top: "proj" }] : [OTHER]);
+    expect(fake.recents).toEqual(stays ? ["home:other", "home:proj/sub"] : ["home:other"]);
+  });
+
+  it.each([
+    ["goes when the folder is refused", REFUSED, false],
+    ["stays when the question for the folder fails", FAILED, true],
+  ])("%s, and the top isn't asked", async (_what, given, stays) => {
+    await start([OTHER, { ...FOLDER, top: "proj" }], "proj/sub");
+    await openRecent("proj/sub");
+    await answer("proj/sub", given);
+    expect(asked()).toEqual(["proj/sub"]);
+    expect(page()).toContain(given.message);
+    expect(list()).toEqual(stays ? [OTHER, { ...FOLDER, top: "proj" }] : [OTHER]);
+  });
+
+  it("loses its top when it has become a repository of its own", async () => {
+    await start([{ ...FOLDER, top: "proj" }], "proj/sub");
+    await openRecent("proj/sub");
+    await answer("proj/sub", named("proj/sub"));
+    expect(asked()).toEqual(["proj/sub"]);
+    expect(list()).toEqual([FOLDER]);
+  });
+
+  it("without a known top goes as before, and gets one when it opens", async () => {
+    await start([FOLDER, OTHER], "proj/sub", "other");
+    const before = fake.appData.get("state:recents.json");
+    expect(page()).toContain("proj/sub");
+    expect(before).toBe('{"repos":[{"root":"home","path":"proj/sub"},{"root":"home","path":"other"}]}');
+    await openRecent("other");
+    await answer("other", named("the/top"));
+    expect(list()).toEqual([{ ...OTHER, top: "the/top" }, FOLDER]);
+    await pressLabelled("Close repository");
+    await openRecent("proj/sub");
+    await answer("proj/sub", GONE);
+    expect(asked()).toEqual(["other", "proj/sub"]);
+    expect(page()).toContain("no such folder");
+    expect(list()).toEqual([{ ...OTHER, top: "the/top" }]);
+  });
+
+  it.each([
+    ["with its lists", named("proj"), [{ ...FOLDER, top: "proj" }, OTHER]],
+    ["as not found", GONE, [OTHER]],
+    ["with a failure", FAILED, [OTHER, { ...FOLDER, top: "proj" }]],
+  ])("leaves another repository alone that was opened before the top answered %s", async (_how, given, after) => {
+    await start([OTHER, { ...FOLDER, top: "proj" }], "proj/sub", "proj", "second");
+    await openRecent("proj/sub");
+    await answer("proj/sub", GONE);
+    act(() => fake.deliverIntent({ root: "home", openPath: "second" }));
+    await settle();
+    await answer("proj", given);
+    expect(isPressable("New branch")).toBe(false);
+    expect(list()).toEqual(after);
+    await answer("second");
+    expect(page()).toContain("second.txt");
+    expect(page()).toContain("second-main");
+    expect(page()).not.toContain("proj");
+    expect(page()).not.toContain(GONE.message);
+    expect(isPressable("New branch")).toBe(true);
+  });
+
+  it("doesn't take the turn of another repository that was opened before the folder answered", async () => {
+    await start([{ ...FOLDER, top: "proj" }], "proj/sub", "proj", "second");
+    await openRecent("proj/sub");
+    act(() => fake.deliverIntent({ root: "home", openPath: "second" }));
+    await settle();
+    await answer("proj/sub", GONE);
+    await answer("second");
+    expect(page()).toContain("second.txt");
+    expect(isPressable("New branch")).toBe(true);
+    await answer("proj", GONE);
+    expect(page()).toContain("second.txt");
+    expect(page()).not.toContain(GONE.message);
   });
 });
 

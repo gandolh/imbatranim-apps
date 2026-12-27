@@ -56,9 +56,11 @@ type Selection = { path: string; staged: boolean } | null;
 type RightTab = "diff" | "history";
 type PhoneView = "list" | "detail";
 type Shown = { repo: RecentRepo | null; load: number };
+type LoadResult = { ok: true; top?: string } | { ok: false; isGone: boolean };
 
 const isSameRepo = (a: RecentRepo | null, b: RecentRepo | null) => a?.root === b?.root && a?.path === b?.path;
 const isSameFile = (a: Selection, b: Selection) => a?.path === b?.path && a?.staged === b?.staged;
+const statusOf = (err: unknown) => (err as { response?: { status?: number } }).response?.status;
 
 export function GitGui({ windowId: _windowId }: { windowId: string }) {
   const system = useSystem();
@@ -121,20 +123,30 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
   }, [selection]);
 
   const reload = useCallback(
-    async (asked: OpenRepo): Promise<{ ok: true } | { ok: false; status?: number }> => {
-      const path = gitPath(asked);
-      const load = ++shown.current.load;
-      setBusy(true);
-      setError(null);
-      try {
-        const [status, log, branchState, stashState] = await Promise.all([
+    async (asked: OpenRepo, knownTop?: string): Promise<LoadResult> => {
+      const ask = (path: string) =>
+        Promise.all([
           fetchStatus(system.http, asked.root, path),
           fetchLog(system.http, asked.root, path),
           fetchBranches(system.http, asked.root, path),
           fetchStashes(system.http, asked.root, path),
         ]);
-        if (!isOpen(asked, load)) return { ok: true };
+      let isGone = false;
+      const load = ++shown.current.load;
+      setBusy(true);
+      setError(null);
+      try {
+        const [status, log, branchState, stashState] = await ask(gitPath(asked)).catch((err: unknown) => {
+          isGone = statusOf(err) === 403 || statusOf(err) === 404;
+          if (knownTop === undefined || statusOf(err) !== 404) throw err;
+          // The branch may lack the folder. If the top doesn't answer either, the first answer is the one shown.
+          return ask(knownTop).catch((topErr: unknown) => {
+            isGone = statusOf(topErr) === 404;
+            throw err;
+          });
+        });
         const { top } = status;
+        if (!isOpen(asked, load)) return { ok: true, top };
         setRepo((open) => (open && open.top !== top ? { ...open, top } : open));
         setEntries(status.entries);
         setCommits(log.commits);
@@ -142,9 +154,9 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
         setListsOf(asked);
         setStashes(stashState.stashes);
         setChecked(new Set());
-        return { ok: true };
+        return { ok: true, top };
       } catch (err) {
-        const failed = { ok: false, status: (err as { response?: { status?: number } }).response?.status } as const;
+        const failed = { ok: false, isGone } as const;
         if (!isOpen(asked, load)) return failed;
         setError(errorMessage(err, "Could not open repository"));
         setEntries([]);
@@ -160,19 +172,19 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
   );
 
   const openRepo = useCallback(
-    (r: string, p: string, fromList = false) => {
+    (r: string, p: string, recent?: RecentRepo) => {
       const repo = { root: r, path: p };
       shown.current.repo = repo;
       setRepo(repo);
       setSelection(null);
       setDiff("");
-      void reload(repo).then((result) => {
+      void reload(repo, recent?.top).then((result) => {
         if (result.ok) {
           system.fs.recordRecent(r, p);
-          changeRecents((repos) => remembered(repos, repo));
+          changeRecents((repos) => remembered(repos, { ...repo, top: result.top }));
           return;
         }
-        if (fromList && (result.status === 403 || result.status === 404)) forget(repo);
+        if (recent && result.isGone) forget(repo);
       });
     },
     [reload, changeRecents, forget, system],
@@ -447,7 +459,7 @@ export function GitGui({ windowId: _windowId }: { windowId: string }) {
           <p className="font-ui text-control text-center">Open a repository to see its status, branches and history.</p>
           <RecentRepos
             repos={recents}
-            onOpen={(r) => void system.fs.reopenRecent(r.root, r.path).then(() => openRepo(r.root, r.path, true))}
+            onOpen={(r) => void system.fs.reopenRecent(r.root, r.path).then(() => openRepo(r.root, r.path, r))}
             onForget={forget}
           />
         </div>

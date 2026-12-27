@@ -10,6 +10,24 @@ describe("Git GUI's recent repositories", () => {
     expect(readRepos('{"repos":"a"}')).toEqual([]);
   });
 
+  it("reads a repository's top beside the folder, and passes over one that isn't words", () => {
+    const written = '{"repos":[{"root":"home","path":"a/b","top":"a"},{"root":"home","path":"c","top":""}]}';
+    expect(readRepos(written)).toEqual([
+      { root: "home", path: "a/b", top: "a" },
+      { root: "home", path: "c", top: "" },
+    ]);
+    expect(readRepos('{"repos":[{"root":"home","path":"a","top":1}]}')).toEqual([repo("a")]);
+  });
+
+  it("keeps the top beside a folder inside the repository only", () => {
+    expect(remembered([], { ...repo("a/b"), top: "a" })).toEqual([{ root: "home", path: "a/b", top: "a" }]);
+    expect(remembered([], { ...repo("a"), top: "" })).toEqual([{ root: "home", path: "a", top: "" }]);
+    expect(JSON.stringify(remembered([], { ...repo("a"), top: "a" }))).toBe('[{"root":"home","path":"a"}]');
+    expect(JSON.stringify(remembered([], { ...repo("a"), top: undefined }))).toBe('[{"root":"home","path":"a"}]');
+    expect(remembered([{ ...repo("a/b"), top: "a" }], repo("a/b"))).toEqual([repo("a/b")]);
+    expect(forgotten([{ ...repo("a/b"), top: "a" }], repo("a/b"))).toEqual([]);
+  });
+
   it("puts an opened repository first, once, and keeps the list short", () => {
     const many = Array.from({ length: MAX_RECENT_REPOS }, (_, i) => repo(`r${i}`));
     const next = remembered(many, repo("r5"));

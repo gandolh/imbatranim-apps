@@ -35,5 +35,6 @@ export type BranchesResponse = {
 
 export type StashEntry = { index: number; label: string };
 export type StashListResponse = { stashes: StashEntry[] };
-export type RecentRepo = { root: string; path: string };
-export type OpenRepo = RecentRepo & { top?: string };
+// `top` is the top folder of the repository that `path` is in, once git has named one.
+export type RecentRepo = { root: string; path: string; top?: string };
+export type OpenRepo = RecentRepo;

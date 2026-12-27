@@ -66,3 +66,29 @@ All settled. None is open.
 - A list file without the new field opens, and is byte for byte the same until a repository is opened.
 - Another repository opened while the second question is under way isn't changed by its answer.
 - `npm run check` exits 0. A walk in the OS is part of the next one after a deploy: say so.
+
+## Outcome
+
+Built 2026-12-27, in the commit whose subject ends in (brief 66).
+
+- **The list.** An entry of `recents.json` has an optional `top`, which `remembered` in `developer/apps/git-gui/src/recents.ts`
+  writes only when git named one and it isn't the folder itself. An empty `top` is the root. One that isn't text is passed over.
+- **The second question** is inside `reload` in `developer/apps/git-gui/src/GitGui.tsx`, under the same turn as the first, so it
+  can't take the window from a repository that was opened meanwhile. Until it is answered the window is busy and has no message.
+- **When the entry goes:** the folder is refused (403), as before; it isn't found and has no known top, as before; or neither the
+  folder nor the top is found. In every other case it stays. The message is always the first answer's.
+- **A folder that became a repository of its own** is asked first and answers, and its entry loses the top.
+- **A folder left before the top answered** is still settled in the list: it moves to the front when the top answers, and goes when
+  the top isn't found. The repository now open isn't touched.
+- **Refresh after a failed second question** asks for the folder only, as an open window without a known top does.
+
+**Tests.** 14 new ones in `GitGui.test.tsx` and two in `recents.test.ts`, against the stand-in for git's answers. 13 of them failed
+on the code before, and so did the one assertion that compares the whole list file, which has the new field. The other three hold
+what stays: a refused folder, a failed question, and a folder that is its own repository. No other test changed. Twenty rules
+were broken one at a time, and each was caught.
+
+**Checks run:** the full `npm run check`, once for tasks 65 and 66, after the last change of the code: exit 0, 1609 tests passed and 3
+skipped, none of them of these tasks.
+**Checks skipped:** a run against the system's own git service, and a walk in the OS: that is part of the next one after a deploy,
+with the open point in [the todo](../../todos/git-what-the-compare-brief-left.md) on who the fix reaches.
+**Owner steps:** the apps' release, then the OS's next pin.

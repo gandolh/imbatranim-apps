@@ -20,7 +20,7 @@ export function readRepos(content: string): RecentRepo[] {
   if (!Array.isArray(repos)) return [];
   return repos
     .filter((r: Partial<RecentRepo>): r is RecentRepo => typeof r?.root === "string" && typeof r.path === "string")
-    .map((r) => ({ root: r.root, path: r.path }))
+    .map(({ root, path, top }) => ({ root, path, ...(typeof top === "string" && { top }) }))
     .slice(0, MAX_RECENT_REPOS);
 }
 
@@ -45,7 +45,9 @@ export const recentsStore = createDataStore<RecentRepo[]>(recentsFiles);
 const same = (a: RecentRepo, b: RecentRepo) => a.root === b.root && a.path === b.path;
 
 export function remembered(repos: RecentRepo[], repo: RecentRepo): RecentRepo[] {
-  return [repo, ...repos.filter((r) => !same(r, repo))].slice(0, MAX_RECENT_REPOS);
+  const { root, path, top } = repo;
+  const entry = { root, path, ...(top !== undefined && top !== path && { top }) };
+  return [entry, ...repos.filter((r) => !same(r, repo))].slice(0, MAX_RECENT_REPOS);
 }
 
 export function forgotten(repos: RecentRepo[], repo: RecentRepo): RecentRepo[] {

@@ -1073,7 +1073,7 @@ code before it became a brief. Nothing was built.
   what its lock allows.
 - [Task 65](briefs/done/65-the-sheets-warning-names-sparklines.md), waits for its drawing, The Sheets warning names
   sparklines: the bar over the grid names sparklines, which a save in Sheets drops.
-- [Task 66](briefs/todo/66-git-guis-recents-keep-a-folder-missing-on-one-branch.md), Git GUI's recents keep a folder
+- [Task 66](briefs/done/66-git-guis-recents-keep-a-folder-missing-on-one-branch.md), Git GUI's recents keep a folder
   that one branch doesn't have: a repository reopened from Git GUI's recents opens on a branch that doesn't have its
   folder, and stays in the list.
 
@@ -1126,3 +1126,7 @@ single kind whose word is a plural, such as charts or sparklines. The pictures, 
 ## [2026-12-27] done | Task 65: The Sheets warning names sparklines
 
 A workbook with sparklines says on opening that a save in Sheets will lose them; before, the save took them out without a word. The sentence now says "lose them" for any single kind whose word is a plural, also for charts alone. See [the brief](briefs/done/65-the-sheets-warning-names-sparklines.md).
+
+## [2026-12-27] done | Task 66: Git GUI's recents keep a folder that one branch doesn't have
+
+A folder inside a repository stays in Git GUI's recent repositories, and opens from there, while a branch without it is checked out. The list keeps the repository's top beside such a folder. The walk in the OS after a deploy is still open in [the todo](todos/git-what-the-compare-brief-left.md). See [the brief](briefs/done/66-git-guis-recents-keep-a-folder-missing-on-one-branch.md).
