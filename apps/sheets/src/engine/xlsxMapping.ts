@@ -8,12 +8,13 @@ import type {
   IWorksheetData,
 } from "@univerjs/presets";
 import { cellValue, hasLines, resolveStyle, textRuns, toDocument, univerValue } from "./cellText";
-import { inReportOrder, inspectXlsx, type LossyFeature } from "./xlsxScan";
+import { inReportOrder, inspectXlsx, type LossyFeature, type SetForPaper } from "./xlsxScan";
 import { parseRange, rangeName, SheetExtents } from "./extent";
 import { fromExcelNames, toExcelNames } from "./functionNames";
 import { attachLinks, writeLinks, type CellLink, type LinkedCell } from "./links";
 import { hexToArgb, readPalette, type Palette, type PaletteColor } from "./palette";
 import { Merges, readLayout, sheetState, writeLayout } from "./sheetLayout";
+import type { Elements } from "./sheetElements";
 import { renameInFormula, renameInLink, sheetNames } from "./sheetNames";
 
 export type ParseResult = {
@@ -303,7 +304,9 @@ export async function parse(bytes: ArrayBuffer): Promise<ParseResult> {
   for (const [id, ws] of worksheets) {
     const size = extents.size(ws.name);
     const inXml = { ownRowHeight: inspected.ownRowHeights.has(ws.name), collapsed: inspected.collapsed.get(ws.name) };
-    Object.assign(sheets[id], size, readLayout(ws, size, inXml, palette));
+    const layout = readLayout(ws, size, inXml, palette);
+    const forPaper = inspected.forPaper.get(ws.name);
+    Object.assign(sheets[id], size, layout, forPaper && { custom: { ...layout.custom, ...forPaper } });
   }
   const [first] = sheetOrder;
   if (first && sheetOrder.every((id) => sheets[id].hidden)) sheets[first].hidden = 0;
@@ -426,6 +429,7 @@ export async function serialize(snapshot: IWorkbookData): Promise<ArrayBuffer> {
   const wb = new ExcelJSLib.Workbook();
   writeAbout(wb, snapshot.custom?.about as About | undefined);
   const links = new Map<string, LinkedCell[]>();
+  const elements = new Map<string, Elements>();
   const sheetIds = snapshot.sheetOrder.filter((id) => snapshot.sheets[id]);
   const { names, renamed } = sheetNames(sheetIds.map((id) => snapshot.sheets[id].name || id));
 
@@ -469,6 +473,9 @@ export async function serialize(snapshot: IWorkbookData): Promise<ArrayBuffer> {
     }
     if (linkedCells.length > 0) links.set(ws.name, linkedCells);
     writeLayout(ws, sd);
+    const { paper, fitToPage }: SetForPaper = sd.custom ?? {};
+    if (fitToPage) ws.pageSetup.fitToPage = true;
+    if (paper || fitToPage) elements.set(ws.name, { ...paper });
   }
   const activeTab = wb.worksheets.findIndex((ws) => ws.state === "visible");
   if (activeTab > 0) {
@@ -476,5 +483,5 @@ export async function serialize(snapshot: IWorkbookData): Promise<ArrayBuffer> {
   }
 
   const written: ArrayBuffer | Uint8Array = await wb.xlsx.writeBuffer();
-  return writeLinks(written instanceof ArrayBuffer ? written : new Uint8Array(written).buffer, links);
+  return writeLinks(written instanceof ArrayBuffer ? written : new Uint8Array(written).buffer, links, elements);
 }

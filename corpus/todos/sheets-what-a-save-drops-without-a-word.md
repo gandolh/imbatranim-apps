@@ -12,7 +12,7 @@ Promoted on 2026-12-27 to [task 55](../briefs/done/55-a-sheets-name-never-stops-
 57](../briefs/done/57-the-mark-beside-a-closed-group-stays.md), [task
 58](../briefs/done/58-sheets-keeps-a-tabs-colour-and-hidden-gridlines.md), [task
 59](../briefs/done/59-sheets-keeps-rotated-raised-and-double-underlined-text.md), [task
-60](../briefs/todo/60-sheets-keeps-how-a-sheet-is-set-up-for-paper.md), [task
+60](../briefs/done/60-sheets-keeps-how-a-sheet-is-set-up-for-paper.md), [task
 61](../briefs/todo/61-sheets-keeps-the-cell-looks-it-cannot-show.md), [task
 62](../briefs/todo/62-sheets-keeps-the-style-of-a-whole-column.md), [task
 63](../briefs/todo/63-sheets-keeps-print-areas-repeated-rows-and-page-breaks.md), [task

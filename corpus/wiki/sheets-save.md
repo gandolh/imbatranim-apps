@@ -1,5 +1,5 @@
 ---
-summary: What Sheets keeps through a save, and where (split from sheets-app.md on 2026-12-25). The cell forms Univer's snapshot has and both writers must read (shared formulas, documents, truth values, errors), how an array formula keeps its range and values, how a single result is repeated over a fixed range, cells with a link, colours, turned and raised text, the prefix Excel stores its newer functions with, the names of sheets, and what a workbook says about itself. The layout and the table of Univer's `custom` fields are in sheets-layout.md. Read before changing the xlsx or CSV reader, the writer or `snapshot()`.
+summary: What Sheets keeps through a save, and where (split from sheets-app.md on 2026-12-25). The cell forms Univer's snapshot has and both writers must read (shared formulas, documents, truth values, errors), how an array formula keeps its range and values, how a single result is repeated over a fixed range, cells with a link, colours, turned and raised text, the prefix Excel stores its newer functions with, the names of sheets, what a workbook says about itself, and how a sheet is set up for paper. The layout and the table of Univer's `custom` fields are in sheets-layout.md. Read before changing the xlsx or CSV reader, the writer or `snapshot()`.
 updated: 2026-12-27
 ---
 
@@ -153,3 +153,19 @@ Its author, title, subject, keywords, comment, category, status, language, compa
 the workbook's own `custom` field as `about` (2026-12-27), by ExcelJS's names for them. "Last changed by" is "Unknown" and
 the time of the change is the save's, because Sheets doesn't know who saves. A workbook without an author gets "Unknown". A
 time that can't be read is left out.
+
+## How a sheet is set up for paper
+
+`printOptions`, `pageMargins`, `pageSetup` and `headerFooter` are carried as they stand in the file (2026-12-27): `inspectXlsx`
+reads them from the sheet's part, and they sit in the sheet's `custom` field as `paper`, text by element name. Nothing in them
+is an address, so no row moves them. The window shows none of it.
+
+- **`engine/sheetElements.ts` puts an element into a written sheet:** in the place of the library's own, or in its place in the
+  format's fixed order, which Excel insists on. Links go through it too. The written file is opened once more for all of them,
+  and not at all when there are none.
+- **"Fit to page"** is an attribute of the sheet's properties and is set through ExcelJS, from `fitToPage` in the `custom` field.
+  ExcelJS writes it before the side of the summaries and Excel wants it after, so the two are put in order.
+- An attribute with a prefix goes, `r:id` first of all: the printer's own settings are a part that the saved file doesn't have.
+- The margins and the page setup that ExcelJS writes for every sheet aren't kept, so an ordinary workbook carries nothing.
+- An element of somebody's saved view (`customSheetViews`) has the same name and isn't the sheet's.
+- A picture in a header goes, and the bar names it as an image.

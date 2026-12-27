@@ -1,4 +1,5 @@
 import type { PaletteParts } from "./palette";
+import { elementsIn, type Elements } from "./sheetElements";
 import { sheetNames, type RenamedSheets } from "./sheetNames";
 
 export type LossyFeature =
@@ -229,6 +230,28 @@ function collapsedMarks(read: ReadPart): Map<string, CollapsedMarks> {
   return marks;
 }
 
+const FOR_PAPER = ["printOptions", "pageMargins", "pageSetup", "headerFooter"];
+// What ExcelJS writes for every sheet, and Excel for most of them. Such a sheet needs nothing kept.
+const USUAL_PAPER: ReadonlySet<string> = new Set([
+  '<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>',
+  '<pageSetup orientation="portrait" horizontalDpi="4294967295" verticalDpi="4294967295" scale="100" fitToWidth="1" fitToHeight="1"/>',
+]);
+const FITS_PAGES = /<pageSetUpPr\s[^>]*\bfitToPage="(?:1|true)"/;
+
+export type SetForPaper = { paper?: Elements; fitToPage?: true };
+
+function setForPaper(read: ReadPart): Map<string, SetForPaper> {
+  const sheets = new Map<string, SetForPaper>();
+  for (const [name, part] of sheetParts(read)) {
+    const xml = read(part) ?? "";
+    const own = Object.entries(elementsIn(xml, FOR_PAPER)).filter(([, element]) => !USUAL_PAPER.has(element));
+    const paper = Object.fromEntries(own);
+    const says = { ...(Object.keys(paper).length > 0 && { paper }), ...(FITS_PAGES.test(xml) && { fitToPage: true }) };
+    if (Object.keys(says).length > 0) sheets.set(name, says as SetForPaper);
+  }
+  return sheets;
+}
+
 export type InspectResult = {
   lossy: LossyFeature[];
   bytes: ArrayBuffer;
@@ -239,6 +262,7 @@ export type InspectResult = {
   spillingArrays: ReadonlyMap<string, ReadonlySet<string>>;
   renamedSheets: RenamedSheets;
   collapsed: ReadonlyMap<string, CollapsedMarks>;
+  forPaper: ReadonlyMap<string, SetForPaper>;
 };
 
 export async function inspectXlsx(bytes: ArrayBuffer): Promise<InspectResult> {
@@ -249,7 +273,7 @@ export async function inspectXlsx(bytes: ArrayBuffer): Promise<InspectResult> {
     files = unzipSync(new Uint8Array(bytes));
   } catch {
     const nothing = { links: new Map(), spillingArrays: new Map(), renamedSheets: new Map(), collapsed: new Map() };
-    return { lossy: [], bytes, stripped: [], palette: {}, ownRowHeights: new Set(), ...nothing };
+    return { lossy: [], bytes, stripped: [], palette: {}, ownRowHeights: new Set(), forPaper: new Map(), ...nothing };
   }
 
   const lossy = detect(files, strFromU8);
@@ -263,8 +287,9 @@ export async function inspectXlsx(bytes: ArrayBuffer): Promise<InspectResult> {
   const spilling = spillingArrays(text);
   const links = sheetLinks(text);
   const collapsed = collapsedMarks(text);
+  const forPaper = setForPaper(text);
   const stripped = Object.keys(files).filter(isStripped);
-  const read = { palette, ownRowHeights, links, spillingArrays: spilling, renamedSheets, collapsed };
+  const read = { palette, ownRowHeights, links, spillingArrays: spilling, renamedSheets, collapsed, forPaper };
   if (stripped.length === 0 && links.size === 0 && !isNamedAnew) return { lossy, bytes, stripped: [], ...read };
 
   const kept: Record<string, Uint8Array> = {};

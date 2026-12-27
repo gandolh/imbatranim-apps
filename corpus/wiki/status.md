@@ -176,6 +176,8 @@ Brief 58 (2026-12-27): Sheets keeps a tab's colour, hidden gridlines and the fil
 
 Brief 59 (2026-12-27): Sheets keeps rotated, raised, lowered and double underlined text ([sheets-save.md](sheets-save.md)). Reaches the OS with its next pin.
 
+Brief 60 (2026-12-27): Sheets keeps how a sheet is set up for paper ([sheets-save.md](sheets-save.md)). Reaches the OS with its next pin.
+
 Open todos are in [todos/](../todos/).
 
 Test files for the walks: [test-files.md](test-files.md).

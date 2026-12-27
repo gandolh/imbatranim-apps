@@ -70,3 +70,35 @@ All settled. None is open.
 - An invented workbook with plain sheets, saved by the code from before and by this one, is byte for byte the same in
   every part but the one with the time.
 - `npm run check` exits 0. No Excel is at hand: say so.
+
+## Outcome
+
+Built 2026-12-27, in the commit whose subject ends in (brief 60). `inspectXlsx` in `apps/sheets/src/engine/xlsxScan.ts` reads the
+four elements, the new `apps/sheets/src/engine/sheetElements.ts` finds one in a sheet's XML and puts one into its place, and
+`writeLinks` in `apps/sheets/src/engine/links.ts` opens the written file once for links and elements.
+
+- **openpyxl reads the same** before and after a save, straight and through Univer, from a file it wrote: landscape on A4, narrow
+  margins, one page wide and as many as needed high, centred, printed gridlines, a header with "&" in its text and a font of its
+  own, a footer with the page number, another header on the first page, and a first page number of 3. So for a plain sheet, and for
+  one with two links, scaled to 70. The links are where they were. The code before lost all of it.
+- **The plain sheet has no first page number.** Beside its margins it gets the page setup that ExcelJS writes for every sheet, as
+  before: upright, 100%, one page by one, which count only where a sheet says that it fits its pages.
+- **"Fit to page" beside a summary on the other side** would have been a file that Excel refuses: ExcelJS writes the two in the
+  wrong order. They are put right.
+- **An element that is exactly what ExcelJS writes for every sheet isn't kept.** Excel's own usual margins are that, and so is
+  every sheet that Sheets saved before, so such a workbook isn't opened a second time.
+- **Any attribute with a prefix goes,** not only `r:id`: the saved sheet doesn't declare the names that Excel's newer ones use.
+- **The order of the elements** was checked against the format's list with a script, in every sheet of the saved files.
+- **Before and after.** An invented workbook with plain sheets, saved by the code before and by this one, straight and through
+  Univer: every part is byte for byte the same but `docProps/core.xml`, which has the time. openpyxl writes margins of its own
+  into every sheet, so they were taken out of this file first. With them in, the three sheets differ in that one element, which
+  now stays.
+
+**Tests.** 16 in the new `sheetElements.test.ts` and one in `univerKeeps.test.ts`. 15 failed on the code before; two hold that a
+plain sheet is saved as before and that the usual margins aren't kept.
+
+**The running app.** One walk takes tasks 60 to 64, after the last; what it found is in the outcome of
+[task 64](64-sheets-keeps-a-sheets-lock-and-its-open-cells.md).
+**Checks run:** `npm run check:fast` and the tests of Sheets. The full `npm run check` runs once for tasks 60 to 64, at their end.
+**Checks skipped:** Excel and LibreOffice, as neither was at hand, so no PDF was made; a walk in the OS.
+**Owner steps:** the apps' release, then the OS's next pin.

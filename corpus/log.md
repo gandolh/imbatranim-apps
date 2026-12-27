@@ -1059,7 +1059,7 @@ code before it became a brief. Nothing was built.
 - [Task 59](briefs/done/59-sheets-keeps-rotated-raised-and-double-underlined-text.md), Sheets keeps rotated, raised,
   lowered and double underlined text: rotated, raised, lowered and double underlined text stays through a save in
   Sheets, also when it was rotated there.
-- [Task 60](briefs/todo/60-sheets-keeps-how-a-sheet-is-set-up-for-paper.md), Sheets keeps how a sheet is set up for
+- [Task 60](briefs/done/60-sheets-keeps-how-a-sheet-is-set-up-for-paper.md), Sheets keeps how a sheet is set up for
   paper: landscape, paper, margins, scaling, headers and footers stay through a save in Sheets.
 - [Task 61](briefs/todo/61-sheets-keeps-the-cell-looks-it-cannot-show.md), Sheets keeps the cell looks it cannot show:
   patterns, gradients, indents, centring across cells and the finer lines of a cell stay through a save in Sheets.
@@ -1096,3 +1096,7 @@ A save in Sheets keeps a tab's colour, hidden gridlines and the file's zoom, and
 ## [2026-12-27] done | Task 59: Sheets keeps rotated, raised, lowered and double underlined text
 
 Rotated, raised, lowered and double underlined text stays through a save in Sheets, and the window shows it as the file has it. The window was walked once for tasks 55 to 59. See [the brief](briefs/done/59-sheets-keeps-rotated-raised-and-double-underlined-text.md).
+
+## [2026-12-27] done | Task 60: Sheets keeps how a sheet is set up for paper
+
+Landscape, paper, margins, scaling, printed gridlines, headers and footers stay through a save in Sheets; a sheet that was set up for paper used to print as a plain upright grid afterwards. See [the brief](briefs/done/60-sheets-keeps-how-a-sheet-is-set-up-for-paper.md).

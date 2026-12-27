@@ -98,4 +98,20 @@ describe("a workbook that went through Univer", { timeout: 60_000 }, () => {
     expect(["A1", "B1"].map((at) => ws.getCell(at).alignment?.textRotation)).toEqual([30, 45]);
     expect(ws.getCell("C1").font).toMatchObject({ bold: true, vertAlign: "superscript", underline: "double" });
   });
+
+  it("has the paper, the header and the fit of each sheet, and its links", async () => {
+    const bytes = await file((wb) => {
+      const pageSetup = { orientation: "landscape", paperSize: 9, fitToPage: true, fitToHeight: 0 } as const;
+      const ws = wb.addWorksheet("S", { pageSetup, headerFooter: { oddHeader: "&LPlums && pears" } });
+      ws.getCell("A1").value = { text: "plums", hyperlink: "https://example.test/" };
+      wb.addWorksheet("Plain").getCell("A1").value = 1;
+    });
+    const book = await opened(bytes);
+    book.sheet.insertRowBefore(0);
+    const [ws, plain] = (await book.saved()).worksheets;
+    expect(ws.pageSetup).toMatchObject({ orientation: "landscape", paperSize: 9, fitToPage: true, fitToHeight: 0 });
+    expect(ws.headerFooter.oddHeader).toBe("&LPlums && pears");
+    expect(ws.getCell("A2").hyperlink).toBe("https://example.test/");
+    expect(plain.pageSetup).toMatchObject({ orientation: "portrait", fitToPage: false });
+  });
 });

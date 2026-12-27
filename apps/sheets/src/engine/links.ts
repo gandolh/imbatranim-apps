@@ -1,6 +1,7 @@
 import type { ICellData } from "@univerjs/presets";
 import { cellsIn, hasContent, type Rows } from "./arrays";
 import { parseRange } from "./extent";
+import { withElement, withElements, type Elements } from "./sheetElements";
 import { attribute, escaped, relationshipsPart, sheetParts, type LinkParts } from "./xlsxScan";
 
 export type CellLink = { address?: string; place?: string; tip?: string };
@@ -10,10 +11,6 @@ export type LinkedCell = { ref: string; link: CellLink };
 const MOST_LINKS = 65_530;
 const RELATIONSHIPS = "http://schemas.openxmlformats.org/package/2006/relationships";
 const HYPERLINK = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink";
-
-// The format's order of a sheet's elements. Excel refuses a file that has them in another one.
-const AFTER_HYPERLINKS =
-  /<(?:printOptions|pageMargins|pageSetup|headerFooter|rowBreaks|colBreaks|customProperties|cellWatches|ignoredErrors|smartTags|drawing|legacyDrawing|legacyDrawingHF|drawingHF|picture|oleObjects|controls|webPublishItems|tableParts|extLst)\b|<\/worksheet>/;
 
 const NOT_IN_XML = /(?![\t\n\r])[\p{Cc}\p{Cs}\uFFFE\uFFFF]/u;
 
@@ -61,7 +58,7 @@ function tagOf(name: string, attributes: Record<string, string | undefined>): st
 }
 
 export function withHyperlinks(sheetXml: string, hyperlinks: string): string {
-  return sheetXml.replace(AFTER_HYPERLINKS, (next) => hyperlinks + next);
+  return withElement(sheetXml, "hyperlinks", hyperlinks);
 }
 
 function withRelationships(xml: string | undefined, added: string): string {
@@ -69,17 +66,26 @@ function withRelationships(xml: string | undefined, added: string): string {
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="${RELATIONSHIPS}">${added}</Relationships>`;
 }
 
-export async function writeLinks(file: ArrayBuffer, links: ReadonlyMap<string, LinkedCell[]>): Promise<ArrayBuffer> {
-  if (links.size === 0) return file;
+// Opens the written file once more, for the links and the elements that ExcelJS has no way to write.
+export async function writeLinks(
+  file: ArrayBuffer,
+  links: ReadonlyMap<string, LinkedCell[]>,
+  elements: ReadonlyMap<string, Elements> = new Map(),
+): Promise<ArrayBuffer> {
+  if (links.size === 0 && elements.size === 0) return file;
   const { unzipSync, zipSync, strFromU8, strToU8 } = await import("fflate");
   const files = unzipSync(new Uint8Array(file));
   const text = (name: string) => files[name] && strFromU8(files[name]);
   const parts = sheetParts(text);
 
-  for (const [sheet, cells] of links) {
-    const part = parts.get(sheet);
-    const xml = part && text(part);
-    if (!xml) continue;
+  for (const [sheet, part] of parts) {
+    const cells = links.get(sheet);
+    const own = elements.get(sheet);
+    const written = text(part);
+    if (!written || (!cells && !own)) continue;
+    const xml = withElements(written, own ?? {});
+    files[part] = strToU8(xml);
+    if (!cells) continue;
     const ids = new Map<string, string>();
     const idOf = (address: string) => {
       const id = ids.get(address) ?? `rIdLink${ids.size + 1}`;
