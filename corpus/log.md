@@ -1053,7 +1053,7 @@ code before it became a brief. Nothing was built.
   a save in Sheets keeps the workbook's author, title and the other facts about it.
 - [Task 57](briefs/done/57-the-mark-beside-a-closed-group-stays.md), The mark beside a closed group stays through a
   save: the row or column beside a closed group says that it is closed after a save in Sheets, and only that one.
-- [Task 58](briefs/todo/58-sheets-keeps-a-tabs-colour-and-hidden-gridlines.md), Sheets keeps a tab's colour, hidden
+- [Task 58](briefs/done/58-sheets-keeps-a-tabs-colour-and-hidden-gridlines.md), Sheets keeps a tab's colour, hidden
   gridlines and the zoom: a tab's colour, hidden gridlines and the zoom stay through a save in Sheets, also when they
   were set there.
 - [Task 59](briefs/todo/59-sheets-keeps-rotated-raised-and-double-underlined-text.md), Sheets keeps rotated, raised,
@@ -1088,3 +1088,7 @@ A save in Sheets keeps a workbook's author, title and nine other facts about it;
 ## [2026-12-27] done | Task 57: The mark beside a closed group stays through a save
 
 The row or column beside a closed group says so after a save in Sheets, where Excel draws its plus, and only that one. See [the brief](briefs/done/57-the-mark-beside-a-closed-group-stays.md).
+
+## [2026-12-27] done | Task 58: Sheets keeps a tab's colour, hidden gridlines and the zoom
+
+A save in Sheets keeps a tab's colour, hidden gridlines and the file's zoom, and the window shows the first two as the file has them. See [the brief](briefs/done/58-sheets-keeps-a-tabs-colour-and-hidden-gridlines.md).

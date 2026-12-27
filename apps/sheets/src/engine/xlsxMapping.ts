@@ -12,7 +12,7 @@ import { inReportOrder, inspectXlsx, type LossyFeature } from "./xlsxScan";
 import { parseRange, rangeName, SheetExtents } from "./extent";
 import { fromExcelNames, toExcelNames } from "./functionNames";
 import { attachLinks, writeLinks, type CellLink, type LinkedCell } from "./links";
-import { readPalette, type Palette, type PaletteColor } from "./palette";
+import { hexToArgb, readPalette, type Palette, type PaletteColor } from "./palette";
 import { Merges, readLayout, sheetState, writeLayout } from "./sheetLayout";
 import { renameInFormula, renameInLink, sheetNames } from "./sheetNames";
 
@@ -26,13 +26,6 @@ async function loadExcelJS(): Promise<typeof ExcelJS> {
     default?: typeof ExcelJS;
   } & typeof ExcelJS;
   return mod.default ?? mod;
-}
-
-function hexToArgb(color?: string | null): string | undefined {
-  if (!color) return undefined;
-  const channels = /^rgba?\((\d+)\D+(\d+)\D+(\d+)/.exec(color)?.slice(1);
-  const hex = channels ? channels.map((n) => Number(n).toString(16).padStart(2, "0")).join("") : color;
-  return "FF" + hex.replace(/^#/, "").slice(-6).toUpperCase();
 }
 
 const H_LEFT = 1;
@@ -302,7 +295,7 @@ export async function parse(bytes: ArrayBuffer): Promise<ParseResult> {
   for (const [id, ws] of worksheets) {
     const size = extents.size(ws.name);
     const inXml = { ownRowHeight: inspected.ownRowHeights.has(ws.name), collapsed: inspected.collapsed.get(ws.name) };
-    Object.assign(sheets[id], size, readLayout(ws, size, inXml));
+    Object.assign(sheets[id], size, readLayout(ws, size, inXml, palette));
   }
   const [first] = sheetOrder;
   if (first && sheetOrder.every((id) => sheets[id].hidden)) sheets[first].hidden = 0;

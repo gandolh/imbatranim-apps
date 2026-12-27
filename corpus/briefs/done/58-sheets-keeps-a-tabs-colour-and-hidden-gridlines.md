@@ -59,3 +59,32 @@ All settled. None is open.
 - An invented workbook with none of them, saved by the code from before and by this one, is byte for byte the same in
   every part but the one with the time.
 - `npm run check` exits 0.
+
+## Outcome
+
+Built 2026-12-27, in the commit whose subject ends in (brief 58). `readLayout` and `writeLayout` in
+`apps/sheets/src/engine/sheetLayout.ts` read and write the tab's colour and the gridlines from Univer's own fields, and the rest
+of the view from the sheet's `custom` field, as `view`.
+
+- **openpyxl reads the same** before and after a save, straight and through Univer, from a file it wrote: a tab's RGB colour, a
+  theme colour with a tint (as RGB), hidden gridlines with panes frozen at B2, a zoom of 80 with hidden headings, and a page
+  break view at 60, 120 in the normal view, from right to left. The code before lost all of it but the frozen panes.
+- **Set in Sheets**, a colour and hidden gridlines are in the saved file. A test sets both through Univer's own commands; its
+  menus are part of the walk.
+- **The window opens at 100%**, and a zoom chosen in it isn't written.
+- **`view` holds one number more** than the brief names: the zoom of the normal view, which a file in the page break view has
+  beside its own.
+- **Before and after.** An invented workbook with none of them, saved by the code before and by this one, straight and through
+  Univer: every part is byte for byte the same but `docProps/core.xml`, which has the time.
+
+**Tests.** Four in `sheetLayout.test.ts` and one in `univerKeeps.test.ts`. Four failed on the code before; the fifth holds that the
+window doesn't take the file's zoom.
+
+**Beside the brief.** `hexToArgb` moved from `xlsxMapping.ts` to `palette.ts`, because the layout needs it too, and `readLayout` gets
+the palette from its one caller.
+
+**The running app.** One walk takes tasks 55 to 59, after the last, with the captures; what it found is in the outcome of
+[task 59](59-sheets-keeps-rotated-raised-and-double-underlined-text.md).
+**Checks run:** `npm run check:fast` and the tests of Sheets. The full `npm run check` runs once for tasks 55 to 59, at their end.
+**Checks skipped:** Excel and LibreOffice, as neither was at hand; a walk in the OS.
+**Owner steps:** the apps' release, then the OS's next pin.

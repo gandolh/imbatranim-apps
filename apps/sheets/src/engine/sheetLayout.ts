@@ -1,5 +1,6 @@
 import type ExcelJS from "exceljs";
 import type { IColumnData, IFreeze, IRange, IRowData, IWorksheetData } from "@univerjs/presets";
+import { hexToArgb, type Palette } from "./palette";
 import type { CollapsedMarks } from "./xlsxScan";
 
 const PIXELS_PER_CHARACTER = 7;
@@ -8,9 +9,22 @@ const UNIVER_ROW_HEIGHT = 24;
 const EXCELJS_LEAVES_OUT = 9;
 const EXCELJS_TAKES_FOR_UNSET = 15;
 const DEEPEST_LEVEL = 7;
+const USUAL_ZOOM = 100;
 
 // What Univer has no word for sits in the `custom` field that it keeps for the app, on a sheet, a row or a column.
-type SheetMarks = { ownRowHeight?: boolean; veryHidden?: boolean; summaryBelow?: boolean; summaryRight?: boolean };
+type SheetMarks = {
+  ownRowHeight?: boolean;
+  veryHidden?: boolean;
+  summaryBelow?: boolean;
+  summaryRight?: boolean;
+  view?: FileView;
+};
+
+// How another program shows the sheet. The window opens it as any other: the zoom was chosen for another screen.
+type FileView = Partial<
+  Pick<ExcelJS.WorksheetViewCommon, "zoomScale" | "zoomScaleNormal" | "showRowColHeaders" | "rightToLeft"> &
+    Pick<ExcelJS.WorksheetViewNormal, "style">
+>;
 
 function toExcelWidth(pixels: number): number {
   const width = pixels / PIXELS_PER_CHARACTER;
@@ -29,13 +43,27 @@ function readFreeze(ws: ExcelJS.Worksheet): IFreeze | undefined {
   return { xSplit, startColumn: xSplit || -1, ySplit, startRow: ySplit || -1 };
 }
 
+function readView(ws: ExcelJS.Worksheet): FileView | undefined {
+  const { zoomScale, zoomScaleNormal, showRowColHeaders, rightToLeft, style }: FileView = ws.views?.[0] ?? {};
+  const view: FileView = {
+    ...(zoomScale && zoomScale !== USUAL_ZOOM && { zoomScale }),
+    ...(zoomScaleNormal && zoomScaleNormal !== USUAL_ZOOM && { zoomScaleNormal }),
+    ...(showRowColHeaders === false && { showRowColHeaders }),
+    ...(rightToLeft && { rightToLeft }),
+    ...((style === "pageBreakPreview" || style === "pageLayout") && { style }),
+  };
+  return Object.keys(view).length ? view : undefined;
+}
+
 function readMarks(ws: ExcelJS.Worksheet, ownRowHeight: boolean): SheetMarks | undefined {
   const { summaryBelow, summaryRight } = ws.properties?.outlineProperties ?? {};
+  const view = readView(ws);
   const marks: SheetMarks = {
     ...(ownRowHeight && { ownRowHeight }),
     ...(ws.state === "veryHidden" && { veryHidden: true }),
     ...(summaryBelow === false && { summaryBelow }),
     ...(summaryRight === false && { summaryRight }),
+    ...(view && { view }),
   };
   return Object.keys(marks).length ? marks : undefined;
 }
@@ -52,6 +80,7 @@ export function readLayout(
   ws: ExcelJS.Worksheet,
   { rowCount, columnCount }: { rowCount: number; columnCount: number },
   { ownRowHeight, collapsed }: InXml,
+  palette: Palette,
 ): Partial<IWorksheetData> {
   // A group that ends with the sheet's last column has its mark on the one after it, and so has one of rows.
   const pastLast = (last: number, marks?: ReadonlySet<number>) => (marks?.has(last) ? last + 1 : last);
@@ -82,10 +111,13 @@ export function readLayout(
   const freeze = readFreeze(ws);
   const height = ownRowHeight ? ws.properties.defaultRowHeight : 0;
   const custom = readMarks(ws, height > 0);
+  const tabColor = palette(ws.properties?.tabColor);
   return {
     columnData,
     rowData,
     ...(freeze && { freeze }),
+    ...(tabColor && { tabColor }),
+    ...(ws.views?.[0]?.showGridLines === false && { showGridlines: 0 }),
     ...(height > 0 && { defaultRowHeight: height * PIXELS_PER_POINT }),
     ...(custom && { custom }),
   };
@@ -162,7 +194,7 @@ export function forgetVeryHidden({ custom }: Partial<IWorksheetData>): void {
 }
 
 export function writeLayout(ws: ExcelJS.Worksheet, sheet: Partial<IWorksheetData>): void {
-  const { ownRowHeight, summaryBelow = true, summaryRight = true }: SheetMarks = sheet.custom ?? {};
+  const { ownRowHeight, summaryBelow = true, summaryRight = true, view }: SheetMarks = sheet.custom ?? {};
   const columns = (sheet.columnData ?? {}) as Record<string, Partial<IColumnData>>;
   const closedColumns = besideClosed(columns, summaryRight);
   for (const [c, columnData] of Object.entries(columns)) {
@@ -196,7 +228,13 @@ export function writeLayout(ws: ExcelJS.Worksheet, sheet: Partial<IWorksheetData
     ws.mergeCellsWithoutStyle(startRow + 1, startColumn + 1, endRow + 1, endColumn + 1);
   }
   const { xSplit = 0, ySplit = 0, startColumn = 0, startRow = 0 } = sheet.freeze ?? {};
-  if (xSplit > 0 || ySplit > 0) {
-    ws.views = [{ state: "frozen", xSplit: xSplit > 0 ? startColumn : 0, ySplit: ySplit > 0 ? startRow : 0 }];
+  const isFrozen = xSplit > 0 || ySplit > 0;
+  const frozen = { state: "frozen", xSplit: xSplit > 0 ? startColumn : 0, ySplit: ySplit > 0 ? startRow : 0 };
+  const isPlain = sheet.showGridlines === 0;
+  if (isFrozen || isPlain || view) {
+    const looks = { ...(isFrozen ? frozen : { state: "normal" }), ...(isPlain && { showGridLines: false }), ...view };
+    ws.views = [looks as ExcelJS.WorksheetView];
   }
+  const tabColor = hexToArgb(sheet.tabColor);
+  if (tabColor) ws.properties.tabColor = { argb: tabColor };
 }

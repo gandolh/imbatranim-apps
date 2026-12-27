@@ -172,6 +172,8 @@ Brief 56 (2026-12-27): Sheets keeps a workbook's author, title and the other fac
 
 Brief 57 (2026-12-27): the mark beside a closed group stays through a save in Sheets ([sheets-layout.md](sheets-layout.md)). Reaches the OS with its next pin.
 
+Brief 58 (2026-12-27): Sheets keeps a tab's colour, hidden gridlines and the file's zoom ([sheets-layout.md](sheets-layout.md)). Reaches the OS with its next pin.
+
 Open todos are in [todos/](../todos/).
 
 Test files for the walks: [test-files.md](test-files.md).

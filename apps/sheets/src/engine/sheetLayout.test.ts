@@ -364,6 +364,68 @@ describe("the mark beside a closed group", () => {
   });
 });
 
+describe("a tab's colour, the gridlines and the view", () => {
+  function looks(wb: ExcelJS.Workbook): void {
+    wb.addWorksheet("Red", { properties: { tabColor: { argb: "FFC81000" } } });
+    wb.addWorksheet("Theme", { properties: { tabColor: { theme: 4 } } });
+    wb.addWorksheet("Frozen", { views: [{ state: "frozen", xSplit: 1, ySplit: 2, showGridLines: false }] });
+    wb.addWorksheet("Small", { views: [{ state: "normal", zoomScale: 80, showRowColHeaders: false }] });
+    const pages = { style: "pageBreakPreview", rightToLeft: true, zoomScale: 60, zoomScaleNormal: 120 } as const;
+    wb.addWorksheet("Pages", { views: [{ state: "normal", ...pages }] });
+    wb.addWorksheet("Nothing");
+  }
+
+  it("are in Univer's own fields, and what it has no word for beside them", async () => {
+    const { sheets } = await opened(looks);
+    expect(sheets.map((sheet) => sheet.tabColor)).toEqual(["#C81000", "#4F81BD", ...Array(4).fill(undefined)]);
+    expect(sheets.map((sheet) => sheet.showGridlines)).toEqual([undefined, undefined, 0, ...Array(3).fill(undefined)]);
+    expect(sheets.map((sheet) => sheet.custom)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      { view: { zoomScale: 80, showRowColHeaders: false } },
+      { view: { zoomScale: 60, zoomScaleNormal: 120, rightToLeft: true, style: "pageBreakPreview" } },
+      undefined,
+    ]);
+  });
+
+  it("opens at its usual size, whatever the file's zoom is", async () => {
+    const { sheets } = await opened(looks);
+    expect(sheets.map((sheet) => sheet.zoomRatio)).toEqual(Array(6).fill(undefined));
+  });
+
+  it("are the same after a save, a theme's colour as its red, green and blue, and the panes as frozen", async () => {
+    const { workbook } = await opened(looks);
+    const [red, theme, frozen, small, pages, nothing] = (await savedFile(workbook)).worksheets;
+    expect([red, theme, frozen].map((ws) => ws.properties.tabColor)).toEqual([
+      { argb: "FFC81000" },
+      { argb: "FF4F81BD" },
+      undefined,
+    ]);
+    expect(frozen.views[0]).toMatchObject({ state: "frozen", xSplit: 1, ySplit: 2, showGridLines: false });
+    expect(small.views[0]).toMatchObject({ zoomScale: 80, showRowColHeaders: false, showGridLines: true });
+    expect(pages.views[0]).toMatchObject({
+      zoomScale: 60,
+      zoomScaleNormal: 120,
+      rightToLeft: true,
+      style: "pageBreakPreview",
+    });
+    expect([red, theme, nothing].map((ws) => ws.views ?? [])).toEqual([[], [], []]);
+  });
+
+  it("are saved as they were set in the window, but for its zoom", async () => {
+    const wb = await saved(
+      { cellData: {}, tabColor: "rgb(0, 128, 255)", showGridlines: 0, zoomRatio: 0.5 },
+      { cellData: {}, tabColor: "", showGridlines: 1, zoomRatio: 1.5 },
+    );
+    const [set, unset] = wb.worksheets;
+    expect(set.properties.tabColor).toEqual({ argb: "FF0080FF" });
+    expect(set.views[0]).toMatchObject({ showGridLines: false, zoomScale: 100 });
+    expect(unset.properties.tabColor).toBeUndefined();
+    expect(unset.views ?? []).toEqual([]);
+  });
+});
+
 describe("a sheet's layout, saved", () => {
   it("is the file's own after an opening without an edit", async () => {
     const { workbook } = await opened(tidyTable);

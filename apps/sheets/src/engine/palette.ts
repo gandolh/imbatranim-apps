@@ -104,3 +104,10 @@ export function readPalette({ theme, styles = "" }: PaletteParts = {}): Palette 
     return hex ? "#" + hex.toUpperCase() : undefined;
   };
 }
+
+export function hexToArgb(color?: string | null): string | undefined {
+  if (!color) return undefined;
+  const channels = /^rgba?\((\d+)\D+(\d+)\D+(\d+)/.exec(color)?.slice(1);
+  const hex = channels ? channels.map((n) => Number(n).toString(16).padStart(2, "0")).join("") : color;
+  return "FF" + hex.replace(/^#/, "").slice(-6).toUpperCase();
+}

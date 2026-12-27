@@ -1,5 +1,5 @@
 ---
-summary: The layout that Sheets keeps through a save (split from sheets-save.md on 2026-12-27) - widths, heights, merges, frozen panes, hidden rows, columns and sheets, groups and the mark beside a closed one, a sheet's own default height - and the table of what sits in Univer's `custom` fields. Read before changing `engine/sheetLayout.ts` or adding a `custom` field.
+summary: The layout that Sheets keeps through a save (split from sheets-save.md on 2026-12-27) - widths, heights, merges, frozen panes, tab colours, gridlines, the file's zoom, hidden rows, columns and sheets, groups and the mark beside a closed one, a sheet's own default height - and the table of what sits in Univer's `custom` fields. Read before changing `engine/sheetLayout.ts` or adding a `custom` field.
 updated: 2026-12-27
 ---
 
@@ -22,6 +22,13 @@ columns, merges and frozen panes; `xlsxMapping.ts` hides the sheets
 - `freeze.startRow` is the first row that scrolls. When a person froze the
   panes after scrolling it is more than `ySplit`, and the rows above would be
   out of reach, so the file freezes them all.
+- A tab's colour and hidden gridlines are in Univer's own `tabColor` and
+  `showGridlines`, from the file or from its menus (2026-12-27). A theme's colour
+  is saved as RGB, like a cell's.
+- The file's zoom is kept in `view` and not applied: the window opens at 100%,
+  because the number was chosen for another program and screen. A zoom chosen in
+  the window isn't saved. ExcelJS has all of `view` and the frozen panes in one
+  entry of `views`, which is written only for a sheet that has one of them.
 - Undoing a width runs no `sheet.command.`. An undo counts as an edit when one
   of its mutations ran, so Ctrl+Z with nothing to undo leaves Save off.
 
@@ -36,6 +43,7 @@ columns, merges and frozen panes; `xlsxMapping.ts` hides the sheets
 | a sheet | `ownRowHeight` | `defaultRowHeight` is the file's own |
 | a sheet | `veryHidden` | hidden by a macro's author, not in Excel's list |
 | a sheet | `summaryBelow`, `summaryRight` | `false` when a group's summary is on the other side |
+| a sheet | `view` | the file's zoom, hidden headings, right to left and page view |
 | a cell | `error` | its word is an error, see [sheets-save.md](sheets-save.md) |
 | a cell of a CSV | `written` | the number's own characters in the file |
 | a cell | `spills` | its array has as many cells as results, see the same page |

@@ -66,4 +66,19 @@ describe("a workbook that went through Univer", { timeout: 60_000 }, () => {
     sheet.showRows(2, 2);
     expect(await marks()).toEqual([]);
   });
+
+  it("has the tab's colour and the gridlines that were set in it, and the zoom that the file had", async () => {
+    const book = await opened(
+      await file((wb) => {
+        const view = { state: "frozen", ySplit: 1, zoomScale: 80, rightToLeft: true } as const;
+        wb.addWorksheet("S", { views: [view] }).getCell("A1").value = 1;
+      }),
+    );
+    book.sheet.setTabColor("#00aa55");
+    book.sheet.setHiddenGridlines(true);
+    const [ws] = (await book.saved()).worksheets;
+    expect(ws.properties.tabColor).toEqual({ argb: "FF00AA55" });
+    const view = { state: "frozen", ySplit: 1, showGridLines: false, zoomScale: 80, rightToLeft: true };
+    expect(ws.views[0]).toMatchObject(view);
+  });
 });
