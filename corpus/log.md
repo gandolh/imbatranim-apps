@@ -1071,7 +1071,7 @@ code before it became a brief. Nothing was built.
 - [Task 64](briefs/done/64-sheets-keeps-a-sheets-lock-and-its-open-cells.md), Sheets keeps a sheet's lock and the
   cells left open in it: a locked sheet stays locked through a save in Sheets, with its password, its open cells and
   what its lock allows.
-- [Task 65](briefs/todo/65-the-sheets-warning-names-sparklines.md), waits for its drawing, The Sheets warning names
+- [Task 65](briefs/done/65-the-sheets-warning-names-sparklines.md), waits for its drawing, The Sheets warning names
   sparklines: the bar over the grid names sparklines, which a save in Sheets drops.
 - [Task 66](briefs/todo/66-git-guis-recents-keep-a-folder-missing-on-one-branch.md), Git GUI's recents keep a folder
   that one branch doesn't have: a repository reopened from Git GUI's recents opens on a branch that doesn't have its
@@ -1119,6 +1119,10 @@ A locked sheet stays locked through a save in Sheets, with its password, its per
 
 ## [2026-12-27] unblocked | Task 65: the owner's yes to the drawing
 
-[Task 65](briefs/todo/65-the-sheets-warning-names-sparklines.md) is free to build. The owner chose "lose them" for a
+[Task 65](briefs/done/65-the-sheets-warning-names-sparklines.md) is free to build. The owner chose "lose them" for a
 single kind whose word is a plural, such as charts or sparklines. The pictures, their README and the sketch are in
 `design/65-the-sheets-warning-names-sparklines/`. Moved from `blocked/` to `todo/`.
+
+## [2026-12-27] done | Task 65: The Sheets warning names sparklines
+
+A workbook with sparklines says on opening that a save in Sheets will lose them; before, the save took them out without a word. The sentence now says "lose them" for any single kind whose word is a plural, also for charts alone. See [the brief](briefs/done/65-the-sheets-warning-names-sparklines.md).

@@ -17,7 +17,7 @@ Promoted on 2026-12-27 to [task 55](../briefs/done/55-a-sheets-name-never-stops-
 62](../briefs/done/62-sheets-keeps-the-style-of-a-whole-column.md), [task
 63](../briefs/done/63-sheets-keeps-print-areas-repeated-rows-and-page-breaks.md), [task
 64](../briefs/done/64-sheets-keeps-a-sheets-lock-and-its-open-cells.md) and [task
-65](../briefs/todo/65-the-sheets-warning-names-sparklines.md).
+65](../briefs/done/65-the-sheets-warning-names-sparklines.md).
 
 Found while [tasks 43 to 52](../briefs/done/43-sheets-keeps-excels-theme-colours.md) were written, by opening and
 saving invented workbooks with the repo's own reader and writer and reading the result with openpyxl. A workbook that

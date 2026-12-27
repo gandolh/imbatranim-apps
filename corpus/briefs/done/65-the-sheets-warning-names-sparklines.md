@@ -77,3 +77,33 @@ All settled. None is open.
 - A file without sparklines gets the warning it gets today, word for word, and every test of `lossyWarning` passes
   unchanged.
 - `npm run check` exits 0.
+
+## Outcome
+
+Built 2026-12-27, in the commit whose subject ends in (brief 65). `sparklines` joins the lists in
+`apps/sheets/src/engine/xlsxScan.ts`, after the charts. `isPlural` there says which of the bar's words are plurals, and the
+sentence asks it.
+
+**Beside the drawing.** Both files were captured in light and dark at the drawing's size, from a copy of the code.
+
+- With charts, sparklines and a filter, the bar is the drawn one in every point, light and dark, with the drawn sentence.
+- With sparklines only, the one difference in the bar is the approved word: "lose them" where the picture says "lose it".
+- Outside the bar, the edges of the letters and numbers in the formula bar and the cells are drawn a fraction of a pixel
+  differently. Nothing there moves that the eye can see.
+- The notification has the same sentence. A file with charts alone says "lose them" too. A file with an empty group, and one
+  without sparklines, show no bar.
+- The captures aren't in the design folder, whose README says that nobody edits it later.
+
+**Hyperlinks say "them" too.** The task's list of plurals doesn't name them, but it says that only "conditional formatting" and
+"data validation" alone say "it".
+
+**Tests.** In `fidelity.test.ts`, 8 on a workbook with a sparkline group written into its XML, and 13 on "it" and "them" in
+place of the one for both words. 19 failed on the code before; the others hold that an empty group isn't named, that the saved
+file has no sparkline, and what stays as it was. Two more tests held "lose it" for a plural and have the new word: charts with
+the view's losses, and a lost link. The Acceptance asked for every test of `lossyWarning` unchanged, against the Decisions,
+which say that these change; the owner's yes decided it. Every other sentence is word for word the one of before. Ten rules
+were broken one at a time, and each was caught.
+
+**Checks run:** `npm run check:fast` and the tests of Sheets. The full `npm run check` runs once for tasks 65 and 66, at their end.
+**Checks skipped:** a file that Excel itself wrote, as none was at hand; a walk in the OS.
+**Owner steps:** the apps' release, then the OS's next pin.

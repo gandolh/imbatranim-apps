@@ -166,7 +166,7 @@ describe("hidden unused rows, which openpyxl wrote as zeroHeight", () => {
       xml.replace("</sheetData>", '</sheetData><autoFilter ref="A1:B3"/>'),
     );
     expect(lossyWarning(["charts", ...(await scanXlsx(both))])).toBe(
-      "This workbook contains charts, which Sheets cannot save. Saving will write the cells and lose it. " +
+      "This workbook contains charts, which Sheets cannot save. Saving will write the cells and lose them. " +
         "It will also lose filters and hidden unused rows.",
     );
   });
@@ -183,6 +183,65 @@ describe("hidden unused rows, which openpyxl wrote as zeroHeight", () => {
   it("aren't in the saved file, as the warning says", async () => {
     const { workbook } = await parse(hiddenBytes());
     expect(await scanXlsx(await serialize(workbook as IWorkbookData))).toEqual([]);
+  });
+});
+
+describe("sparklines, which stand in a sheet's extension list", () => {
+  const SHEET = "xl/worksheets/sheet1.xml";
+  const SPARKLINE = "<x14:sparkline><xm:f>Sales!A1:C1</xm:f><xm:sqref>D1</xm:sqref></x14:sparkline>";
+
+  async function withGroupOf(sparklines: string): Promise<ArrayBuffer> {
+    const wb = new ExcelJS.Workbook();
+    wb.addWorksheet("Sales").addRow([3, 5, 4]);
+    const group =
+      '<extLst><ext xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main" ' +
+      'uri="{05C60535-1F16-4fd2-B633-F4F36F0B64E0}">' +
+      '<x14:sparklineGroups xmlns:xm="http://schemas.microsoft.com/office/excel/2006/main">' +
+      `<x14:sparklineGroup type="column"><x14:sparklines>${sparklines}</x14:sparklines></x14:sparklineGroup>` +
+      "</x14:sparklineGroups></ext></extLst>";
+    return editedPart(await wb.xlsx.writeBuffer(), SHEET, (xml) => xml.replace("</worksheet>", `${group}</worksheet>`));
+  }
+
+  it("are named when nothing else is lost", async () => {
+    const { lossy } = await parse(await withGroupOf(SPARKLINE));
+    expect(lossyWarning(lossy)).toBe(
+      "This workbook contains sparklines, which Sheets cannot save. Saving will write the cells and lose them.",
+    );
+  });
+
+  it("come right after the charts, with the filters in the next sentence", async () => {
+    const files = unzipSync(new Uint8Array(await withGroupOf(SPARKLINE)));
+    files[SHEET] = strToU8(strFromU8(files[SHEET]).replace("</sheetData>", '</sheetData><autoFilter ref="A1:C1"/>'));
+    files["xl/charts/chart1.xml"] = strToU8("<c:chartSpace/>");
+    expect(lossyWarning(await scanXlsx(zipSync(files).slice().buffer))).toBe(
+      "This workbook contains charts and sparklines, which Sheets cannot save. Saving will write the cells and lose " +
+        "them. It will also lose filters.",
+    );
+  });
+
+  it("come before the images", async () => {
+    const files = unzipSync(new Uint8Array(await withGroupOf(SPARKLINE)));
+    files["xl/media/image1.png"] = new Uint8Array(1);
+    expect(await scanXlsx(zipSync(files).slice().buffer)).toEqual(["sparklines", "images"]);
+  });
+
+  it.each([
+    ["with an attribute", SPARKLINE.replace("<x14:sparkline>", '<x14:sparkline xr:uid="{1}">')],
+    ["with another prefix", SPARKLINE.replaceAll("x14:", "ns-2:")],
+    ["without a prefix", SPARKLINE.replaceAll("x14:", "")],
+  ])("are found when one is written %s", async (_how, sparkline) => {
+    expect(await scanXlsx(await withGroupOf(sparkline))).toEqual(["sparklines"]);
+  });
+
+  it("aren't named for a group that is empty", async () => {
+    expect(await scanXlsx(await withGroupOf(""))).toEqual([]);
+  });
+
+  it("aren't in the saved file, as the warning says", async () => {
+    const { workbook } = await parse(await withGroupOf(SPARKLINE));
+    const saved = unzipSync(new Uint8Array(await serialize(workbook as IWorkbookData)));
+    expect(strFromU8(saved[SHEET])).toContain("<v>5</v>");
+    expect(strFromU8(saved[SHEET])).not.toContain("sparkline");
   });
 });
 
@@ -214,9 +273,22 @@ describe("lossyWarning", () => {
     expect(lossyWarning(["charts", "images", "pivotTables"])).toContain("charts, images and pivot tables");
   });
 
-  it('says "it" for one loss and "them" for several', () => {
-    expect(lossyWarning(["charts"])).toContain("lose it");
-    expect(lossyWarning(["charts", "images"])).toContain("lose them");
+  it.each<[string, LossyFeature[]]>([
+    ["them", ["charts"]],
+    ["them", ["sparklines"]],
+    ["them", ["images"]],
+    ["them", ["pivotTables"]],
+    ["them", ["tables"]],
+    ["them", ["macros"]],
+    ["them", ["comments"]],
+    ["them", ["definedNames"]],
+    ["them", ["hyperlinks"]],
+    ["it", ["conditionalFormatting"]],
+    ["it", ["dataValidation"]],
+    ["them", ["conditionalFormatting", "dataValidation"]],
+    ["it", ["dataValidation", "autoFilter"]],
+  ])('says "%s" for %j', (word, features) => {
+    expect(lossyWarning(features)).toContain(`Saving will write the cells and lose ${word}.`);
   });
 });
 
@@ -521,10 +593,11 @@ describe("the warning about links", () => {
     ["an empty cell with a format", ["A1", "B1"], ["A1"]],
     ["a cell that isn't in the file", ["A1", "C5"], ["A1"]],
     ["a range of empty cells", ["B1:C5"], []],
-  ])("has the words of before when a save loses the link of %s", async (_which, refs, kept) => {
+  ])("names links when a save loses the one of %s", async (_which, refs, kept) => {
     expect(await opened(await linkedAt(...refs))).toEqual({
       kept,
-      warning: "This workbook contains hyperlinks, which Sheets cannot save. Saving will write the cells and lose it.",
+      warning:
+        "This workbook contains hyperlinks, which Sheets cannot save. Saving will write the cells and lose them.",
     });
   });
 

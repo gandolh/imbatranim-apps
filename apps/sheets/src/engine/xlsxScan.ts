@@ -4,6 +4,7 @@ import { renameInFormula, sheetNames, type RenamedSheets } from "./sheetNames";
 
 export type LossyFeature =
   | "charts"
+  | "sparklines"
   | "images"
   | "pivotTables"
   | "tables"
@@ -20,6 +21,7 @@ export type Severity = "content" | "view";
 
 export const FEATURE_INFO: Record<LossyFeature, { label: string; severity: Severity }> = {
   charts: { label: "charts", severity: "content" },
+  sparklines: { label: "sparklines", severity: "content" },
   images: { label: "images", severity: "content" },
   pivotTables: { label: "pivot tables", severity: "content" },
   tables: { label: "table ranges", severity: "content" },
@@ -35,6 +37,7 @@ export const FEATURE_INFO: Record<LossyFeature, { label: string; severity: Sever
 
 const REPORT_ORDER: LossyFeature[] = [
   "charts",
+  "sparklines",
   "images",
   "pivotTables",
   "macros",
@@ -64,6 +67,8 @@ const PART_EVIDENCE: { feature: LossyFeature; test: (name: string) => boolean }[
 ];
 
 const SHEET_EVIDENCE: { feature: LossyFeature; pattern: RegExp }[] = [
+  // A sparklineGroup with an empty sparklines in it can stay behind when the last sparkline is gone.
+  { feature: "sparklines", pattern: /<(?:[\w.-]+:)?sparkline[\s>]/ },
   { feature: "conditionalFormatting", pattern: /<conditionalFormatting[\s>]/ },
   { feature: "dataValidation", pattern: /<dataValidation[\s>]/ },
   { feature: "autoFilter", pattern: /<autoFilter[\s>]/ },
@@ -408,6 +413,10 @@ export async function inspectXlsx(bytes: ArrayBuffer): Promise<InspectResult> {
   };
 }
 
+function isPlural(feature: LossyFeature): boolean {
+  return feature !== "conditionalFormatting" && feature !== "dataValidation";
+}
+
 export function lossyWarning(features: LossyFeature[]): string | null {
   if (features.length === 0) return null;
   const content = features.filter((f) => FEATURE_INFO[f].severity === "content");
@@ -417,8 +426,9 @@ export function lossyWarning(features: LossyFeature[]): string | null {
   if (content.length === 0) {
     return `Saving will not preserve this workbook’s ${list(view)}.`;
   }
+  const lost = content.length > 1 || isPlural(content[0]) ? "them" : "it";
   const tail = view.length > 0 ? ` It will also lose ${list(view)}.` : "";
-  return `This workbook contains ${list(content)}, which Sheets cannot save. Saving will write the cells and lose ${content.length === 1 ? "it" : "them"}.${tail}`;
+  return `This workbook contains ${list(content)}, which Sheets cannot save. Saving will write the cells and lose ${lost}.${tail}`;
 }
 
 function joinList(items: string[]): string {

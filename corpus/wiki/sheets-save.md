@@ -1,5 +1,5 @@
 ---
-summary: What Sheets keeps through a save, and where (split from sheets-app.md on 2026-12-25). The cell forms Univer's snapshot has and both writers must read (shared formulas, documents, truth values, errors), how an array formula keeps its range and values, how a single result is repeated over a fixed range, cells with a link, colours, turned and raised text, the looks that Univer has no word for, the prefix Excel stores its newer functions with, the names of sheets, and what a workbook says about itself. How a sheet is set up for paper and its printed cells are in sheets-paper.md. The layout and the table of Univer's `custom` fields are in sheets-layout.md. Read before changing the xlsx or CSV reader, the writer or `snapshot()`.
+summary: What Sheets keeps through a save, and where (split from sheets-app.md on 2026-12-25). The cell forms Univer's snapshot has and both writers must read (shared formulas, documents, truth values, errors), how an array formula keeps its range and values, how a single result is repeated over a fixed range, cells with a link, colours, turned and raised text, the looks that Univer has no word for, the prefix Excel stores its newer functions with, the names of sheets, what a workbook says about itself, and what the warning on opening names because no save keeps it. How a sheet is set up for paper and its printed cells are in sheets-paper.md. The layout and the table of Univer's `custom` fields are in sheets-layout.md. Read before changing the xlsx or CSV reader, the writer or `snapshot()`.
 updated: 2026-12-27
 ---
 
@@ -167,3 +167,16 @@ Its author, title, subject, keywords, comment, category, status, language, compa
 the workbook's own `custom` field as `about` (2026-12-27), by ExcelJS's names for them. "Last changed by" is "Unknown" and
 the time of the change is the save's, because Sheets doesn't know who saves. A workbook without an author gets "Unknown". A
 time that can't be read is left out.
+
+## What is named and not kept
+
+The bar over the grid and the notification on opening name what a save loses. The list, its order and the sentence are in
+`engine/xlsxScan.ts`. The sentence ends "lose them", and "lose it" only for conditional formatting or data validation
+alone, whose words are singular (2026-12-27).
+
+- **Sparklines** (2026-12-27), the small charts inside a cell, are named after the charts. They stand in the extension
+  list of the sheet's own XML, where neither ExcelJS nor Univer has a place for them. A sparkline holds the addresses of
+  the cells it draws and of its own cell, and a wrong one after a moved row would show other numbers without a sign, so
+  they aren't carried like the elements in [sheets-paper.md](sheets-paper.md).
+- The search looks for the single `sparkline` element with any prefix. `sparklineGroup` and `sparklines` also stand in a
+  group that is empty.
