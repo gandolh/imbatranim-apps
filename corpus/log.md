@@ -1039,3 +1039,40 @@ drops links for every other. [Task 52](briefs/done/52-the-sheets-warning-no-long
 ## [2026-12-25] done | Task 52: The Sheets warning no longer names links
 
 Sheets' warning on opening names links only when a save would lose one, as on an empty cell; for every other workbook they are gone from it ([the drawing](../design/52-the-sheets-warning-no-longer-names-links/README.md)). See [the brief](briefs/done/52-the-sheets-warning-no-longer-names-links.md).
+
+## [2026-12-27] todo | Tasks 55 to 66 filed: the open todos become briefs
+
+The owner had the Backlog's open todos read on 2026-12-27 and asked for every item to be built, with two rules: stored
+data stays as it is, and a person sees no difference without an approved drawing. Each item was checked again in the
+code before it became a brief. Nothing was built.
+
+- [Task 55](briefs/todo/55-a-sheets-name-never-stops-a-workbook.md), A sheet's name never stops a workbook from
+  opening or being saved: a workbook with a long sheet name or one called "History" opens and saves in Sheets, and its
+  formulas follow the name.
+- [Task 56](briefs/todo/56-sheets-keeps-a-workbooks-author-and-title.md), Sheets keeps a workbook's author and title:
+  a save in Sheets keeps the workbook's author, title and the other facts about it.
+- [Task 57](briefs/todo/57-the-mark-beside-a-closed-group-stays.md), The mark beside a closed group stays through a
+  save: the row or column beside a closed group says that it is closed after a save in Sheets, and only that one.
+- [Task 58](briefs/todo/58-sheets-keeps-a-tabs-colour-and-hidden-gridlines.md), Sheets keeps a tab's colour, hidden
+  gridlines and the zoom: a tab's colour, hidden gridlines and the zoom stay through a save in Sheets, also when they
+  were set there.
+- [Task 59](briefs/todo/59-sheets-keeps-rotated-raised-and-double-underlined-text.md), Sheets keeps rotated, raised,
+  lowered and double underlined text: rotated, raised, lowered and double underlined text stays through a save in
+  Sheets, also when it was rotated there.
+- [Task 60](briefs/todo/60-sheets-keeps-how-a-sheet-is-set-up-for-paper.md), Sheets keeps how a sheet is set up for
+  paper: landscape, paper, margins, scaling, headers and footers stay through a save in Sheets.
+- [Task 61](briefs/todo/61-sheets-keeps-the-cell-looks-it-cannot-show.md), Sheets keeps the cell looks it cannot show:
+  patterns, gradients, indents, centring across cells and the finer lines of a cell stay through a save in Sheets.
+- [Task 62](briefs/todo/62-sheets-keeps-the-style-of-a-whole-column.md), Sheets keeps the style of a whole column or
+  row: the style of a whole column or row stays through a save in Sheets, and a cell typed into it takes it on.
+- [Task 63](briefs/todo/63-sheets-keeps-print-areas-repeated-rows-and-page-breaks.md), Sheets keeps print areas,
+  repeated rows and page breaks: a sheet's print area, the rows and columns repeated on each page and the page breaks
+  stay through a save in Sheets and move with the rows.
+- [Task 64](briefs/todo/64-sheets-keeps-a-sheets-lock-and-its-open-cells.md), Sheets keeps a sheet's lock and the
+  cells left open in it: a locked sheet stays locked through a save in Sheets, with its password, its open cells and
+  what its lock allows.
+- [Task 65](briefs/blocked/65-the-sheets-warning-names-sparklines.md), waits for its drawing, The Sheets warning names
+  sparklines: the bar over the grid names sparklines, which a save in Sheets drops.
+- [Task 66](briefs/todo/66-git-guis-recents-keep-a-folder-missing-on-one-branch.md), Git GUI's recents keep a folder
+  that one branch doesn't have: a repository reopened from Git GUI's recents opens on a branch that doesn't have its
+  folder, and stays in the list.
