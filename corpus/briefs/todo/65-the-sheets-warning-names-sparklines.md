@@ -1,6 +1,8 @@
 # Task 65: The Sheets warning names sparklines
 
-**Blocked by:** the owner's yes to its drawing on the design board
+**Drawing:** design/65-the-sheets-warning-names-sparklines/, approved 2026-12-27. The owner chose "lose them" for a
+single kind whose word is a plural, such as charts or sparklines. Where a number here and the drawing differ, the
+drawing wins.
 
 **Depends on:** 64, so that the bar names what is still lost when the others are built.
 
@@ -18,7 +20,7 @@ A sparkline is a small chart inside one cell. Sheets doesn't show it, a save tak
 says so. Everything else the todo of 2026-12-24 lists can be kept through a save. This can't: neither ExcelJS nor
 Univer has a place for it.
 
-The bar's list is in `apps/sheets/src/engine/xlsxScan.ts:3-69`, and `lossyWarning` (line 268) makes the sentence.
+The bar's list is in `apps/sheets/src/engine/xlsxScan.ts:3-69`, and `lossyWarning` makes the sentence.
 "Charts" are found by their parts of the package, and a sparkline has no part: it stands in the sheet's own XML, in
 the extension list. Shown by a script on 2026-12-27: a file with a sparkline opens with no warning, and the saved file
 has none.
@@ -28,12 +30,14 @@ has none.
 The warning bar over the grid in Sheets, light and dark, for two files:
 
 1. One that has only sparklines: "This workbook contains sparklines, which Sheets cannot save. Saving will write the
-   cells and lose it."
+   cells and lose them." The picture was drawn with "lose it"; the owner approved "lose them".
 2. One that also has charts and filters: "This workbook contains charts and sparklines, which Sheets cannot save.
    Saving will write the cells and lose them. It will also lose filters."
 
-The same sentence comes in the notification on opening. The end of the sentence is today's: one kind of loss says "it"
-and several say "them", also for "charts" alone, as in brief 48's drawing. The bar's look, its icon and its X don't
+The same sentence comes in the notification on opening. The end of the sentence changes with the owner's yes of
+2026-12-27: a single kind whose word is a plural says "them" (charts, images, pivot tables, table ranges, macros,
+comments, named ranges, sparklines), and only "conditional formatting" and "data validation" alone say "it". Before,
+every single kind said "it", also "charts", as in brief 48's drawing. The bar's look, its icon and its X don't
 change.
 
 ## Decisions
@@ -43,7 +47,10 @@ All settled. None is open.
 - **The new word is "sparklines",** in the group of losses that touch the content, right after "charts".
 - **It is named, not kept.** A sparkline holds the addresses of the cells it draws and of its own cell, and a wrong
   one after a moved row would show other numbers without a sign.
-- **It counts when a sheet's XML has a sparkline in it,** and not when it has only an empty group.
+- **It counts when a sheet's XML has a sparkline in it,** and not when it has only an empty group. The search looks for
+  the single `sparkline` element, with any prefix: `sparklineGroup` and `sparklines` also stand in an empty group.
+- **"It" or "them" follows the word.** One function says which of the bar's words are plurals, and the sentence asks
+  it. The tests that hold today's sentence for charts alone, and for each other single plural kind, change with it.
 - **Nothing that is saved changes.**
 
 ## Files you OWN
@@ -63,6 +70,8 @@ All settled. None is open.
 
 ## Acceptance
 
+- The built page or picture is captured beside the pictures in `design/65-the-sheets-warning-names-sparklines/`, and
+  the outcome names every difference.
 - The built bar is captured beside the drawing's pictures, light and dark, and the outcome names every difference.
 - The two sentences are the drawn ones.
 - A file without sparklines gets the warning it gets today, word for word, and every test of `lossyWarning` passes

@@ -1,0 +1,37 @@
+diff --git a/apps/sheets/src/engine/xlsxScan.ts b/apps/sheets/src/engine/xlsxScan.ts
+index 5dee96e..9114795 100644
+--- a/apps/sheets/src/engine/xlsxScan.ts
++++ b/apps/sheets/src/engine/xlsxScan.ts
+@@ -3,6 +3,7 @@ import { sheetNames, type RenamedSheets } from "./sheetNames";
+ 
+ export type LossyFeature =
+   | "charts"
++  | "sparklines"
+   | "images"
+   | "pivotTables"
+   | "tables"
+@@ -19,6 +20,7 @@ export type Severity = "content" | "view";
+ 
+ export const FEATURE_INFO: Record<LossyFeature, { label: string; severity: Severity }> = {
+   charts: { label: "charts", severity: "content" },
++  sparklines: { label: "sparklines", severity: "content" },
+   images: { label: "images", severity: "content" },
+   pivotTables: { label: "pivot tables", severity: "content" },
+   tables: { label: "table ranges", severity: "content" },
+@@ -34,6 +36,7 @@ export const FEATURE_INFO: Record<LossyFeature, { label: string; severity: Sever
+ 
+ const REPORT_ORDER: LossyFeature[] = [
+   "charts",
++  "sparklines",
+   "images",
+   "pivotTables",
+   "macros",
+@@ -63,6 +66,8 @@ const PART_EVIDENCE: { feature: LossyFeature; test: (name: string) => boolean }[
+ ];
+ 
+ const SHEET_EVIDENCE: { feature: LossyFeature; pattern: RegExp }[] = [
++  // In the sheet's extension list. A group can stay behind with no sparkline in it.
++  { feature: "sparklines", pattern: /<(?:\w+:)?sparkline[\s>]/ },
+   { feature: "conditionalFormatting", pattern: /<conditionalFormatting[\s>]/ },
+   { feature: "dataValidation", pattern: /<dataValidation[\s>]/ },
+   { feature: "autoFilter", pattern: /<autoFilter[\s>]/ },
