@@ -49,6 +49,9 @@ Accessories, Developer), and the small server some of them use. Read
   formula worker: load the page twice before you look.
 - The desktop starts the server with `node server/src/server.ts`; that path is
   in `os/descriptor.template.json`, `server/package.json` and `osBuild.test.ts`.
+- In Sheets the style of a whole row or column sits in `rowData` and
+  `columnData` under `custom.style`, not `s`: a test that reads `s` there gets
+  `undefined`.
 
 ## Hard rules
 
