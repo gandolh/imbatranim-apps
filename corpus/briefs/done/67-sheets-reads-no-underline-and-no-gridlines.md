@@ -84,3 +84,29 @@ All settled. None is open.
 - An invented workbook with none of these, saved by the code from before and by this one, is byte for byte the same in
   every part but the one with the time.
 - `npm run check` exits 0. Deploy step: none. People get it when the system's app catalog moves to a newer commit.
+
+## Outcome
+
+Built 2026-12-29, in the commit whose subject ends in (brief 67).
+
+- **"No underline".** `fontToStyle` in `apps/sheets/src/engine/xlsxMapping.ts` passes over the word "none". The saved file has no
+  `<u>` for the cell, nor for the run.
+- **The view's words.** `viewInDigits` in `apps/sheets/src/engine/xlsxScan.ts`, beside `lockInDigits`, turns the four misread
+  answers into digits, in each part that `sheetParts` names. It runs after the sheets have their new names, so a sheet whose name
+  Excel doesn't take is found too. The other words stay, and such a file goes to ExcelJS as the bytes it came in.
+- **The hidden ruler** is a key of `FileView` and `readView` in `apps/sheets/src/engine/sheetLayout.ts`. `writeLayout` hands the
+  whole view on, so nothing changed there.
+
+**Tests.** Three in `sheetLayout.test.ts` and one in `xlsxMapping.test.ts`, on workbooks made in the test whose XML is then edited.
+Three failed on the code before: the cell and the run with "none", the four views with words, and the same four with digits, which
+failed on the ruler alone. The fourth holds what stays: a sheet with LibreOffice's usual words comes back from `inspectXlsx` as the
+very bytes. No test that was there changed.
+
+**Before and after.** An invented workbook with frozen panes, hidden gridlines and headings, a sheet from right to left (all as
+digits), the four kinds of underline, a link, a merge, an open cell and a hidden row, saved by the code before and by this one: all
+20 parts are byte for byte the same.
+
+**Checks run:** `npm run check:fast`, exit 0, and five test files of Sheets' engine, 216 tests passed.
+**Checks skipped:** the full `npm run check`, which runs once before the push; a file that LibreOffice or Excel itself wrote, as
+none was at hand; a look in a browser, as the tests read the opened workbook and the saved XML.
+**Owner steps:** none. It reaches people with the OS's next pin.

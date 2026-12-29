@@ -1136,7 +1136,7 @@ A folder inside a repository stays in Git GUI's recent repositories, and opens f
 Every open todo was read against today's code. What was already repaired is closed, what waits on something outside
 stays, and the rest became these briefs. Nothing was built.
 
-- [Task 67](briefs/todo/67-sheets-reads-no-underline-and-no-gridlines.md), Sheets reads "no underline" and "no
+- [Task 67](briefs/done/67-sheets-reads-no-underline-and-no-gridlines.md), Sheets reads "no underline" and "no
   gridlines" in every way a file writes them: a written "no underline" and a "no gridlines" said with a word open and
   are saved as the file says.
 - [Task 68](briefs/blocked/68-turned-and-upright-text-is-readable-in-sheets.md), waits for its drawing, Turned text
@@ -1145,3 +1145,7 @@ stays, and the rest became these briefs. Nothing was built.
 - [Task 69](briefs/blocked/69-an-open-coloured-tab-is-dark-in-dark.md), waits for its drawing, The open tab of a
   coloured sheet is dark in the dark theme: in the dark theme the open tab of a sheet with a colour has the dark
   background and white name of any other open tab.
+
+## [2026-12-29] done | Task 67: Sheets reads "no underline" and "no gridlines" in every way a file writes them
+
+Text that a file marks as not underlined opens and is saved without a line in Sheets. Hidden gridlines, headings and ruler, and a sheet from right to left, are read and saved also when the file says them with a word, as LibreOffice does. A hidden ruler was lost in both forms before. See [the brief](briefs/done/67-sheets-reads-no-underline-and-no-gridlines.md).

@@ -3,6 +3,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import type { IWorkbookData, IWorksheetData } from "@univerjs/presets";
 import { parse, serialize } from "./xlsxMapping";
+import { inspectXlsx } from "./xlsxScan";
 
 type Sheets = Partial<IWorksheetData>[];
 
@@ -423,6 +424,53 @@ describe("a tab's colour, the gridlines and the view", () => {
     expect(set.views[0]).toMatchObject({ showGridLines: false, zoomScale: 100 });
     expect(unset.properties.tabColor).toBeUndefined();
     expect(unset.views ?? []).toEqual([]);
+  });
+});
+
+describe("the yes and no of a sheet's view", () => {
+  const SHEETS = [1, 2, 3, 4].map((n) => `xl/worksheets/sheet${n}.xml`);
+  const VIEW = /<sheetView\s([^>]*?)\/?>/;
+
+  function noes(wb: ExcelJS.Workbook): void {
+    wb.addWorksheet("Lines", { views: [{ state: "frozen", xSplit: 1, ySplit: 2, showGridLines: false }] });
+    wb.addWorksheet("Headings", { views: [{ state: "normal", showRowColHeaders: false }] });
+    wb.addWorksheet("Ruler", { views: [{ state: "normal", showRuler: false }] });
+    wb.addWorksheet("From the right", { views: [{ state: "normal", rightToLeft: true }] });
+  }
+
+  const inWords = (xml: string) =>
+    xml.replace(/(\sshow\w+)="0"/, '$1="false"').replace('rightToLeft="1"', 'rightToLeft="true"');
+
+  it.each([
+    ["digits", (xml: string) => xml],
+    ["words", inWords],
+  ])("is read and saved from a file that says it in %s", async (_name, said) => {
+    const { workbook, sheets } = await opened(noes, Object.fromEntries(SHEETS.map((part) => [part, said])));
+    expect(sheets.map(({ showGridlines, custom }) => ({ showGridlines, custom }))).toEqual([
+      { showGridlines: 0, custom: undefined },
+      { showGridlines: undefined, custom: { view: { showRowColHeaders: false } } },
+      { showGridlines: undefined, custom: { view: { showRuler: false } } },
+      { showGridlines: undefined, custom: { view: { rightToLeft: true } } },
+    ]);
+    expect(sheets[0].freeze).toEqual({ xSplit: 1, startColumn: 1, ySplit: 2, startRow: 2 });
+    const files = unzipSync(new Uint8Array(await serialize(workbook)));
+    const views = SHEETS.map((part) => VIEW.exec(strFromU8(files[part]))?.[1]);
+    expect(views).toEqual([
+      'workbookViewId="0" showGridLines="0"',
+      'workbookViewId="0" showRowColHeaders="0"',
+      'workbookViewId="0" showRuler="0"',
+      'workbookViewId="0" rightToLeft="1"',
+    ]);
+  });
+
+  it("leaves a file as it is that says the usual ones in words, as LibreOffice does on every sheet", async () => {
+    const wb = new ExcelJS.Workbook();
+    wb.addWorksheet("Usual", { views: [{ state: "normal", zoomScale: 90 }] });
+    const usual =
+      '<sheetView showFormulas="false" showGridLines="true" showRowColHeaders="true" showRuler="true" showZeros="true" rightToLeft="false" tabSelected="true" view="normal" workbookViewId="0"/>';
+    const bytes = withParts(await wb.xlsx.writeBuffer(), { [SHEETS[0]]: (xml) => xml.replace(VIEW, usual) });
+    expect(strFromU8(unzipSync(new Uint8Array(bytes))[SHEETS[0]])).toContain(usual);
+    expect((await inspectXlsx(bytes)).bytes).toBe(bytes);
   });
 });
 

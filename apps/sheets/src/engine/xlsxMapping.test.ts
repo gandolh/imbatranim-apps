@@ -452,6 +452,30 @@ describe("text that is turned, raised, lowered or underlined twice", () => {
     expect((await savedCell({ v: "x", s: { ul: { s: 1, t: 12 } } })).font).toEqual({ underline: true });
     expect((await savedCell({ v: "x", s: { bl: 1, ul: { s: 0, t: 10 } } })).font).toEqual({ bold: true });
   });
+
+  it("has no line under it when the file says that it has none, for a cell and for a part of one", async () => {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet("S");
+    ws.getCell("A1").value = "x";
+    ws.getCell("A1").font = { ...PLAIN, size: 14, underline: "double" };
+    const [bold, twice] = [{ ...PLAIN, bold: true } as const, { ...PLAIN, underline: "double" } as const];
+    const richText = [
+      { font: bold, text: "one " },
+      { font: twice, text: "two" },
+    ];
+    ws.getCell("B1").value = { richText };
+    const files = unzipSync(new Uint8Array(await wb.xlsx.writeBuffer()));
+    const FONTS = ["xl/styles.xml", "xl/sharedStrings.xml"];
+    for (const part of FONTS) {
+      files[part] = strToU8(strFromU8(files[part]).replace('<u val="double"/>', '<u val="none"/>'));
+    }
+    const { workbook: opened } = await parse(zipSync(files).slice().buffer);
+    const [cell, parted] = Object.values(opened.sheets?.["sheet-1"]?.cellData?.[0] ?? {});
+    expect(cell.s).toEqual({ ff: "Calibri", fs: 14 });
+    expect(parted.p?.body?.textRuns).toEqual([{ st: 0, ed: 4, ts: { bl: 1 } }]);
+    const after = unzipSync(new Uint8Array(await serialize(opened as IWorkbookData)));
+    expect(FONTS.map((part) => strFromU8(after[part])).join("")).not.toMatch(/<u[\s/>]/);
+  });
 });
 
 describe("what a workbook says about itself", () => {

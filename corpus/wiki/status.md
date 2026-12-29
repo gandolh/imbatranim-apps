@@ -190,6 +190,8 @@ Brief 65 (2026-12-27): the warning on opening names sparklines in Sheets, and sa
 
 Brief 66 (2026-12-27): Git GUI's `recents.json` keeps a repository's `top` beside a folder inside it, and a folder that isn't found is asked for again there, so it opens on a branch that lacks it and stays in the list. Reaches the OS with its next pin.
 
+Brief 67 (2026-12-29): Sheets reads a written "no underline" ([sheets-save.md](sheets-save.md)), and hidden gridlines, headings and ruler and a sheet from right to left said with a word ([sheets-layout.md](sheets-layout.md)). Reaches the OS with its next pin.
+
 Open todos are in [todos/](../todos/).
 
 Test files for the walks: [test-files.md](test-files.md).

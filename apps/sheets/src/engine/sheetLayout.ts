@@ -22,7 +22,10 @@ type SheetMarks = {
 
 // How another program shows the sheet. The window opens it as any other: the zoom was chosen for another screen.
 type FileView = Partial<
-  Pick<ExcelJS.WorksheetViewCommon, "zoomScale" | "zoomScaleNormal" | "showRowColHeaders" | "rightToLeft"> &
+  Pick<
+    ExcelJS.WorksheetViewCommon,
+    "zoomScale" | "zoomScaleNormal" | "showRowColHeaders" | "showRuler" | "rightToLeft"
+  > &
     Pick<ExcelJS.WorksheetViewNormal, "style">
 >;
 
@@ -44,11 +47,13 @@ function readFreeze(ws: ExcelJS.Worksheet): IFreeze | undefined {
 }
 
 function readView(ws: ExcelJS.Worksheet): FileView | undefined {
-  const { zoomScale, zoomScaleNormal, showRowColHeaders, rightToLeft, style }: FileView = ws.views?.[0] ?? {};
+  const own: FileView = ws.views?.[0] ?? {};
+  const { zoomScale, zoomScaleNormal, showRowColHeaders, showRuler, rightToLeft, style } = own;
   const view: FileView = {
     ...(zoomScale && zoomScale !== USUAL_ZOOM && { zoomScale }),
     ...(zoomScaleNormal && zoomScaleNormal !== USUAL_ZOOM && { zoomScaleNormal }),
     ...(showRowColHeaders === false && { showRowColHeaders }),
+    ...(showRuler === false && { showRuler }),
     ...(rightToLeft && { rightToLeft }),
     ...((style === "pageBreakPreview" || style === "pageLayout") && { style }),
   };

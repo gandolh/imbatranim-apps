@@ -7,7 +7,7 @@ tags: [sheets]
 
 # Sheets, what the file's own looks show now that reads worse
 
-Promoted on 2026-12-29 to [task 67](../briefs/todo/67-sheets-reads-no-underline-and-no-gridlines.md) (no underline, no
+Promoted on 2026-12-29 to [task 67](../briefs/done/67-sheets-reads-no-underline-and-no-gridlines.md) (no underline, no
 gridlines), [task 68](../briefs/blocked/68-turned-and-upright-text-is-readable-in-sheets.md) (turned and upright text) and
 [task 69](../briefs/blocked/69-an-open-coloured-tab-is-dark-in-dark.md) (the open coloured tab in the dark theme). Tasks 68 and
 69 wait for their drawings.

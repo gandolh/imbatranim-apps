@@ -1,6 +1,6 @@
 ---
 summary: The layout that Sheets keeps through a save (split from sheets-save.md on 2026-12-27) - widths, heights, merges, frozen panes, tab colours, gridlines, the file's zoom, hidden rows, columns and sheets, groups and the mark beside a closed one, a sheet's own default height, the style of a whole column or row - and the table of what sits in Univer's `custom` fields. Read before changing `engine/sheetLayout.ts` or adding a `custom` field.
-updated: 2026-12-27
+updated: 2026-12-29
 ---
 
 # The layout that a save keeps in Sheets
@@ -29,6 +29,13 @@ columns, merges and frozen panes; `xlsxMapping.ts` hides the sheets
   because the number was chosen for another program and screen. A zoom chosen in
   the window isn't saved. ExcelJS has all of `view` and the frozen panes in one
   entry of `views`, which is written only for a sheet that has one of them.
+- A file may say the yes and no of a sheet's view in digits or in words, and
+  LibreOffice writes the words. ExcelJS knows only the digits (2026-12-29): with a
+  word, hidden gridlines, headings and ruler read as shown, and a sheet from right
+  to left as one from the left. `viewInDigits` in `engine/xlsxScan.ts` turns these
+  four into digits before ExcelJS reads the file. The other word of each already
+  reads right and stays, so an ordinary file from LibreOffice isn't packed again
+  on opening.
 - Undoing a width runs no `sheet.command.`. An undo counts as an edit when one
   of its mutations ran, so Ctrl+Z with nothing to undo leaves Save off.
 
@@ -45,7 +52,7 @@ columns, merges and frozen panes; `xlsxMapping.ts` hides the sheets
 | a sheet | `ownRowHeight` | `defaultRowHeight` is the file's own |
 | a sheet | `veryHidden` | hidden by a macro's author, not in Excel's list |
 | a sheet | `summaryBelow`, `summaryRight` | `false` when a group's summary is on the other side |
-| a sheet | `view` | the file's zoom, hidden headings, right to left and page view |
+| a sheet | `view` | the file's zoom, hidden headings, hidden ruler, right to left and page view |
 | a sheet | `paper`, `fitToPage` | how it is set up for paper, see [sheets-paper.md](sheets-paper.md) |
 | a sheet | `printArea`, `printTitles`, `breaksPastShown` | its printed cells, see the same page |
 | a sheet | `editableRanges` | what some people may edit in a locked sheet, see the same page |

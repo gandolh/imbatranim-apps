@@ -1,6 +1,6 @@
 ---
 summary: What Sheets keeps through a save, and where (split from sheets-app.md on 2026-12-25). The cell forms Univer's snapshot has and both writers must read (shared formulas, documents, truth values, errors), how an array formula keeps its range and values, how a single result is repeated over a fixed range, cells with a link, colours, turned and raised text, the looks that Univer has no word for, the prefix Excel stores its newer functions with, the names of sheets, what a workbook says about itself, and what the warning on opening names because no save keeps it. How a sheet is set up for paper and its printed cells are in sheets-paper.md. The layout and the table of Univer's `custom` fields are in sheets-layout.md. Read before changing the xlsx or CSV reader, the writer or `snapshot()`.
-updated: 2026-12-27
+updated: 2026-12-29
 ---
 
 # What a save keeps in Sheets
@@ -120,6 +120,9 @@ cell has it, and each would carry a style.
 **Turned, raised, lowered and double underlined text** (2026-12-27) is in Univer's own `tr`, `va` and `ul.t`, for a cell and
 for a run in it. An angle changes its sign on the way: Excel counts upwards and Univer downwards, so its button "up" sets
 -45. Text upright letter by letter is `v: 1` with no angle.
+
+**"No underline"** can stand in a file as `<u val="none"/>` (2026-12-29). ExcelJS hands over the word "none", and Sheets reads
+it as no underline, for a cell and for a run in it. The save writes no `<u>` there, which means the same.
 
 **What Univer has no word for** (2026-12-27, `engine/cellLook.ts`) sits inside the cell's style under the app's own key `own`: a
 patterned or graded fill, the places "fill", "centre across", "justify" and "distributed", an indent, shrinking, the reading

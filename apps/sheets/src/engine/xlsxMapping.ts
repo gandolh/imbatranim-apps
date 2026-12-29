@@ -92,7 +92,9 @@ function fontToStyle(font: Partial<ExcelJS.Font> | undefined, palette: Palette):
   const st: ITextStyle = {};
   if (font?.bold) st.bl = 1;
   if (font?.italic) st.it = 1;
-  if (font?.underline) st.ul = { s: 1, ...(String(font.underline).startsWith("double") && { t: DOUBLE_LINE }) };
+  if (font?.underline && font.underline !== "none") {
+    st.ul = { s: 1, ...(String(font.underline).startsWith("double") && { t: DOUBLE_LINE }) };
+  }
   if (font?.strike) st.st = { s: 1 };
   if (font?.vertAlign === "subscript") st.va = LOWERED;
   if (font?.vertAlign === "superscript") st.va = RAISED;

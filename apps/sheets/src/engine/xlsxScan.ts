@@ -285,6 +285,16 @@ function lockInDigits(stylesXml: string): string {
   );
 }
 
+// ExcelJS knows only the digits here too. A word that it reads right anyway stays: LibreOffice writes the words on
+// every sheet, and each of its files would be packed again on opening.
+function viewInDigits(sheetXml: string): string {
+  return sheetXml.replace(/<sheetView\s[^>]*>/g, (tag) =>
+    tag
+      .replace(/(\s(?:showGridLines|showRowColHeaders|showRuler)=)"false"/g, '$1"0"')
+      .replace('rightToLeft="true"', 'rightToLeft="1"'),
+  );
+}
+
 const PRINT_NAME = /<definedName\s((?:"[^"]*"|[^">])*)>([^<]*)<\/definedName>/g;
 
 // The texts of a sheet's `_xlnm.Print_Area` and `_xlnm.Print_Titles`, by those names, and its page breaks.
@@ -347,8 +357,15 @@ export async function inspectXlsx(bytes: ArrayBuffer): Promise<InspectResult> {
   if (isNamedAnew) files["xl/workbook.xml"] = strToU8(namedXml);
   const stylesXml = text("xl/styles.xml") ?? "";
   const readableStyles = lockInDigits(stylesXml);
-  const isRewritten = isNamedAnew || readableStyles !== stylesXml;
+  let isRewritten = isNamedAnew || readableStyles !== stylesXml;
   if (readableStyles !== stylesXml) files["xl/styles.xml"] = strToU8(readableStyles);
+  for (const part of sheetParts(text).values()) {
+    const sheetXml = text(part) ?? "";
+    const readableSheet = viewInDigits(sheetXml);
+    if (readableSheet === sheetXml) continue;
+    files[part] = strToU8(readableSheet);
+    isRewritten = true;
+  }
   const palette = { theme: text("xl/theme/theme1.xml"), styles: text("xl/styles.xml") };
   const ownRowHeights = sheetsWithOwnRowHeight(text);
   const spilling = spillingArrays(text);
