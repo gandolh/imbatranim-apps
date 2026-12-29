@@ -134,9 +134,10 @@ function cellToUniverStyle(cell: Look, palette: Palette, withLook: LookReader): 
   else if (align?.vertical === "middle") st.vt = V_MIDDLE;
   else if (align?.vertical === "bottom") st.vt = V_BOTTOM;
   if (align?.wrapText) st.tb = WRAP_WRAP;
-  // Excel counts an angle upwards and Univer downwards.
+  // Excel counts an angle upwards and Univer downwards. Univer turns wrapped lines as one block that is as wide as the
+  // cell, and a low row cuts it, so such text opens level.
   if (align?.textRotation === "vertical") st.tr = { a: 0, v: 1 };
-  else if (align?.textRotation) st.tr = { a: -align.textRotation };
+  else if (align?.textRotation && !align.wrapText) st.tr = { a: -align.textRotation };
 
   const borders = cellToUniverBorders(cell, palette);
   if (borders) st.bd = borders;

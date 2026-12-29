@@ -181,6 +181,43 @@ describe("a workbook that went through Univer", { timeout: 60_000 }, () => {
     expect(await indents()).toEqual([undefined, 2, undefined, 3]);
   });
 
+  it("has the turn of wrapped text through typing, clearing, a row above and undo, unless a person sets another", async () => {
+    const {
+      book,
+      sheet,
+      saved: savedNow,
+    } = await opened(
+      await file((wb) => {
+        const row = wb.addWorksheet("S").addRow(["typed", "cleared", "leaning", "level", "one line", "wiped"]);
+        row.eachCell((cell) => (cell.alignment = { textRotation: 90, wrapText: true }));
+      }),
+    );
+    const turns = async (row: number) => {
+      const cells = (await savedNow()).worksheets[0].getRow(row);
+      return [1, 2, 3, 4, 5, 6].map((c) => {
+        const { textRotation, wrapText } = cells.getCell(c).alignment ?? {};
+        return [textRotation, wrapText];
+      });
+    };
+    const asInFile = [90, true];
+    sheet.getRange("A1").setValue("new words");
+    sheet.getRange("B1").clearContent();
+    sheet.getRange("C1").setTextRotation(-45);
+    sheet.getRange("D1").setTextRotation(0);
+    sheet.getRange("E1").setWrap(false);
+    sheet.getRange("F1").clearFormat();
+    const now = [asInFile, asInFile, [45, true], [undefined, true], [90, undefined], [undefined, undefined]];
+    expect(await turns(1)).toEqual(now);
+    sheet.insertRowBefore(0);
+    expect(await turns(2)).toEqual(now);
+    sheet.deleteRow(1);
+    expect((await turns(2))[0]).toEqual([undefined, undefined]);
+    book.undo();
+    expect(await turns(2)).toEqual(now);
+    for (let steps = 0; steps < 4; steps++) book.undo();
+    expect(await turns(1)).toEqual([asInFile, asInFile, [45, true], asInFile, asInFile, asInFile]);
+  });
+
   it("has a column's style one column further when one is added before it, and on what is typed there", async () => {
     const yellow = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFF2CC" } } as const;
     const { sheet, saved: savedNow } = await opened(

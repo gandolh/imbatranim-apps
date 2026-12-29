@@ -126,3 +126,44 @@ picture has a blue frame over the cells that matter.
   and 900 in B to F, so every header has filled neighbours.
 
 On the phone the same sheet from column A on, scrolled once so that E and F are seen.
+
+## Outcome
+
+Built 2026-12-30, in the commit whose subject ends in (brief 68). `cellToUniverStyle` in `apps/sheets/src/engine/xlsxMapping.ts`
+gives Univer an angle only when the text doesn't wrap. `lookReader` in `apps/sheets/src/engine/cellLook.ts` keeps the angle that was
+left out as `turn` in `own`, and `writeLook` writes it while the cell has no `tr`. The style of a whole row or column is read by the
+same function. Nothing of the sketch's half about upright text was built.
+
+**Tests.** Eleven in `cellLook.test.ts` and one in `univerKeeps.test.ts`. Four failed on the code before: 45, 90 and -90 opened level
+with the angle kept, and the style of a whole column and row. The others hold what must stay: a person's angle, an angle of 0,
+upright letters, the wrap turned off, the words gone, upright text with a wrap and without one, an angle on one line, and through
+Univer's own save typing, clearing, "clear format", a row above and a deleted row brought back. The test of the angles in
+`xlsxMapping.test.ts` is unchanged.
+
+**The two rules, broken on purpose.** With an angle of 0 counted as no choice, two tests failed. With upright text that wraps opened
+level, one did.
+
+**Read with openpyxl.** An invented workbook that openpyxl wrote, with 12 kinds of angle, upright letters and wraps on words, on
+numbers and on an empty cell, has the same angle, upright letters, wrap and place in each of its 36 cells after a save, straight and
+through Univer.
+
+**Before and after.** An invented workbook without turned text, but with wrapped cells, a wrapped column, indents, a hatched fill, a
+link, a merge and an open cell, saved by the code before and by this one, straight and through Univer: every part is byte for byte
+the same but `docProps/core.xml`, which has the time.
+
+**Beside the drawing.** The window and the phone were captured in light and dark, before and after, with row 1 at 110, 60 and 40 px,
+fitted, and beside empty cells. The new captures aren't in the design folder, whose README says that nobody edits it later.
+
+- The pictures of before are the drawing's, to the pixel.
+- Columns B to D are the approved ones, to the pixel, wherever row 1 has a height in the file.
+- **"TOTAL" in E and F lies on its side,** where the proposed pictures show it level. That half wasn't approved. In every picture
+  whose row has a height, E and F are the ones of before, to the pixel.
+- **The row without a height opens at 55 px,** where the drawing shows 50 and the code before gave 87. "TOTAL" on its side is as long
+  as that; the three level lines alone need 50. Everything under the row stands 5 px lower than drawn.
+- No text of the drawing's sheet is over a neighbouring cell. In the row of 40 px the first of the three lines loses its top, as
+  drawn.
+
+**Checks run:** `npm run check:fast`, exit 0, and the three test files, 105 tests passed.
+**Checks skipped:** the full `npm run check`, which runs once before the push; Excel and LibreOffice, as neither was at hand; a look
+inside the OS.
+**Owner steps:** none. It reaches people with the OS's next pin.

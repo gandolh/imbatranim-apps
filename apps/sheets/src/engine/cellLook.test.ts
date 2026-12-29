@@ -132,6 +132,54 @@ describe("a look that Sheets has no word for", () => {
   });
 });
 
+describe("text that is turned and also wraps", () => {
+  const WRAPS = 3;
+
+  it.each([45, 90, -90])("opens level and wrapped, and is saved with its turn: %s", async (textRotation) => {
+    const turned = placed({ textRotation, wrapText: true, horizontal: "center" });
+    const workbook = await opened((ws) => void Object.assign(ws.getCell("A1"), { value: "Kilos picked" }, turned));
+    expect(cellOf(workbook)).toEqual({ v: "Kilos picked", s: { ht: 2, tb: WRAPS, own: { turn: textRotation } } });
+    const cell = (await saved(workbook)).getCell("A1");
+    expect(cell.value).toBe("Kilos picked");
+    expect(cell.alignment).toEqual(turned.alignment);
+  });
+
+  it("keeps its turn when its words are gone", async () => {
+    const turned = placed({ textRotation: -90, wrapText: true });
+    const workbook = await opened((ws) => void Object.assign(ws.getCell("A1"), { value: "Kilos picked" }, turned));
+    workbook.sheets["sheet-1"].cellData = { 0: { 0: { s: cellOf(workbook).s } } };
+    expect((await saved(workbook)).getCell("A1").alignment).toEqual(turned.alignment);
+  });
+
+  it("is level by the style of a whole column or row too, and what is typed there is saved turned", async () => {
+    const turned = placed({ textRotation: 90, wrapText: true });
+    const workbook = await opened((ws) => {
+      ws.getColumn(2).style = turned;
+      ws.getRow(3).alignment = { textRotation: 45, wrapText: true };
+      ws.getRow(3).height = 20;
+    });
+    const sheet = workbook.sheets["sheet-1"];
+    expect(sheet.columnData?.[1]?.custom?.style).toEqual({ tb: WRAPS, own: { turn: 90 } });
+    expect(sheet.rowData?.[2]?.custom?.style).toEqual({ tb: WRAPS, own: { turn: 45 } });
+    sheet.cellData = { ...sheet.cellData, 4: { 1: { v: "typed" } } };
+    const ws = await saved(workbook);
+    expect(ws.getColumn(2).alignment).toEqual({ textRotation: 90, wrapText: true });
+    expect(ws.getRow(3).alignment).toEqual({ textRotation: 45, wrapText: true });
+    expect(ws.getCell("B5").alignment).toEqual({ textRotation: 90, wrapText: true });
+  });
+
+  it.each<[string, Partial<ExcelJS.Alignment>, IStyleData]>([
+    ["upright letters that wrap", { textRotation: "vertical", wrapText: true }, { tb: WRAPS, tr: { a: 0, v: 1 } }],
+    ["upright letters on one line", { textRotation: "vertical" }, { tr: { a: 0, v: 1 } }],
+    ["an angle on one line", { textRotation: 45 }, { tr: { a: -45 } }],
+    ["level text that wraps", { wrapText: true }, { tb: WRAPS }],
+  ])("differs from %s, opened and saved as the file has it", async (_name, alignment, style) => {
+    const workbook = await opened(looking(placed(alignment)));
+    expect(cellOf(workbook).s).toEqual(style);
+    expect((await saved(workbook)).getCell("A1").alignment).toEqual(alignment);
+  });
+});
+
 describe("what a person sets in Sheets", () => {
   // The style as Univer hands it back after the change.
   async function changed(look: Look, change: (style: IStyleData) => IStyleData): Promise<ExcelJS.Cell> {
@@ -162,6 +210,26 @@ describe("what a person sets in Sheets", () => {
     expect(none.font.underline).toBeUndefined();
     const single = await changed(underlined("doubleAccounting"), (style) => ({ ...style, ul: { s: 1 } }));
     expect(single.font.underline).toBe(true);
+  });
+
+  it("is an angle in place of the file's turn, also an angle of 0, and the text still wraps", async () => {
+    const turned = placed({ textRotation: 90, wrapText: true });
+    const leaning = await changed(turned, (style) => ({ ...style, tr: { a: -45 } }));
+    expect(leaning.alignment).toEqual({ textRotation: 45, wrapText: true });
+    const level = await changed(turned, (style) => ({ ...style, tr: { a: 0 } }));
+    expect(level.alignment).toEqual({ wrapText: true });
+    const upright = await changed(turned, (style) => ({ ...style, tr: { a: 0, v: 1 } }));
+    expect(upright.alignment).toEqual({ textRotation: "vertical", wrapText: true });
+  });
+
+  it("is text on one line, which the file's turn outlives", async () => {
+    const turned = placed({ textRotation: 90, wrapText: true, horizontal: "center" });
+    const OVERFLOW = 1;
+    const CLIP = 2;
+    for (const tb of [OVERFLOW, CLIP]) {
+      const cell = await changed(turned, (style) => ({ ...style, tb }));
+      expect(cell.alignment).toEqual({ textRotation: 90, horizontal: "center" });
+    }
   });
 
   it("is an edge of another colour or kind in place of the file's, with the other edges as they were", async () => {

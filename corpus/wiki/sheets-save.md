@@ -1,6 +1,6 @@
 ---
 summary: What Sheets keeps through a save, and where (split from sheets-app.md on 2026-12-25). The cell forms Univer's snapshot has and both writers must read (shared formulas, documents, truth values, errors), how an array formula keeps its range and values, how a single result is repeated over a fixed range, cells with a link, colours, turned and raised text, the looks that Univer has no word for, the prefix Excel stores its newer functions with, the names of sheets, what a workbook says about itself, and what the warning on opening names because no save keeps it. How a sheet is set up for paper and its printed cells are in sheets-paper.md. The layout and the table of Univer's `custom` fields are in sheets-layout.md. Read before changing the xlsx or CSV reader, the writer or `snapshot()`.
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # What a save keeps in Sheets
@@ -121,18 +121,28 @@ cell has it, and each would carry a style.
 for a run in it. An angle changes its sign on the way: Excel counts upwards and Univer downwards, so its button "up" sets
 -45. Text upright letter by letter is `v: 1` with no angle.
 
+**Turned text that also wraps opens level** (2026-12-30), wrapped inside its cell, and the file's angle is kept as `turn` in `own`,
+below. Univer lays the wrapped lines out as wide as the cell and turns the whole block, so in a low row the text ran over empty
+neighbours and was cut at a filled one. The style of a whole row or column goes by the same rule.
+
+- Any `tr` on such a cell is a person's own choice, an angle of 0 too, and then the kept turn isn't written. With the wrap turned
+  off the turn stays, and the cell opens turned the next time.
+- Upright text stays as Univer draws it, the whole word on its side, with a wrap and without one: its letters a few to a line read
+  worse. An angle without a wrap is drawn well and stays too.
+- A cell that a person turns and wraps in the window is drawn turned until the file is opened again.
+
 **"No underline"** can stand in a file as `<u val="none"/>` (2026-12-29). ExcelJS hands over the word "none", and Sheets reads
 it as no underline, for a cell and for a run in it. The save writes no `<u>` there, which means the same.
 
 **What Univer has no word for** (2026-12-27, `engine/cellLook.ts`) sits inside the cell's style under the app's own key `own`: a
-patterned or graded fill, the places "fill", "centre across", "justify" and "distributed", an indent, shrinking, the reading
-order, the two accounting underlines, the kinds of line that Univer folds into others, a diagonal line, "not locked" and "formula
-hidden". The window shows none.
+patterned or graded fill, the places "fill", "centre across", "justify" and "distributed", an indent, shrinking, the turn of
+wrapped text, the reading order, the two accounting underlines, the kinds of line that Univer folds into others, a diagonal
+line, "not locked" and "formula hidden". The window shows none.
 
 - **In the style and not in `custom`,** because Univer empties `custom` when somebody clears the cell, and in Excel the format
   stays then. "Clear format" takes it along.
 - **What a person sets in Sheets wins.** The kept fill is written while the cell has no other, the kept place while Univer has
-  none, an indent while the place is the one it was read with, an underline while the cell has as many lines under it, a kind
+  none, an indent while the place is the one it was read with, a turn while Univer has no angle, an underline while the cell has as many lines under it, a kind
   of line while the edge has the colour and the kind it was read with.
 - **Univer copies only the keys it knows** when it writes a style into a cell: a deleted row that undo brings back, a pasted cell,
   an added row. `carryLooks` puts `own` back after `sheet.mutation.set-range-values`. Undo names the whole style of a cell, so

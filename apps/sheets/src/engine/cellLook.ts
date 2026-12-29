@@ -23,6 +23,7 @@ type OwnLook = {
   down?: ExcelJS.Alignment["vertical"];
   indent?: { by: number; at?: number };
   shrinks?: true;
+  turn?: ExcelJS.Alignment["textRotation"];
   readingOrder?: ExcelJS.Alignment["readingOrder"];
   underline?: AccountingUnderline;
   lines?: Partial<Record<Edge, { kind: ExcelJS.BorderStyle; s: number; color: string }>>;
@@ -99,7 +100,7 @@ const ORDER_FROM_TEXT = /\sreadingOrder="0"/;
 export function lookReader(palette: Palette, stylesXml = ""): LookReader {
   const isLeftToRightSure = !ORDER_FROM_TEXT.test(stylesXml);
   return ({ fill, font, alignment, border, protection }, style) => {
-    const { horizontal, vertical, indent, shrinkToFit, readingOrder } = alignment ?? {};
+    const { horizontal, vertical, indent, shrinkToFit, textRotation, readingOrder } = alignment ?? {};
     const kept = readFill(fill, palette);
     const underline = font?.underline;
     return withOwnLook(style, {
@@ -108,6 +109,7 @@ export function lookReader(palette: Palette, stylesXml = ""): LookReader {
       ...(PLACES_DOWN.has(vertical) && { down: vertical }),
       ...(indent && { indent: { by: indent, ...(style.ht && { at: style.ht }) } }),
       ...(shrinkToFit && { shrinks: true }),
+      ...(textRotation && !style.tr && { turn: textRotation }),
       ...((readingOrder === "rtl" || (readingOrder === "ltr" && isLeftToRightSure)) && { readingOrder }),
       ...((underline === "singleAccounting" || underline === "doubleAccounting") && { underline }),
       ...readLines(border, style.bd as Sides | undefined, palette),
@@ -149,6 +151,7 @@ export function writeLook(excel: Partial<ExcelJS.Style>, style: IStyleData): voi
     ...excel.alignment,
     ...(look.indent && (style.ht || undefined) === look.indent.at && { indent: look.indent.by }),
     ...(look.shrinks && { shrinkToFit: true }),
+    ...(look.turn && !style.tr && { textRotation: look.turn }),
     ...(look.readingOrder && { readingOrder: look.readingOrder }),
   };
   if (Object.keys(alignment).length > 0) excel.alignment = alignment;

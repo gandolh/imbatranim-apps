@@ -1139,7 +1139,7 @@ stays, and the rest became these briefs. Nothing was built.
 - [Task 67](briefs/done/67-sheets-reads-no-underline-and-no-gridlines.md), Sheets reads "no underline" and "no
   gridlines" in every way a file writes them: a written "no underline" and a "no gridlines" said with a word open and
   are saved as the file says.
-- [Task 68](briefs/todo/68-turned-and-upright-text-is-readable-in-sheets.md), waits for its drawing, Turned text
+- [Task 68](briefs/done/68-turned-and-upright-text-is-readable-in-sheets.md), waits for its drawing, Turned text
   that wraps and upright text can be read in Sheets: a cell whose turned text also wraps, or whose letters stand
   upright, opens level and wrapped, and the file keeps its turn.
 - [Task 69](briefs/done/69-an-open-coloured-tab-is-dark-in-dark.md), waits for its drawing, The open tab of a
@@ -1157,7 +1157,7 @@ sketch are in `design/69-an-open-coloured-tab-is-dark-in-dark/`. Moved from `blo
 
 ## [2026-12-30] unblocked | Task 68: the owner's yes to the drawing
 
-[Task 68](briefs/todo/68-turned-and-upright-text-is-readable-in-sheets.md) is free to build. The owner said yes to
+[Task 68](briefs/done/68-turned-and-upright-text-is-readable-in-sheets.md) is free to build. The owner said yes to
 turned text that wraps and no to upright text ("today reads better"): text whose letters stand one under the other
 stays as it is. The pictures, their README and the sketch are in
 `design/68-turned-and-upright-text-is-readable-in-sheets/`. Moved from `blocked/` to `todo/`.
@@ -1165,3 +1165,7 @@ stays as it is. The pictures, their README and the sketch are in
 ## [2026-12-30] done | Task 69: The open tab of a coloured sheet is dark in the dark theme
 
 In the dark theme the open tab of a sheet with a colour was a white box with a blue name. Now it has the dark background and white name of any open tab, and keeps its coloured line. The light theme and the other tabs look as before. See [the brief](briefs/done/69-an-open-coloured-tab-is-dark-in-dark.md).
+
+## [2026-12-30] done | Task 68: Turned text that wraps can be read in Sheets
+
+A cell whose turned text also wraps opens level and wrapped inside its cell in Sheets, so in a low row it no longer runs over its neighbours. A save writes the turn that the file had, unless somebody set another angle. Upright text stays as it was. See [the brief](briefs/done/68-turned-and-upright-text-is-readable-in-sheets.md).

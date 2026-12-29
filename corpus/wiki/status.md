@@ -194,6 +194,8 @@ Brief 67 (2026-12-29): Sheets reads a written "no underline" ([sheets-save.md](s
 
 Brief 69 (2026-12-30): the open tab of a coloured sheet is dark in the dark theme in Sheets, with its coloured line ([stylesheets.md](stylesheets.md)). Reaches the OS with its next pin.
 
+Brief 68 (2026-12-30): turned text that also wraps opens level and wrapped in Sheets, and a save writes its turn back; upright text stays as it was ([sheets-save.md](sheets-save.md)). Reaches the OS with its next pin.
+
 Open todos are in [todos/](../todos/).
 
 Test files for the walks: [test-files.md](test-files.md).
