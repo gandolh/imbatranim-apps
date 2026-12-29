@@ -1130,3 +1130,18 @@ A workbook with sparklines says on opening that a save in Sheets will lose them;
 ## [2026-12-27] done | Task 66: Git GUI's recents keep a folder that one branch doesn't have
 
 A folder inside a repository stays in Git GUI's recent repositories, and opens from there, while a branch without it is checked out. The list keeps the repository's top beside such a folder. The walk in the OS after a deploy is still open in [the todo](todos/git-what-the-compare-brief-left.md). See [the brief](briefs/done/66-git-guis-recents-keep-a-folder-missing-on-one-branch.md).
+
+## [2026-12-29] todo | Tasks 67 to 69 filed: the open todos, sorted
+
+Every open todo was read against today's code. What was already repaired is closed, what waits on something outside
+stays, and the rest became these briefs. Nothing was built.
+
+- [Task 67](briefs/todo/67-sheets-reads-no-underline-and-no-gridlines.md), Sheets reads "no underline" and "no
+  gridlines" in every way a file writes them: a written "no underline" and a "no gridlines" said with a word open and
+  are saved as the file says.
+- [Task 68](briefs/blocked/68-turned-and-upright-text-is-readable-in-sheets.md), waits for its drawing, Turned text
+  that wraps and upright text can be read in Sheets: a cell whose turned text also wraps, or whose letters stand
+  upright, opens level and wrapped, and the file keeps its turn.
+- [Task 69](briefs/blocked/69-an-open-coloured-tab-is-dark-in-dark.md), waits for its drawing, The open tab of a
+  coloured sheet is dark in the dark theme: in the dark theme the open tab of a sheet with a colour has the dark
+  background and white name of any other open tab.
