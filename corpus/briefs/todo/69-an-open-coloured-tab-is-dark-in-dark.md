@@ -1,6 +1,7 @@
 # Task 69: The open tab of a coloured sheet is dark in the dark theme
 
-**Blocked by:** the owner's yes to its drawing on the design board
+**Drawing:** design/69-an-open-coloured-tab-is-dark-in-dark/, approved 2026-12-30. Where a number here and the drawing
+differ, the drawing wins.
 
 **Depends on:** none
 
@@ -61,6 +62,8 @@ All settled. None is open.
 
 ## Acceptance
 
+- The built page or picture is captured beside the pictures in `design/69-an-open-coloured-tab-is-dark-in-dark/`, and
+  the outcome names every difference.
 - In dark, the open tab has the same computed background and colour whether its sheet has a colour or not, and the
   coloured line is there.
 - In light, and on tabs that aren't open, every computed colour is the one from before.

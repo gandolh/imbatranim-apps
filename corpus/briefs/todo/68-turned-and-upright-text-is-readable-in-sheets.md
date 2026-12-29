@@ -1,6 +1,8 @@
-# Task 68: Turned text that wraps and upright text can be read in Sheets
+# Task 68: Turned text that wraps can be read in Sheets
 
-**Blocked by:** the owner's yes to its drawing on the design board
+**Drawing:** design/68-turned-and-upright-text-is-readable-in-sheets/, approved 2026-12-30. The owner said yes to
+turned text that wraps and no to upright text ("today reads better"): text whose letters stand one under the other
+stays as it is. Where a number here and the drawing differ, the drawing wins.
 
 **Depends on:** 67, which changes the same file.
 
@@ -13,9 +15,13 @@ that day.
 
 ## Context
 
-Two kinds of turned text can't be read well in Sheets. Turned text that also wraps spills over its neighbours and is
-cut at the cell's left edge, and text whose letters stand one under the other shows as one word lying on its side.
-After this both open level and wrapped inside their cell, and a save still writes the turn that the file had.
+Turned text that also wraps can't be read well in Sheets in a low row. It runs over empty neighbours and is cut at a
+filled one: at the cell's left edge for 90 degrees, at its right edge for 45 and -90. In the drawing's row of 40 px
+three headers lose 9 of 25, 10 of 26 and 5 letters. In a row fitted to its text, 87 px, nothing is lost. After this
+such a cell opens level and wrapped inside its cell, and a save still writes the turn that the file had.
+
+Text whose letters stand one under the other shows as one word lying on its side. The owner saw the proposal for it
+on 2026-12-30 and said no, because today reads better. It stays as it is, and nothing in this task changes it.
 
 From the todo `sheets-what-the-file-shows-now-that-reads-worse`, points 1 and 3. Both were seen in the walk of task
 59, which gave Univer the file's angles. Before it, such cells opened level.
@@ -34,18 +40,17 @@ From the todo `sheets-what-the-file-shows-now-that-reads-worse`, points 1 and 3.
 
 All settled. None is open.
 
-- **Such a cell opens level and wrapped.** That holds for an angle together with a wrap, and for upright letters with
-  or without one. Wrapped, because a cell with upright letters is usually narrow and level text would be cut at the
-  next filled cell. Univer breaks a word that is longer than its line, so in a narrow column the letters still come a
-  few at a time, one line under the other.
+- **A cell with an angle and a wrap opens level and wrapped.** Univer breaks a word that is longer than its line, so
+  in a narrow column the letters come a few at a time, one line under the other.
+- **Upright text stays as it is today,** with a wrap and without one, in every script. That is the owner's no of
+  2026-12-30: in a column of 36 px the proposal broke "TOTAL" into "TOT" and "AL", and the word on its side reads
+  better.
 - **Not the other way, the angle without the wrap.** Whoever wrapped the text knew that it doesn't fit on one line. In
   one turned line its end would be cut by the row.
 - **An angle without a wrap stays as it is today.** Univer draws it well.
-- **Upright text with Chinese, Japanese or Korean letters stays as it is today,** because Univer does draw those
-  upright. The test looks for one such letter in the cell's text with the Unicode scripts Han, Hiragana, Katakana and
-  Hangul. The style of a whole row or column has no text and goes by the first rule.
-- **The file's turn is kept in `own`** as one new key: the turn itself (an angle or "vertical") and whether the file
-  wrapped the text. The save writes the turn back, and the wrap only when the file had it.
+- **The style of a whole row or column goes by the same rule** as a cell's.
+- **The file's angle is kept in `own`** as one new key. The save writes it back together with the wrap, which the
+  file had.
 - **What a person sets in Sheets wins.** Any `tr` on the cell is a person's choice, an angle of 0 too, because a cell
   read this way has none. Then the kept turn isn't written, and the wrap is saved as the window has it. When a person
   turns the wrap off, the turn stays and the file gets no wrap.
@@ -53,7 +58,9 @@ All settled. None is open.
 - **A cell that a person turns and wraps in the window is drawn by Univer as today** until the file is opened again.
   The app changes nothing while somebody works.
 - **The heights of rows follow the rules of today.** A row with a height in the file has it. One without is fitted to
-  its wrapped text (`rowsToFit`, `apps/sheets/src/engine/univer.ts:58-65`), like every wrapped cell.
+  its wrapped text (`rowsToFit`, `apps/sheets/src/engine/univer.ts:58-65`), like every wrapped cell. Level lines need
+  less height than a turned block, so such a row opens lower than today: 50 px instead of 87 in the drawing's sheet.
+  That was shown with the drawing and accepted.
 
 ## Files you OWN
 
@@ -72,23 +79,25 @@ All settled. None is open.
 ## What to do
 
 1. Write the tests and see them fail.
-   - Opened: 45, 90 and -90 with a wrap, and upright with and without one. Each has the wrap, no `tr` and the kept
-     turn. In the test at `apps/sheets/src/engine/xlsxMapping.test.ts:406-415` the line for "vertical" moves here.
-     What a person's own `v: 1` is saved as stays there.
-   - Saved without a change: the same alignment as in the file, with a wrap only where the file had one.
+   - Opened: 45, 90 and -90 with a wrap. Each has the wrap, no `tr` and the kept angle. The test at
+     `apps/sheets/src/engine/xlsxMapping.test.ts:406-415` stays as it is: upright text is read and saved as today.
+   - Saved without a change: the same alignment as in the file.
    - Saved after a person set an angle, set it to 0, took the wrap off, cleared the text, and cleared the format.
-   - Upright with Japanese letters, and an angle without a wrap: as today.
+   - Upright text, with a wrap and without one, and an angle without a wrap: as today.
    - Through Univer's own `save()`: typing into the cell, a row added above, and a deleted row brought back by undo.
 2. Change the reading and the writing.
-3. Break three rules, one at a time: the wrap that the file didn't have, the angle of 0, and the test for the letters.
-   Each turns a test red. Put them back.
+3. Break two rules, one at a time: the angle of 0 that a person set, and the rule that leaves upright text alone. Each
+   turns a test red. Put them back.
 4. Say on the wiki page what opens level and why.
 
 ## Acceptance
 
+- The built page or picture is captured beside the pictures in
+  `design/68-turned-and-upright-text-is-readable-in-sheets/`, and the outcome names every difference.
 - The built window is captured beside the drawing's pictures, at the same sizes, in light and dark. The outcome names
   every difference.
 - openpyxl reads the same angles, upright letters and wraps before and after a save, straight and through Univer.
+- Upright text looks as it did before this task, in a picture taken before and one after.
 - No text of the drawing's sheet is drawn over a neighbouring cell.
 - An invented workbook without turned text, saved by the code from before and by this one, is byte for byte the same
   in every part but the one with the time.
@@ -97,8 +106,11 @@ All settled. None is open.
 ## The drawing
 
 The Sheets window at its own size, 900x560, and a phone, 390x844. Light and dark. Today beside the proposal. The owner
-answers for the two kinds apart: turned text that wraps, and upright text. A no to one of them leaves that one as it
-is today, and the brief is built for the other.
+answered for the two kinds apart: yes to turned text that wraps, no to upright text. So columns E and F of this
+sheet stay as they are today. The proposed pictures still show them level: that half was not approved.
+
+A second set of pictures has row 1 at 40 px, at 60 px and without a height of its own, with the same headers. It was
+added on 2026-12-29, because at 110 px today's fault hardly shows.
 
 One made-up workbook, `harvest.xlsx`, with one sheet, "Kilos". Row 1 is 110 px high. Cell A1 is selected, so no
 picture has a blue frame over the cells that matter.
