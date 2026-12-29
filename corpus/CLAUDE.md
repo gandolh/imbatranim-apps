@@ -85,8 +85,8 @@ the apps are built.
   rejected, and why.
 - Glossary entries are definitions only, each with the synonyms it displaces.
 - Never commit corpus changes unless the owner asks or a brief run is under way
-  (then one commit per brief plus one for the corpus record, on `main`, never
-  pushed).
+  (then one commit per brief plus one for the corpus record, on `main`; the
+  controller pushes).
 
 ## Source-of-truth ordering
 

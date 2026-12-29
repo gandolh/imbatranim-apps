@@ -58,7 +58,7 @@ Accessories, Developer), and the small server some of them use. Read
   automation. Checks run locally.
 - **Exact version pins.** Never `npm update`; the shared modules stay at the
   versions the OS resolves at the kit snapshot's commit.
-- **No pushes.** Commit locally. The owner pushes.
+- **Builders commit locally.** Pushing is the controller's job, after a secret scan.
 - **Deploys are the OS's.** It builds this repo with `npm ci` and `npm run
   build:os`; nothing here deploys.
 
