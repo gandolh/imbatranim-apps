@@ -1,6 +1,6 @@
 ---
 summary: How an app's CSS reaches the desktop: app.css as Tailwind utilities only against the kit snapshot's tokens (no preflight, no --color-* values), and vendor stylesheets declared in package.json (imbatranimOffice.vendorStyles), copied byte for byte after a check that refuses rules not tied to the library, html/body/:root rules beyond custom properties, the desktop's tokens, @import, @font-face and remote url(); ownAttributes, ownCustomProperties (Univer's --univer-) and dropRules (Univer's scrollbar reset) as the declared exceptions.
-updated: 2026-11-15
+updated: 2026-12-30
 ---
 
 # Stylesheets
@@ -76,6 +76,11 @@ Brief 11 kept the rule and added no stylesheet. What its classes rely on:
 - **Vendor parts follow the desktop without vendor CSS edits**: Docs sets
   SuperDoc's `--sd-ui-*` variables from the desktop's tokens, and Sheets
   calls Univer's own dark mode from the desktop's resolved mode.
+  Where Univer's dark mode has a gap, Sheets fills it with utilities on the
+  element that holds the grid (2026-12-30): the open tab of a coloured sheet
+  is found by `data-u-comp="slide-tab-item"` and `aria-selected` under
+  `.univer-dark` and takes Univer's own gray-700 and white. They carry `!`,
+  because Univer's sheet has no layer and would win over ours.
 - **Fixed colours** on paper stay literal and on record in
   `tools/conventions.json`: Slides' `#a04b23` frame and the `bg-white` pages.
   `npm run contrast` checks them on white.

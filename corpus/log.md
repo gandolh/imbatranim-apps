@@ -1142,7 +1142,7 @@ stays, and the rest became these briefs. Nothing was built.
 - [Task 68](briefs/todo/68-turned-and-upright-text-is-readable-in-sheets.md), waits for its drawing, Turned text
   that wraps and upright text can be read in Sheets: a cell whose turned text also wraps, or whose letters stand
   upright, opens level and wrapped, and the file keeps its turn.
-- [Task 69](briefs/todo/69-an-open-coloured-tab-is-dark-in-dark.md), waits for its drawing, The open tab of a
+- [Task 69](briefs/done/69-an-open-coloured-tab-is-dark-in-dark.md), waits for its drawing, The open tab of a
   coloured sheet is dark in the dark theme: in the dark theme the open tab of a sheet with a colour has the dark
   background and white name of any other open tab.
 
@@ -1152,7 +1152,7 @@ Text that a file marks as not underlined opens and is saved without a line in Sh
 
 ## [2026-12-30] unblocked | Task 69: the owner's yes to the drawing
 
-[Task 69](briefs/todo/69-an-open-coloured-tab-is-dark-in-dark.md) is free to build. The pictures, their README and the
+[Task 69](briefs/done/69-an-open-coloured-tab-is-dark-in-dark.md) is free to build. The pictures, their README and the
 sketch are in `design/69-an-open-coloured-tab-is-dark-in-dark/`. Moved from `blocked/` to `todo/`.
 
 ## [2026-12-30] unblocked | Task 68: the owner's yes to the drawing
@@ -1161,3 +1161,7 @@ sketch are in `design/69-an-open-coloured-tab-is-dark-in-dark/`. Moved from `blo
 turned text that wraps and no to upright text ("today reads better"): text whose letters stand one under the other
 stays as it is. The pictures, their README and the sketch are in
 `design/68-turned-and-upright-text-is-readable-in-sheets/`. Moved from `blocked/` to `todo/`.
+
+## [2026-12-30] done | Task 69: The open tab of a coloured sheet is dark in the dark theme
+
+In the dark theme the open tab of a sheet with a colour was a white box with a blue name. Now it has the dark background and white name of any open tab, and keeps its coloured line. The light theme and the other tabs look as before. See [the brief](briefs/done/69-an-open-coloured-tab-is-dark-in-dark.md).

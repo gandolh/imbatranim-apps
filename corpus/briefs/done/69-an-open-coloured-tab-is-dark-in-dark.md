@@ -85,3 +85,30 @@ One made-up workbook, `harvest.xlsx`, with a few numbers in the first cells and 
 
 Four states of the row: "North orchard" open, "Frost" open, "Cellar" open, and "Kilos" open. The last is the same
 today and proposed. It is what the others should look like.
+
+## Outcome
+
+Built 2026-12-30, in the commit whose subject ends in (brief 69). The element that holds the grid in
+`apps/sheets/src/Sheets.tsx` has the two utilities of the Decisions, both important, and a comment that says why. The build's own
+rule for `app.css` finds no fault with them.
+
+**The colours of the open tab,** computed in a browser from the built app, at 900x560 and 390x844:
+
+| Open sheet | Dark, before | Dark, now | Light, before and now |
+| --- | --- | --- | --- |
+| "North orchard", "Frost", "Cellar" | white, name `rgb(20, 62, 227)` | `rgb(39, 42, 47)`, name white | white, name `rgb(20, 62, 227)` |
+| "Kilos" | `rgb(39, 42, 47)`, name white | the same | the same as the others |
+
+- The line under the name has the sheet's colour in each case, and the name is bold.
+- With the theme changed while the window was open, the tab followed, from dark to light and from light to dark.
+- Every other computed value is the one from before: the tabs that aren't open in both themes, and all of light.
+
+**Beside the drawing.** The window and the phone were captured in light and dark with the drawing's workbook, before and after. No
+difference was found: "North orchard" and the row with each of the four sheets open match the originals of the drawing's pictures
+to the pixel. The pictures in the folder are the same ones, compressed. The phone in light isn't in the folder; it is the same
+before and after. The new captures aren't in the design folder, whose README says that nobody edits it later.
+
+**Checks run:** `npm run check:fast`, exit 0.
+**Checks skipped:** the full `npm run check`, which runs once before the push; a unit test, as the Decisions say why; a look inside
+the OS.
+**Owner steps:** none. It reaches people with the OS's next pin.

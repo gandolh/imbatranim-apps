@@ -9,7 +9,7 @@ tags: [sheets]
 
 Promoted on 2026-12-29 to [task 67](../briefs/done/67-sheets-reads-no-underline-and-no-gridlines.md) (no underline, no
 gridlines), [task 68](../briefs/todo/68-turned-and-upright-text-is-readable-in-sheets.md) (turned text that wraps)
-and [task 69](../briefs/todo/69-an-open-coloured-tab-is-dark-in-dark.md) (the open coloured tab in the dark theme).
+and [task 69](../briefs/done/69-an-open-coloured-tab-is-dark-in-dark.md) (the open coloured tab in the dark theme).
 The owner approved both drawings on 2026-12-30, and said no to the half of task 68 about upright text: point 3 below
 stays as it is, because the word on its side reads better than its letters a few to a line.
 

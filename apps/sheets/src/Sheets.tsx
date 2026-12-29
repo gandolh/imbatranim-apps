@@ -296,7 +296,11 @@ export function Sheets({ windowId: _windowId }: { windowId: string }) {
       )}
 
       <div className="relative min-h-0 flex-1">
-        <div ref={containerRef} className="absolute inset-0" />
+        {/* In the dark theme Univer leaves the open tab of a coloured sheet white. */}
+        <div
+          ref={containerRef}
+          className="absolute inset-0 [.univer-dark_&_[data-u-comp=slide-tab-item][aria-selected=true]]:bg-(--univer-gray-700)! [.univer-dark_&_[data-u-comp=slide-tab-item][aria-selected=true]]:text-(--univer-white)!"
+        />
         {loading && (
           <div className="bg-desk text-on-surface-variant font-ui text-control absolute inset-0 flex items-center justify-center gap-[8px]">
             <Loader2 size={16} className="motion-safe:animate-spin" />

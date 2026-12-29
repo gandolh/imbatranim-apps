@@ -192,6 +192,8 @@ Brief 66 (2026-12-27): Git GUI's `recents.json` keeps a repository's `top` besid
 
 Brief 67 (2026-12-29): Sheets reads a written "no underline" ([sheets-save.md](sheets-save.md)), and hidden gridlines, headings and ruler and a sheet from right to left said with a word ([sheets-layout.md](sheets-layout.md)). Reaches the OS with its next pin.
 
+Brief 69 (2026-12-30): the open tab of a coloured sheet is dark in the dark theme in Sheets, with its coloured line ([stylesheets.md](stylesheets.md)). Reaches the OS with its next pin.
+
 Open todos are in [todos/](../todos/).
 
 Test files for the walks: [test-files.md](test-files.md).
