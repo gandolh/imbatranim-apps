@@ -1169,3 +1169,8 @@ In the dark theme the open tab of a sheet with a colour was a white box with a b
 ## [2026-12-30] done | Task 68: Turned text that wraps can be read in Sheets
 
 A cell whose turned text also wraps opens level and wrapped inside its cell in Sheets, so in a low row it no longer runs over its neighbours. A save writes the turn that the file had, unless somebody set another angle. Upright text stays as it was. See [the brief](briefs/done/68-turned-and-upright-text-is-readable-in-sheets.md).
+
+## [2026-12-31] maintenance | mise.toml beside .nvmrc
+
+`mise.toml` names Node 26.15.0 beside `.nvmrc`, because mise doesn't read that file by itself. `mise install` and
+`nvm install` now give the same Node, and a change of the version changes both files.
